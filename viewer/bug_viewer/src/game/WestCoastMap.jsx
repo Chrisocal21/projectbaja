@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { loadBorder, border } from '../worlds/border.js';
 import { game, useGame } from './store.js';
-import { SITES, ROADS, highways, pavedRoadAt, raceCourses, trailRoutes, junctions } from '../worlds/county.js';
+import { SITES, ROADS, propertyDrives, highways, raceCourses, trailRoutes, junctions } from '../worlds/county.js';
 import { standingVehicles } from './fleet.js';
 import { discovered } from './compass.js';
 import { arrowRot } from './mapmath.js';
@@ -15,10 +15,35 @@ const BOX = { x0: -20000, x1: 28000, z0: -8000, z1: 52000 };
 const point = (x, z) => [(x - BOX.x0) / (BOX.x1 - BOX.x0) * WIDTH, (z - BOX.z0) / (BOX.z1 - BOX.z0) * HEIGHT];
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const MAIN_ROADS = new Set(['I-5', 'I-8', 'I-10', 'I-15', 'US-101', 'CA-86', 'CA-111', 'Mex 1', 'Mex 1D', 'Mex 2', 'Mex 2D', 'Mex 5']);
-const C = { land: [188, 192, 166], water: [52, 120, 151], ink: '#152a32', halo: '#e4e6d4', major: '#f9f9ef', majorEdge: '#56636a', minor: '#e2e9df', dirt: '#a4754c', pink: '#ff4aa8', score: '#e8742a', mdr: '#8a5cc2' };
+const C = { land: [217, 222, 213], water: [158, 200, 220], ink: '#152a32', halo: '#e4e6d4', major: '#f9f9ef', majorEdge: '#56636a', minor: '#e2e9df', dirt: '#a4754c', route: '#3879ea', score: '#e8742a', mdr: '#8a5cc2' };
 const SERIES_COLOR = { SCORE: C.score, MDR: C.mdr };
 // US - Mexico border, the real line through San Ysidro, Calexico and the Colorado River (lon, lat): drawn dashed, with the country names either side
 const BORDER = [[-117.12, 32.534], [-117.03, 32.543], [-115.5, 32.67], [-114.72, 32.718]];
+const atlasRoads = {
+  dirt: { edge: '#dcddda', fill: '#787b79', width: 1.25 },
+  street: { edge: '#afb2b0', fill: '#fafafa', width: 2.2 },
+  highway: { edge: '#9fa29f', fill: '#fdfdfd', width: 3.1 },
+  ramp: { edge: '#a6a9a7', fill: '#f5f5f5', width: 1.75 },
+  freeway: { edge: '#959997', fill: '#ffffff', width: 4.25 },
+};
+const atlasGeometry = new WeakMap();
+function mapPath(pts) {
+  if (atlasGeometry.has(pts)) return atlasGeometry.get(pts);
+  const path = new Path2D();
+  pts.forEach((p, i) => {
+    const [x, y] = point(p.x, p.z);
+    if (i) path.lineTo(x, y); else path.moveTo(x, y);
+  });
+  atlasGeometry.set(pts, path);
+  return path;
+}
+function atlasClass(r) {
+  if (r.style?.freeway) return 'freeway';
+  if (r.kind === 'dirt' || r.kind === 'gravel') return 'dirt';
+  if (r.kind === 'ramp') return 'ramp';
+  return r.kind === 'major' || r.kind === 'highway' ? 'highway' : 'street';
+}
+
 let backdropPromise;
 
 function backdrop() {
@@ -45,12 +70,12 @@ function backdrop() {
 
 const LEGEND = [
   ['you', 'You'], ['pin', 'Your waypoint (click the map)'], ['home', "Walt's Garage"], ['place', 'Places you have found'], ['town', 'Towns and cities'],
-  ['gas', 'Gas station + shop (fuel, wash, repair)'], ['rest', 'Rest stop (wash, repair)'], ['barn', 'Barn (cheap finds, supplies)'], ['junk', 'Junkyard (used parts)'], ['offroad', 'Off-road store (new parts)'], ['start', 'Race start'], ['finish', 'Race finish'], ['score', 'SCORE race route (Baja 1000, 500, 400, SF 250)'], ['mdr', 'MDR dirt loop'], ['road', 'Highway'], ['dirt', 'Dirt road'], ['car', 'Parked vehicle'],
+  ['gas', 'Gas station + shop (fuel, wash, repair)'], ['rest', 'Rest stop (wash, repair)'], ['barn', 'Barn (cheap finds, supplies)'], ['junk', 'Junkyard (used parts)'], ['offroad', 'Off-road store (new parts)'], ['start', 'Race start'], ['finish', 'Race finish'], ['score', 'SCORE race route (Baja 1000, 500, 400, SF 250)'], ['mdr', 'MDR dirt loop'], ['freeway', 'Interstate freeway'], ['road', 'Highway'], ['street', 'Local road'], ['dirt', 'Dirt road'], ['car', 'Parked vehicle'],
 ];
 
 export default function WestCoastMap() {
   useGame();
-  const ref = useRef(null), drag = useRef(null), view = useRef({ m: 1, ox: 0, oy: 0, init: false }), [vp, setVp] = useState({ w: window.innerWidth, h: window.innerHeight }), [revision, redraw] = useState(0), [races, setRaces] = useState(true), [trails, setTrails] = useState(true), [selected, setSelected] = useState(''), wp = waypoint();
+  const ref = useRef(null), drag = useRef(null), view = useRef({ m: 1, ox: 0, oy: 0, init: false }), [vp, setVp] = useState({ w: window.innerWidth, h: window.innerHeight }), [revision, redraw] = useState(0), [races, setRaces] = useState(false), [trails, setTrails] = useState(true), [selected, setSelected] = useState(''), wp = waypoint();
   useEffect(() => { const on = () => setVp({ w: window.innerWidth, h: window.innerHeight }); window.addEventListener('resize', on); return () => window.removeEventListener('resize', on); }, []);
   const s0 = Math.max(vp.w / WIDTH, vp.h / HEIGHT);   // the least zoom: the map covers the whole screen
   const fit = v => { const S = s0 * v.m; v.ox = clamp(v.ox, vp.w - WIDTH * S, 0); v.oy = clamp(v.oy, vp.h - HEIGHT * S, 0); };
@@ -63,37 +88,44 @@ export default function WestCoastMap() {
       if (!v.init) { v.init = true; v.m = Math.max(1, 6 * OLD / s0); const S0 = s0 * v.m, [a0, b0] = point(game.pos.x, game.pos.z); v.ox = vp.w / 2 - a0 * S0; v.oy = vp.h / 2 - b0 * S0; }
       fit(v);
       const { ox, oy } = v, z1 = s0 * v.m, zoom = z1 / OLD;   // z1: screen pixels per map unit; zoom: the old-map scale the thresholds use
-      g.clearRect(0, 0, vp.w, vp.h); g.save(); g.translate(ox, oy); g.scale(z1, z1); g.drawImage(base, 0, 0, WIDTH, HEIGHT);
-      const roadLine = (pts, color, width, step = 10, hidden = () => false) => { g.beginPath(); let started = false; for (let i = 0; i < pts.length; i += step) { const p = pts[i]; if (hidden(p)) { started = false; continue; } const [a, b] = point(p.x, p.z); if (started) g.lineTo(a, b); else { g.moveTo(a, b); started = true; } } const last = pts[pts.length - 1]; if (last && !hidden(last)) { const [a, b] = point(last.x, last.z); if (started) g.lineTo(a, b); else g.moveTo(a, b); } g.lineJoin = g.lineCap = 'round'; g.strokeStyle = color; g.lineWidth = width / z1; g.stroke(); };
+      g.setTransform(ref.current.width / vp.w, 0, 0, ref.current.height / vp.h, 0, 0); g.clearRect(0, 0, vp.w, vp.h); g.save(); g.translate(ox, oy); g.scale(z1, z1); g.drawImage(base, 0, 0, WIDTH, HEIGHT);
       const network = highways()?.roads || [];
-      for (const r of [...network].sort((a, b) => (a.kind === 'dirt' ? -1 : 0) - (b.kind === 'dirt' ? -1 : 0))) {
-        if (r.kind === 'dirt' && r.name === 'Dirt road' && !trails) continue;
-        if (r.kind === 'dirt' && zoom < 3) continue;
-        if (r.kind === 'dirt' && r.name.endsWith(' (dirt)') && zoom < 8) continue;
+      const layers = { dirt: [], street: [], highway: [], ramp: [], freeway: [] };
+      for (const r of network) {
         if (zoom < 3 && !MAIN_ROADS.has(r.name)) continue;
         if (zoom < 5 && r.kind === 'secondary' && !MAIN_ROADS.has(r.name)) continue;
-        const w = (r.kind === 'major' ? 3.6 : r.kind === 'secondary' ? 2.4 : 1.6) * K;
-        const dirt = r.kind === 'dirt', hidden = dirt ? undefined : p => highways().higherRoadAt(p.x, p.z, r), step = dirt ? 1 : 2;
-        roadLine(r.pts, dirt ? '#5a4234' : C.majorEdge, w + 1.1 * K, step, hidden);
-        roadLine(r.pts, dirt ? C.dirt : r.kind === 'major' ? C.major : C.minor, w, step, hidden);
+        if (r.kind === 'ramp' && zoom < 7) continue;
+        if (r.kind === 'dirt' && ((!trails && r.name === 'Dirt road') || (r.name.endsWith(' (dirt)') && zoom < 8))) continue;
+        layers[atlasClass(r)].push(mapPath(r.pts));
       }
       if (zoom >= 8) {
-        for (const r of ROADS) {
-          g.beginPath(); let started = false; r.path.pts.forEach((p, i) => { if (i % 6) return; if ((r.kind === 'dirt' || r.kind === 'gravel') && pavedRoadAt(p.x, p.z, 4)) { started = false; return; } const [a, b] = point(p.x, p.z); if (started) g.lineTo(a, b); else { g.moveTo(a, b); started = true; } });
-          const loose = r.kind === 'dirt' || r.kind === 'gravel';
-          g.lineJoin = g.lineCap = 'round'; g.strokeStyle = loose ? '#5a4234' : C.majorEdge; g.lineWidth = 5 * K / z1; g.stroke(); g.strokeStyle = loose ? C.dirt : r.kind === 'highway' ? C.major : C.minor; g.lineWidth = (r.kind === 'highway' ? 3 : 2.5) * K / z1; g.stroke();
-        }
+        for (const d of propertyDrives) layers[d.material === 'dirt' ? 'dirt' : 'street'].push(mapPath(d.pts));
+        for (const site of junctions()?.roadside?.sites || []) if (site.drive)
+          layers[site.drive.material === 'asphalt' ? 'street' : 'dirt'].push(mapPath(site.drive.pts));
       }
-      // Baked desert routes stay findable at every zoom when their layer is on.
+      if (zoom >= 8) for (const r of ROADS) layers[atlasClass(r)].push(mapPath(r.path.pts));
+      g.lineJoin = g.lineCap = 'round';
+      const unit = K * clamp(0.75 + zoom / 28, 0.8, 1.3) / z1;
+      for (const [kind, paths] of Object.entries(layers)) {
+        const style = atlasRoads[kind];
+        g.strokeStyle = style.edge; g.lineWidth = (style.width + 1.05) * unit;
+        for (const path of paths) g.stroke(path);
+        if (kind === 'dirt') g.setLineDash([3.4 * unit, 3 * unit]);
+        g.strokeStyle = style.fill; g.lineWidth = style.width * unit;
+        for (const path of paths) g.stroke(path);
+        g.setLineDash([]);
+      }
       if (trails) trailRoutes().forEach((route, i) => {
         const active = selected === `trail-${i}`;
-        roadLine(route.pts, active ? '#102c33' : '#17424a', (active ? 9 : 5) * K, 1);
-        roadLine(route.pts, active ? '#a9ffef' : '#53d2b7', (active ? 5.5 : 2.6) * K, 1);
+        if (active) {
+          g.strokeStyle = '#515557'; g.lineWidth = 3.8 * unit;
+          g.stroke(mapPath(route.pts));
+        }
         if (zoom < 3 && !active) return;
         const mid = route.pts[Math.floor(route.pts.length / 2)], [a, b] = point(mid.x, mid.z), r = (active ? 11 : 9) * K / z1;
-        g.fillStyle = active ? '#b4fff0' : '#10343d'; g.strokeStyle = '#d6fff7'; g.lineWidth = 1.6 * K / z1;
+        g.fillStyle = active ? '#fafafa' : '#4d5152'; g.strokeStyle = '#fafafa'; g.lineWidth = 1.6 * K / z1;
         g.beginPath(); g.arc(a, b, r, 0, Math.PI * 2); g.fill(); g.stroke();
-        g.fillStyle = active ? '#10343d' : '#fff'; g.font = `800 ${10 * K / z1}px "Barlow Condensed", sans-serif`; g.textAlign = 'center'; g.fillText(String(i + 1), a, b + 3.5 * K / z1);
+        g.fillStyle = active ? '#4d5152' : '#fff'; g.font = `800 ${10 * K / z1}px "Barlow Condensed", sans-serif`; g.textAlign = 'center'; g.fillText(String(i + 1), a, b + 3.5 * K / z1);
       });
       // Repeat highway shields only where a named route is actually visible.
       if (zoom >= 3 && zoom <= 11) {
@@ -104,9 +136,9 @@ export default function WestCoastMap() {
             const p = r.pts[i], [a, b] = point(p.x, p.z), sx = a * z1 + ox, sy = b * z1 + oy;
             if (sx < 250 || sx > vp.w - 65 || sy < 85 || sy > vp.h - 65 || used.some(q => Math.hypot(q[0] - sx, q[1] - sy) < 300)) continue;
             const iw = Math.max(34, r.name.length * 8 + 14) * K / z1, ih = 21 * K / z1;
-            g.fillStyle = '#f8f7ed'; g.strokeStyle = '#41535e'; g.lineWidth = 2 * K / z1;
+            g.fillStyle = r.style?.freeway ? '#545859' : '#f8f7ed'; g.strokeStyle = '#41535e'; g.lineWidth = 2 * K / z1;
             g.beginPath(); g.roundRect(a - iw / 2, b - ih / 2, iw, ih, 5 * K / z1); g.fill(); g.stroke();
-            g.fillStyle = '#263c49'; g.font = `800 ${12 * K / z1}px "Barlow Condensed", sans-serif`; g.textAlign = 'center'; g.fillText(r.name, a, b + 4 * K / z1);
+            g.fillStyle = r.style?.freeway ? '#fff' : '#263c49'; g.font = `800 ${12 * K / z1}px "Barlow Condensed", sans-serif`; g.textAlign = 'center'; g.fillText(r.name, a, b + 4 * K / z1);
             used.push([sx, sy]);
           }
           placed.set(r.name, used);
@@ -158,8 +190,8 @@ export default function WestCoastMap() {
       // the route and the waypoint
       const rt = routeNow(game.pos.x, game.pos.z, performance.now());
       if (rt) {
-        g.beginPath(); rt.pts.forEach((p, i) => { const [a, b] = point(p.x, p.z); if (i) g.lineTo(a, b); else g.moveTo(a, b); }); g.lineJoin = g.lineCap = 'round'; if (rt.straight) g.setLineDash([9 * K / z1, 7 * K / z1]); g.strokeStyle = '#521c42'; g.lineWidth = 9 * K / z1; g.stroke(); g.strokeStyle = C.pink; g.lineWidth = 5 * K / z1; g.stroke(); g.setLineDash([]);
-        const [a, b] = point(rt.wp.x, rt.wp.z), r = 9 * K / z1; g.fillStyle = C.pink; g.strokeStyle = '#fff'; g.lineWidth = 2.4 * K / z1; g.beginPath(); g.arc(a, b - r * 1.6, r, Math.PI * 0.8, Math.PI * 2.2); g.lineTo(a, b); g.closePath(); g.fill(); g.stroke(); g.fillStyle = '#fff'; g.beginPath(); g.arc(a, b - r * 1.6, r * 0.38, 0, 7); g.fill();
+        g.beginPath(); rt.pts.forEach((p, i) => { const [a, b] = point(p.x, p.z); if (i) g.lineTo(a, b); else g.moveTo(a, b); }); g.lineJoin = g.lineCap = 'round'; if (rt.straight) g.setLineDash([9 * K / z1, 7 * K / z1]); g.strokeStyle = '#244f98'; g.lineWidth = 9 * K / z1; g.stroke(); g.strokeStyle = C.route; g.lineWidth = 5 * K / z1; g.stroke(); g.setLineDash([]);
+        const [a, b] = point(rt.wp.x, rt.wp.z), r = 9 * K / z1; g.fillStyle = C.route; g.strokeStyle = '#fff'; g.lineWidth = 2.4 * K / z1; g.beginPath(); g.arc(a, b - r * 1.6, r, Math.PI * 0.8, Math.PI * 2.2); g.lineTo(a, b); g.closePath(); g.fill(); g.stroke(); g.fillStyle = '#fff'; g.beginPath(); g.arc(a, b - r * 1.6, r * 0.38, 0, 7); g.fill();
       }
       const [a, b] = point(game.pos.x, game.pos.z), yaw = game.onFoot ? Math.atan2(game.face.x, game.face.z) : game.pose?.h || 0;
       g.translate(a, b); g.rotate(arrowRot(yaw)); g.fillStyle = '#ff4a3c'; g.strokeStyle = '#fff'; g.lineWidth = 1.8 * K / z1;
@@ -196,7 +228,7 @@ export default function WestCoastMap() {
   };
   const miles = meters => `${(meters / 1609.344).toFixed(1)} mi`;
   return <>
-    <canvas ref={ref} width={vp.w} height={vp.h} className="map-canvas west-coast-map" onWheel={wheel} onPointerDown={pointerDown} onPointerMove={pointerMove} onPointerUp={pointerUp} onPointerCancel={() => { drag.current = null; }} onContextMenu={e => { e.preventDefault(); clearWaypoint(); redraw(n => n + 1); }} aria-label="West coast map. Scroll to zoom, drag to pan, click to set a waypoint, right click to clear it." />
+    <canvas ref={ref} width={Math.round(vp.w * Math.min(2, window.devicePixelRatio || 1))} height={Math.round(vp.h * Math.min(2, window.devicePixelRatio || 1))} className="map-canvas west-coast-map" onWheel={wheel} onPointerDown={pointerDown} onPointerMove={pointerMove} onPointerUp={pointerUp} onPointerCancel={() => { drag.current = null; }} onContextMenu={e => { e.preventDefault(); clearWaypoint(); redraw(n => n + 1); }} aria-label="West coast map. Scroll to zoom, drag to pan, click to set a waypoint, right click to clear it." />
     <aside className="map-legend"><div className="lg-wp">{wp ? <><small>DESTINATION</small><b>{wp.label}</b><button onClick={() => { clearWaypoint(); setSelected(''); redraw(n => n + 1); }}>Clear route</button></> : <small>Choose a route below or click the map.</small>}</div>
       <section className="map-route-browser" aria-label="Routes and races"><h3>ROUTES &amp; RACES</h3>
         <label className="lg-toggle"><input type="checkbox" checked={trails} onChange={e => setTrails(e.target.checked)} /> Desert trails <span>{trailRoutes().length}</span></label>

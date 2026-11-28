@@ -6,10 +6,11 @@ import { makePath, smooth } from './kit.js';
 
 /** half = paved half-width, lanes = asphalt half-width (gravel outside it), shoulder = how far the ground eases back, grade = smoothing length (m) */
 export const HW_STYLE = {
+  freeway:   { half: 10.8, lanes: 10.1, shoulder: 21, grade: 370, freeway: true },
   major:     { half: 6.0, lanes: 5.2, shoulder: 16, grade: 320 },
   secondary: { half: 4.4, lanes: 3.6, shoulder: 12, grade: 220 },
   ramp:      { half: 3.6, lanes: 2.9, shoulder: 9, grade: 120 },   // one-lane freeway ramps (worlds/junctions.js)
-  dirt:      { half: 2.8, lanes: 2.1, shoulder: 7, grade: 90 },
+  dirt:      { half: 3.6, lanes: 2.8, shoulder: 10, grade: 90 },
 };
 const STEP = 4, CELL = 100, CUT = 7, REACH = 130, DEEP = 30, MAXG = 0.10;
 const MAX_EARTHWORK = { major: 12, secondary: 12, ramp: 18, dirt: 5 };
@@ -81,9 +82,9 @@ export function makeHighways(roads, ground, { avoid = [], water = () => null } =
   const list = [], kept = new Set(), built = new Map();   // kept: ids of ramps that survived grading
   const order = roads.map((r, i) => [r, i]).sort((a, b) => (a[0].kind === b[0].kind ? 0 : a[0].kind === 'major' ? -1 : 1));
   for (const [r] of order) {
-    const st = HW_STYLE[r.kind] || HW_STYLE.secondary;
+    const st = r.kind !== 'ramp' && /^I-\d+$/.test(r.name) ? HW_STYLE.freeway : HW_STYLE[r.kind] || HW_STYLE.secondary;
     let ctrl = r.pts;
-    for (let pass = 0; pass < 2; pass++) ctrl = r.kind === 'ramp' ? soften(ctrl, 12, 1) : pushOut(soften(ctrl, 40, pass ? 2 : 4), avoid);
+    for (let pass = 0; pass < 2; pass++) ctrl = r.kind === 'ramp' ? soften(ctrl, 12, 1) : pushOut(soften(ctrl, 40, (pass ? 2 : 4) + (r.kind === 'dirt' && !r.course ? 2 : 0)), avoid);
     if (ctrl.length < 2) continue;
     const path = makePath(ctrl, false, STEP), p = path.pts, n = p.length; if (n < 3) continue;
     if (r.kind === 'ramp') {   // the smoothed highways drift from the raw lines: pull each end onto the road it joins, easing the shift out over 60 m
@@ -229,7 +230,7 @@ export function makeHighways(roads, ground, { avoid = [], water = () => null } =
     }
     if (!best) continue;
     const tip = road.pts[best.end], dx = best.x - tip.x, dz = best.z - tip.z, dh = best.h - tip.hs;
-    const taper = Math.max(90, best.distance * 2);
+    const taper = Math.min(road.total * 0.48, Math.max(100, best.distance * 2.5, Math.abs(dh) * 18));
     for (let i = 0; i < road.pts.length && i * STEP < taper; i++) {
       const p = road.pts[best.end + best.dir * i], w = 1 - smooth(0, taper, i * STEP);
       p.x += dx * w; p.z += dz * w; p.hs += dh * w;
@@ -327,6 +328,43 @@ export function makeHighways(roads, ground, { avoid = [], water = () => null } =
   for (let c = 0; c < NX * NZ; c++) start[c + 1] += start[c];
   const fill = start.slice(0, NX * NZ), items = new Int32Array(start[NX * NZ]);
   for (let s = 0; s < segR.length; s++) cellsOf(s, c => (items[fill[c]++] = s));
+
+  // Survey intersecting centre lines once, using the same segment index as terrain.
+  const junctions = [];
+  for (const road of list) {
+    if (road.kind !== 'dirt') continue;
+    let last = new Map();
+    for (let i = 1; i < road.pts.length; i++) {
+      const a = road.pts[i - 1], b = road.pts[i], dx = b.x - a.x, dz = b.z - a.z;
+      const cell = Math.floor((a.z - z0) / CELL) * NX + Math.floor((a.x - x0) / CELL);
+      for (let k = start[cell]; k < start[cell + 1]; k++) {
+        const id = items[k], other = list[segR[id]];
+        if (other === road || (other.kind === 'dirt' && other.index >= road.index)) continue;
+        const j = segI[id], c = other.pts[j], d = other.pts[j + 1];
+        const vx = d.x - c.x, vz = d.z - c.z, det = dx * vz - dz * vx;
+        if (Math.abs(det) < 0.00001) continue;
+        const ex = c.x - a.x, ez = c.z - a.z;
+        const t = (ex * vz - ez * vx) / det, u = (ex * dz - ez * dx) / det;
+        if (Math.min(t, u) < -0.0001 || Math.max(t, u) > 1.0001) continue;
+        const s = a.s + t * (b.s - a.s);
+        if (s - (last.get(other) ?? -Infinity) < 12) continue;
+        last.set(other, s);
+        const h = c.hs + u * (d.hs - c.hs), offset = h - (a.hs + t * (b.hs - a.hs));
+        const reach = Math.max(55, Math.abs(offset) * 18);
+        for (const dir of [-1, 1]) {
+          for (let n = dir < 0 ? i - 1 : i; n >= 0 && n < road.pts.length; n += dir) {
+            const q = road.pts[n], distance = Math.abs(q.s - s);
+            if (distance >= reach) break;
+            q.hs += offset * (1 - smooth(0, reach, distance));
+          }
+        }
+        (road.junctionDistances ??= []).push(s);
+        const along = c.s + u * (d.s - c.s);
+        (other.junctionDistances ??= []).push(along);
+        junctions.push({ road, s, other, along });
+      }
+    }
+  }
 
   const hit = { d: 0, h: 0, road: null, i: 0, t: 0 };
   /** the closest highway centre line within REACH m of (x, z): { d (m from the centre line), h (graded height there), road }, or null. The object is reused. */
@@ -460,5 +498,5 @@ export function makeHighways(roads, ground, { avoid = [], water = () => null } =
   }
   /** on (or within pad m of) a highway's paved width */
   const isNear = (x, z, pad = 0) => { const q = near(x, z); return !!q && q.d <= q.road.style.half + pad; };
-  return { roads: list, kept, near, pavedAt, higherRoadAt, crossingDistance, blend, setFeatureHeight, setFeatureCutWeight, surfaceKey, isNear };
+  return { roads: list, junctions, kept, near, pavedAt, higherRoadAt, crossingDistance, blend, setFeatureHeight, setFeatureCutWeight, surfaceKey, isNear };
 }

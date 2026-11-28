@@ -42,7 +42,7 @@ test('a highway follows its line and is paved there', () => {
   assert.equal(H.roads.length, 1);
   const q = H.near(300, 2); assert.ok(q && q.d < 2.5 && Math.abs(q.h - 5) < 1e-6);
   assert.equal(H.surfaceKey(300, 1), 'asphalt');
-  assert.equal(H.surfaceKey(300, HW_STYLE.major.half - 0.3), 'dirt');
+  assert.equal(H.surfaceKey(300, HW_STYLE.freeway.half - 0.3), 'dirt');
   assert.equal(H.surfaceKey(300, 80), null);
   assert.equal(H.near(300, 200), null);
   assert.ok(H.isNear(300, 0) && !H.isNear(300, 40));

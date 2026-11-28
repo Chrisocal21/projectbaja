@@ -287,6 +287,10 @@ export function planRoadFeatures(roads, okSpot = () => true, firstId = 0) {
       const k = ri * 7919 + i, r = hash(k, 1), h = Math.atan2(p.tx, p.tz);
       const L = r < 0.62 ? 55 + hash(k, 2) * 55 : 80, end = pts.find(q => q.s >= p.s + L); if (!end) continue;
       if (Math.abs(Math.atan2(Math.sin(Math.atan2(end.tx, end.tz) - h), Math.cos(Math.atan2(end.tx, end.tz) - h))) > 0.18) continue;   // keep to the straights
+      if (road.junctionDistances?.some(s => s >= p.s - 35 && s <= p.s + L + 35)) continue;
+      const unsafe = pts.slice(i, pts.indexOf(end) + 1).some(q =>
+        Math.abs(q.tx * p.tz - q.tz * p.tx) > 0.18 || Math.abs(q.hs - p.hs) > 1 + 0.07 * (q.s - p.s));
+      if (unsafe) continue;
       const it = r < 0.62 ? { kind: 'whoops', x: p.x, z: p.z, h, L, W: 11, lam: 15 + hash(k, 3) * 4, A: 0.26 + hash(k, 4) * 0.18 }
         : { kind: 'jump', x: p.x, z: p.z, h, H: 1 + hash(k, 3) * 0.5, W: 20 };
       if (!footprint(it).every(q => okSpot(q.x, q.z))) continue;

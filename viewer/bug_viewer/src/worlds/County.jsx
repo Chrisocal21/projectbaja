@@ -8,7 +8,7 @@ import { SCENERY_WRECKS } from '../game/roadsideLoot.js';
 import { HM_SIZE, TERRAIN, REAL } from './world.js';
 import { WaterSheet } from './Border.jsx';
 import { border, SEA_Y } from './border.js';   // (old-square effects keep the old size: the macro colour map and the scatter)
-import { SIZE, HALF, height, surface, isRoad, onCore, baseHeight, biomeMasks, washAt, reliefAt, badlandReliefAt, ROADS, TRAILS, ROAD_HALF, SIGNS, SITES, circuit, pitLane, dirtStrip, offroad, startLine, toWorld, highways, junctions, pavedRoadAt } from './county.js';
+import { SIZE, HALF, height, surface, isRoad, onCore, baseHeight, biomeMasks, washAt, reliefAt, badlandReliefAt, ROADS, TRAILS, ROAD_HALF, propertyDrives, driveWidth, SIGNS, SITES, circuit, pitLane, dirtStrip, offroad, startLine, toWorld, highways, junctions, pavedRoadAt } from './county.js';
 import { applyGroundDetail } from './groundDetail.js';
 import { terrainMaterial, LAYER_OF } from './terrainMaterial.js';
 import Desert from './Desert.jsx';
@@ -197,9 +197,9 @@ function StreamTerrain() {
 // ---------------- road textures ----------------
 /** 2-lane blacktop: worn asphalt, painted lines and dusty dirt edges (u across 8.8 m) */
 export const blacktop = (center = 'double') => () => tex(512, 1024, (g, w, h) => {
-  const r = rnd(center === 'double' ? 51 : 53), M = w / 8.8;
+  const r = rnd(center === 'double' ? 51 : 53), M = w / (center === 'freeway' ? 23.2 : 8.8);
   g.fillStyle = '#927653'; g.fillRect(0, 0, w, h); dots(g, r, w, h, 9000, ['#b49a70', '#735d42', '#6b5842'], 1, 3, 0.6);
-  const a0 = (8.8 - 7.2) / 2 * M;
+  const a0 = (center === 'freeway' ? 1.5 : 0.8) * M;
   g.fillStyle = '#494947'; g.fillRect(a0, 0, w - 2 * a0, h);
   g.save(); g.beginPath(); g.rect(a0, 0, w - 2 * a0, h); g.clip();
   blotches(g, r, w, h, 60, 0.06, 0.16, 70); dots(g, r, w, h, 26000, ['#5e5d58', '#353635', '#77736b', '#51514e'], 1, 2.4, 0.5);
@@ -224,8 +224,15 @@ export const blacktop = (center = 'double') => () => tex(512, 1024, (g, w, h) =>
   } });
   g.restore();
   const line = (x, wid, col, dash) => { g.fillStyle = col; if (!dash) g.fillRect(x - wid / 2, 0, wid, h); else for (let y = 0; y < h; y += h / 4) g.fillRect(x - wid / 2, y, wid, h / 8); };
-  if (center !== 'blank') { line(a0 + 0.25 * M, 0.12 * M, '#e8e6dc'); line(w - a0 - 0.25 * M, 0.12 * M, '#e8e6dc'); }
-  if (center === 'double') { line(w / 2 - 0.1 * M, 0.1 * M, '#d8b23a'); line(w / 2 + 0.1 * M, 0.1 * M, '#d8b23a'); } else if (center !== 'none' && center !== 'blank') line(w / 2, 0.12 * M, '#e8e6dc', true);
+  if (center !== 'blank' && center !== 'freeway') { line(a0 + 0.25 * M, 0.12 * M, '#e8e6dc'); line(w - a0 - 0.25 * M, 0.12 * M, '#e8e6dc'); }
+  if (center === 'freeway') {
+    line(w / 2, 1.0 * M, '#666861');
+    for (const side of [-1, 1]) {
+      line(w / 2 + side * 0.65 * M, 0.15 * M, '#e3bc42');
+      line(w / 2 + side * 4.35 * M, 0.14 * M, '#eeeae1', true);
+      line(w / 2 + side * 8.05 * M, 0.14 * M, '#eeeae1');
+    }
+  } else if (center === 'double') { line(w / 2 - 0.1 * M, 0.1 * M, '#d8b23a'); line(w / 2 + 0.1 * M, 0.1 * M, '#d8b23a'); } else if (center !== 'none' && center !== 'blank') line(w / 2, 0.12 * M, '#e8e6dc', true);
   // Small dark chips dull the painted edges without cutting holes through the mesh.
   if (center !== 'blank') for (const x of [a0 + 0.25 * M, w - a0 - 0.25 * M]) for (let k = 0; k < 170; k++) {
     g.fillStyle = k % 3 ? '#77746b' : '#434441'; g.globalAlpha = 0.2 + r() * 0.45;
@@ -337,7 +344,7 @@ function HighwayRibbons({ connections }) {
   const H = highways(), group = useRef(), { camera } = useThree(), pieces = useRef(new Map()), tick = useRef(1);
   const mats = useMemo(() => {
     const mk = makeTexture => applyGroundDetail(new THREE.MeshStandardMaterial({ map: makeTexture(), roughness: 0.93, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 }), { grain: 0.2, bump: 0.35, macro: 0.1 });
-    return { major: mk(streetTex), secondary: mk(highwayTex), ramp: mk(rampTex), dirt: mk(dirtTex), shoulder: applyGroundDetail(new THREE.MeshStandardMaterial({ map: shoulderTex(), roughness: 1, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }), { grain: 0.45, bump: 0.7, macro: 0.15 }) };
+    return { freeway: mk(blacktop('freeway')), major: mk(highwayTex), secondary: mk(highwayTex), ramp: mk(rampTex), dirt: mk(dirtTex), shoulder: applyGroundDetail(new THREE.MeshStandardMaterial({ map: shoulderTex(), roughness: 1, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }), { grain: 0.45, bump: 0.7, macro: 0.15 }) };
   }, []);
   const list = useMemo(() => {
     const out = [];
@@ -367,7 +374,7 @@ function HighwayRibbons({ connections }) {
       if (d < view && !map.has(s.key) && built < 6) {
         const piece = new THREE.Group(); piece.userData.lod = lod;
         if (!lod) { const shoulder = new THREE.Mesh(hwShoulderGeometry(s, H), mats.shoulder); shoulder.receiveShadow = true; shoulder.renderOrder = -1; piece.add(shoulder); }
-        const road = new THREE.Mesh(hwPieceGeometry(s, H, false, lod), mats[s.r.kind] || mats.secondary);
+        const road = new THREE.Mesh(hwPieceGeometry(s, H, false, lod), mats[s.r.style.freeway ? 'freeway' : s.r.kind] || mats.secondary);
         road.receiveShadow = true; road.renderOrder = (s.r.kind === 'major' ? 4 : s.r.kind === 'secondary' ? 3 : s.r.kind === 'ramp' ? 2 : 1) + (1 - s.r.index / H.roads.length); piece.add(road);
         g.add(piece); map.set(s.key, piece); built++;
       }
@@ -575,19 +582,19 @@ function RoadsideWrecks() {
 function RoadsideDriveways() {
   const sites = useMemo(() => junctions().roadside.sites, []);
   const geo = useMemo(() => {
-    const pos = [], idx = [];
+    const pos = [], idx = [], colors = [];
     for (const s of sites) {
-      const rest = s.type === 'rest', front = rest ? 20 : 16, width = rest ? 13 : 16;
-      const sin = Math.sin(s.ry), cos = Math.cos(s.ry);
-      const end = rest ? 38 : 29, rows = Math.ceil((end + front) / 2), cols = 12, base = pos.length / 3;
+      const drive = s.drive; if (!drive) continue;
+      const sin = drive.dx, cos = drive.dz, end = drive.length, front = 19;
+      const rows = Math.ceil((end + front) / 2), cols = 12, base = pos.length / 3;
+      const color = new THREE.Color(drive.material === 'dirt' ? '#aa9273' : drive.material === 'gravel' ? '#938b7b' : '#565758');
       for (let row = 0; row <= rows; row++) {
         const distance = -front + (end + front) * row / rows;
-        const half = width - (width - 4) * THREE.MathUtils.smoothstep(distance, front - 6, front + 4)
-          + 1.5 * THREE.MathUtils.smoothstep(distance, end - 5, end);
+        const half = driveWidth(distance,end);
         for (let col = 0; col <= cols; col++) {
           const side = half * (2 * col / cols - 1);
           const x = s.x + sin * distance + cos * side, z = s.z + cos * distance - sin * side;
-          pos.push(x, height(x, z) + 0.045, z);
+          colors.push(color.r,color.g,color.b); pos.push(x, height(x, z) + 0.045, z);
           if (row && col) {
             const d = base + row * (cols + 1) + col, a = d - cols - 2;
             idx.push(a, d-1, a+1, a+1, d-1, d);
@@ -595,10 +602,10 @@ function RoadsideDriveways() {
         }
       }
     }
-    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals(); g.computeBoundingSphere(); return g;
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(colors,3)); g.setIndex(idx); g.computeVertexNormals(); g.computeBoundingSphere(); return g;
   }, [sites]);
   useEffect(() => () => geo.dispose(), [geo]);
-  return <mesh geometry={geo} renderOrder={2} receiveShadow><meshStandardMaterial color="#48494a" roughness={0.94} polygonOffset polygonOffsetFactor={-3} polygonOffsetUnits={-3} /></mesh>;
+  return <mesh geometry={geo} renderOrder={2} receiveShadow><meshStandardMaterial vertexColors roughness={0.94} polygonOffset polygonOffsetFactor={-3} polygonOffsetUnits={-3} /></mesh>;
 }
 
 // ---------------- street lights: around gas stations and rest stops, junctions and towns (worlds/streetLights.js); the lamps glow at night ----------------
@@ -762,6 +769,7 @@ export default function CountyScene() {
     {REAL && <StreetLights />}
     {REAL && <RoadsideWrecks />}
     {REAL && <RoadsideDriveways />}
+    {propertyDrives.map((d,i) => <GRibbon key={"access"+i} path={d.path} half={d.core} heightFn={height} makeTexture={d.material === "dirt" ? dirtTex : rampTex} tile={18} feather lift={0.012} segs={4} />)}
     {TRAILS.map((t, i) => <GRibbon key={'t' + i} path={t.path} half={2.8} tile={22} makeTexture={looseTex} feather detail={{ grain: 0.5, bump: 1, macro: 0.15 }} lift={0.014} segs={4} heightFn={height} hide={p => pavedRoadAt(p.x, p.z, 4)} />)}
     <GRibbon path={circuit} half={7.5} tile={24} makeTexture={circuitTex} detail={{ grain: 0.2, bump: 0.35, macro: 0.1 }} heightFn={height} />
     <GRibbon path={pitLane} half={4.6} tile={9.2} makeTexture={pitTex} detail={{ grain: 0.2, bump: 0.3, macro: 0.08 }} step={1} lift={0.012} segs={2} heightFn={height} />
@@ -780,7 +788,7 @@ export default function CountyScene() {
     <React.Suspense fallback={null}><Flora /></React.Suspense>
     {REAL && <WildScenery />}
     <React.Suspense fallback={null}><Desert /></React.Suspense>
-    {REAL && <React.Suspense fallback={null}><RealScenery heightAt={height} surfaceAt={surface} regionAt={border().regionAt} roadAt={(x, z) => highways().near(x, z)} avoid={(x, z) => onCore(x, z) || isRoad(x, z) || highways().isNear(x, z, 9) || valleyAt(x, z) > 0.35} /></React.Suspense>}
+    {REAL && <React.Suspense fallback={null}><RealScenery heightAt={height} surfaceAt={surface} regionAt={border().regionAt} roadAt={(x, z) => highways().near(x, z)} avoid={(x, z) => onCore(x, z) || isRoad(x, z) || highways().isNear(x, z, 14) || valleyAt(x, z) > 0.35} /></React.Suspense>}
     {REAL && <ValleyTrees />}
     {TOWN.map((b, i) => <Storefront key={i} b={b} />)}
     <Proving />

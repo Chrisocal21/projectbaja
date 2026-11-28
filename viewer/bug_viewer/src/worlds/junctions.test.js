@@ -22,15 +22,18 @@ test('freeway x road: a diamond (off and on ramp each way on the road side)', ()
   assert.ok(jn.furniture.some(f => f.type === 'stop'));
 });
 
-test('freeway x freeway: four 270-degree loops that land on the other freeway', () => {
+test('freeway x freeway: four directional connectors land on the other freeway', () => {
   const a1 = line('I-8', 'major', [-1500, 0], [-700, 0], [0, 0]), a2 = line('I-8', 'major', [0, 0], [700, 0], [1500, 0]);
   const b1 = line('I-5', 'major', [0, -1500], [0, -700], [0, 0]), b2 = line('I-5', 'major', [0, 0], [0, 700], [0, 1500]);
   const jn = buildJunctions([a1, a2, b1, b2], B);
-  const loops = jn.ramps.filter(x => x.tag === 'loop'); assert.equal(loops.length, 4);
-  for (const l of loops) {
-    const e = l.pts.at(-2);   // the loop's last point before the run-on
-    assert.ok(Math.min(Math.abs(e[0]), Math.abs(e[1])) < 2, 'ends on a freeway: ' + e);
-    assert.ok(Math.max(Math.abs(e[0]), Math.abs(e[1])) > 60 && Math.max(Math.abs(e[0]), Math.abs(e[1])) < 90);
+  const turns = jn.ramps.filter(x => x.tag === 'interstate');
+  assert.equal(turns.length, 4);
+  for (const l of turns) {
+    const first = l.pts[0], last = l.pts.at(-1);
+    const fromEight = l.name === 'I-8 to I-5';
+    assert.equal(first[fromEight ? 1 : 0], 0);
+    assert.equal(last[fromEight ? 0 : 1], 0);
+    assert.ok(Math.hypot(...first) >= 150 && Math.hypot(...last) >= 150);
   }
 });
 

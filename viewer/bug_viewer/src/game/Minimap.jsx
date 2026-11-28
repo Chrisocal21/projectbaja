@@ -3,7 +3,7 @@
 // parked vehicles and you. Drawn straight to a canvas on its own timer (not React state) so it never forces a 60 fps re-render.
 import React, { useEffect, useRef } from 'react';
 import { game } from './store.js';
-import { SITES, ROADS, highways, junctions } from '../worlds/county.js';
+import { SITES, ROADS, propertyDrives, highways, junctions } from '../worlds/county.js';
 import { standingVehicles } from './fleet.js';
 import { LABELS } from './MapPanel.jsx';
 import { headingForMode, discovered } from './compass.js';
@@ -45,12 +45,12 @@ export default function Minimap() {
       const R = zoomR.current, s = IY / R, th = -headingForMode(game) * Math.PI / 180, cs = Math.cos(th), sn = Math.sin(th);
       const toScreen = (x, z) => { const dx = x - px, dz = z - pz; return [CX + (dx * cs - dz * sn) * s, CY + (dx * sn + dz * cs) * s]; };
       const nk = nightK(clockHour());
-      const PAL = { base: mix('#b8ab8c', '#18222b', nk), dirt: mix('#b78955', '#675543', nk), dirtEdge: mix('#59442e', '#15171a', nk), paved: mix('#e5e4d8', '#82929c', nk), major: mix('#ffffff', '#c3d5db', nk), edge: mix('#555b54', '#111b23', nk), text: mix('#1d292d', '#f4f6ee', nk), halo: mix('#f4ead1', '#101b22', nk) };
+      const PAL = { base: mix('#b8ab8c', '#18222b', nk), dirt: mix('#979a97', '#838683', nk), dirtEdge: mix('#c8cac8', '#15171a', nk), paved: mix('#f9f9f9', '#939593', nk), major: mix('#ffffff', '#b4b6b4', nk), edge: mix('#9c9f9d', '#111b23', nk), text: mix('#1d292d', '#f4f6ee', nk), halo: mix('#f4ead1', '#101b22', nk) };
       g.clearRect(0, 0, PW, PH); g.save();
       g.beginPath(); g.roundRect(4, 4, PW - 8, PH - 8, RAD); g.clip();
       // Sample the real height field into a small smooth image. The old square
       // tiles looked like a debug grid and hid the road shapes at night.
-      const land = border(), pixels = tg.createImageData(terrain.width, terrain.height), day = hex('#c8b88f'), night = hex('#263441'), base = day.map((v, i) => v + (night[i] - v) * nk);
+      const land = border(), pixels = tg.createImageData(terrain.width, terrain.height), day = hex('#dce0d9'), night = hex('#263441'), base = day.map((v, i) => v + (night[i] - v) * nk);
       for (let y = 0; y < terrain.height; y++) for (let x = 0; x < terrain.width; x++) {
         const dx = (x + .5) / terrain.width * PW - CX, dy = (y + .5) / terrain.height * PH - CY;
         const wx = px + (dx * cs + dy * sn) / s, wz = pz + (-dx * sn + dy * cs) / s;
@@ -67,15 +67,20 @@ export default function Minimap() {
       const reach = R * 2.6, near = pts => { const b = boxOf(pts); return b[1] > px - reach && b[0] < px + reach && b[3] > pz - reach && b[2] < pz + reach; };
       const road = (pts, step, color, w) => { g.beginPath(); for (let i = 0; i < pts.length; i += step) { const p = pts[i], [a, b] = toScreen(p.x, p.z); if (i) g.lineTo(a, b); else g.moveTo(a, b); } const end = pts[pts.length - 1], [ex, ey] = toScreen(end.x, end.z); g.lineTo(ex, ey); g.lineJoin = g.lineCap = 'round'; g.strokeStyle = color; g.lineWidth = w; g.stroke(); };
       const net = highways()?.roads || [], lines = [];
-      for (const r of net) if (r.pts?.length > 1 && near(r.pts)) lines.push([r.pts, r.kind === 'dirt' ? 'dirt' : r.kind === 'major' ? 'major' : 'paved', r.kind === 'dirt' ? 2 : 3]);
+      for (const r of net) if (r.pts?.length > 1 && near(r.pts)) lines.push([r.pts, r.style?.freeway ? 'freeway' : r.kind === 'dirt' ? 'dirt' : r.kind === 'major' ? 'major' : 'paved', r.kind === 'dirt' ? 2 : 3]);
       for (const r of ROADS) if (r.path?.pts?.length > 1 && near(r.path.pts)) lines.push([r.path.pts, r.kind === 'dirt' || r.kind === 'gravel' ? 'dirt' : r.kind === 'highway' ? 'major' : 'paved', 2]);
-      const ORDER = { dirt: 0, paved: 1, major: 2 }, W = { dirt: 7, paved: 10, major: 15 }, COL = { dirt: PAL.dirt, paved: PAL.paved, major: PAL.major }, EDGEC = { dirt: PAL.dirtEdge, paved: PAL.edge, major: PAL.edge };
+      for (const d of propertyDrives) if (near(d.pts)) lines.push([d.pts, d.material === 'dirt' ? 'dirt' : 'paved', 1]);
+      for (const site of junctions()?.roadside?.sites || []) {
+        const d = site.drive;
+        if (d && near(d.pts)) lines.push([d.pts, d.material === 'asphalt' ? 'paved' : 'dirt', 1]);
+      }
+      const ORDER = { dirt: 0, paved: 1, major: 2, freeway: 3 }, W = { dirt: 4, paved: 8, major: 11, freeway: 15 }, COL = { dirt: PAL.dirt, paved: PAL.paved, major: PAL.major, freeway: PAL.major }, EDGEC = { dirt: PAL.dirtEdge, paved: PAL.edge, major: PAL.edge, freeway: PAL.edge };
       lines.sort((a, b) => ORDER[a[1]] - ORDER[b[1]]);
-      for (const [pts, k, step] of lines) road(pts, step, EDGEC[k], W[k] + 4);
-      for (const [pts, k, step] of lines) road(pts, step, COL[k], W[k]);
+      for (const [pts, k, step] of lines) road(pts, step, EDGEC[k], W[k] + 2);
+      for (const [pts, k, step] of lines) { if (k === 'dirt') g.setLineDash([9, 6]); road(pts, step, COL[k], W[k]); g.setLineDash([]); }
       // the route to your waypoint, along the roads (dashed straight line when no road leads there)
       const rt = routeNow(px, pz, performance.now()); left.current = rt ? rt.left : 0;
-      if (rt) { g.lineJoin = g.lineCap = 'round'; if (rt.straight) g.setLineDash([16, 14]); const draw1 = (c, w) => { g.beginPath(); rt.pts.forEach((p, i) => { const [a, b] = toScreen(p.x, p.z); if (i) g.lineTo(a, b); else g.moveTo(a, b); }); g.strokeStyle = c; g.lineWidth = w; g.stroke(); }; draw1('rgba(60,0,40,0.75)', 15); draw1('#ff3fa4', 9); g.setLineDash([]); }
+      if (rt) { g.lineJoin = g.lineCap = 'round'; if (rt.straight) g.setLineDash([16, 14]); const draw1 = (c, w) => { g.beginPath(); rt.pts.forEach((p, i) => { const [a, b] = toScreen(p.x, p.z); if (i) g.lineTo(a, b); else g.moveTo(a, b); }); g.strokeStyle = c; g.lineWidth = w; g.stroke(); }; draw1('rgba(36,79,152,0.85)', 15); draw1('#3879ea', 9); g.setLineDash([]); }
       // parked vehicles
       g.fillStyle = '#2aa9d8'; g.strokeStyle = PAL.halo; g.lineWidth = 3;
       for (const s of junctions()?.roadside?.sites || []) {   // gas stations (G) and rest stops (R)
@@ -96,13 +101,13 @@ export default function Minimap() {
         } else { const k = 1.02 / d; marker(g, CX + (a - CX) * k, CY + (b - CY) * k, 7, home, Math.atan2(b - CY, a - CX)); }
       }
       // the waypoint pin (an arrow on the edge when it is off the map)
-      if (rt) { const [a, b] = toScreen(rt.wp.x, rt.wp.z), d = edgeness(a, b); if (d < 0.92) pin(g, a, b); else { const k = 1.02 / d; marker(g, CX + (a - CX) * k, CY + (b - CY) * k, 9, false, Math.atan2(b - CY, a - CX), '#ff3fa4'); } }
+      if (rt) { const [a, b] = toScreen(rt.wp.x, rt.wp.z), d = edgeness(a, b); if (d < 0.92) pin(g, a, b); else { const k = 1.02 / d; marker(g, CX + (a - CX) * k, CY + (b - CY) * k, 9, false, Math.atan2(b - CY, a - CX), '#3879ea'); } }
       // north badge: fixed in the bottom-left corner (the map turns, so it points where north is)
       { const bx = 46, by = PH - 46, [nx, ny] = toScreen(px, pz - 100); g.save(); g.translate(bx, by); g.fillStyle = '#101b22'; g.strokeStyle = '#f4f6ee'; g.lineWidth = 3; g.beginPath(); g.arc(0, 0, 22, 0, 7); g.stroke(); g.fill(); g.rotate(Math.atan2(nx - CX, CY - ny)); g.fillStyle = '#f4f6ee'; g.beginPath(); g.moveTo(0, -15); g.lineTo(6, 7); g.lineTo(0, 3); g.lineTo(-6, 7); g.closePath(); g.fill(); g.restore(); }
       // you: fixed in the centre, pointing up
       g.save(); g.translate(CX, CY); g.fillStyle = '#ffffff'; g.strokeStyle = '#0b0e10'; g.lineWidth = 4; g.beginPath(); g.moveTo(0, -20); g.lineTo(14, 15); g.lineTo(0, 8); g.lineTo(-14, 15); g.closePath(); g.stroke(); g.fill(); g.restore();
     };
-    const pin = (g, x, y) => { g.save(); g.translate(x, y); g.fillStyle = '#ff3fa4'; g.strokeStyle = '#fff'; g.lineWidth = 4; g.beginPath(); g.arc(0, -22, 13, Math.PI * 0.8, Math.PI * 2.2); g.lineTo(0, 0); g.closePath(); g.stroke(); g.fill(); g.fillStyle = '#fff'; g.beginPath(); g.arc(0, -22, 5, 0, 7); g.fill(); g.restore(); };
+    const pin = (g, x, y) => { g.save(); g.translate(x, y); g.fillStyle = '#3879ea'; g.strokeStyle = '#fff'; g.lineWidth = 4; g.beginPath(); g.arc(0, -22, 13, Math.PI * 0.8, Math.PI * 2.2); g.lineTo(0, 0); g.closePath(); g.stroke(); g.fill(); g.fillStyle = '#fff'; g.beginPath(); g.arc(0, -22, 5, 0, 7); g.fill(); g.restore(); };
     const marker = (g, x, y, r, home, ang, color) => {
       g.save(); g.translate(x, y); g.fillStyle = color || (home ? '#f2a33a' : '#35b873'); g.strokeStyle = '#0b0e10'; g.lineWidth = 3; g.beginPath();
       if (ang != null) { g.rotate(ang); g.moveTo(r + 2, 0); g.lineTo(-r, r); g.lineTo(-r, -r); } else if (home) { g.moveTo(0, -r - 2); g.lineTo(r + 1, -1); g.lineTo(r + 1, r); g.lineTo(-r - 1, r); g.lineTo(-r - 1, -1); } else { g.moveTo(0, -r - 1); g.lineTo(r + 1, 0); g.lineTo(0, r + 1); g.lineTo(-r - 1, 0); }

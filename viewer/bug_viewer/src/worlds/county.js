@@ -283,7 +283,7 @@ if (REAL) {   // PROPOSAL: real highways bend round the built places (a bypass),
   // junctions until bridges and a separate bridge collider are built.
   const showRamps = typeof location !== 'undefined' && /[?&]ramps(?:[=&]|$)/.test(location.search);
   const visualJunctions = showRamps ? jn : buildJunctions(HWJ.roads, BD.bounds, { atGrade: true });
-  const ramps = showRamps ? jn.ramps.filter(r => clear({ x: r.pts[0][0], z: r.pts[0][1] }) && clear({ x: r.pts[r.pts.length - 1][0], z: r.pts[r.pts.length - 1][1] })) : [];
+  const ramps = jn.ramps.filter(r => (showRamps || r.tag === 'interstate') && clear({ x: r.pts[0][0], z: r.pts[0][1] }) && clear({ x: r.pts[r.pts.length - 1][0], z: r.pts[r.pts.length - 1][1] }));
   JN = { ...visualJunctions, ramps, furniture: visualJunctions.furniture.filter(f => clear(f)) };
   RACE = buildRaceCourses({ meta: BD.meta, ground: BD, roads: HWJ.roads });   // their dirt legs become real roads, graded and drawn like any other
   const featOk = (x, z) => BD.waterAt(x, z) == null && !keep.some(k => Math.hypot(x - k.x, z - k.z) < k.r + 60) && Math.abs(BD.heightAt(x + 8, z) - BD.heightAt(x - 8, z)) < 0.9 && Math.abs(BD.heightAt(x, z + 8) - BD.heightAt(x, z - 8)) < 0.9;   // dry, off the built places, on near-flat ground (under 3.5 degrees)
@@ -318,7 +318,7 @@ if (REAL) {   // PROPOSAL: real highways bend round the built places (a bypass),
 }
 
 // ---------------- graded road profiles: heights averaged along the road, ends tied to whatever they join ----------------
-const GRADE = { highway: 90, street: 50, gravel: 55, dirt: 30 };
+const GRADE = { highway: 90, street: 50, gravel: 55, dirt: 40 };
 const done = [];
 function grade(r) {
   const p = r.path.pts, n = p.length, raw = p.map(q => base(q.x, q.z)), k = Math.max(1, Math.round(GRADE[r.kind] / 0.5 / 2));
@@ -340,16 +340,32 @@ const ROAD_STYLE = {
   highway: { core: 4.4, shoulder: 10, classify: ad => (ad <= 3.6 ? SID.asphalt : SID.dirt) },
   street: { core: 4.6, shoulder: 9, classify: ad => (ad <= 4 ? SID.asphalt : SID.dirt) },
   gravel: { core: 3.6, shoulder: 8, classify: ad => (ad <= 2.6 ? SID.gravel : SID.dirt) },
-  dirt: { core: 3.2, shoulder: 7, classify: ad => (ad <= 2.2 ? SID.dirt : SID.looseDirt) },
+  dirt: { core: 3.6, shoulder: 10, classify: ad => (ad <= 2.2 ? SID.dirt : SID.looseDirt) },
 };
-export const ROAD_HALF = { highway: 4.4, street: 4.6, gravel: 3.6, dirt: 3.2 };
+export const ROAD_HALF = { highway: 4.4, street: 4.6, gravel: 3.6, dirt: 3.6 };
+export const propertyDrives = [];
+// Grade local approaches from the front of the existing level pad to the nearest road.
 for (const r of ROADS) grade(r);
 for (const r of ROADS.filter(r => r.kind === 'dirt' || r.kind === 'gravel')) R.paint(r.path, { ...ROAD_STYLE[r.kind], centerH: p => p.hs });
+for (const site of Object.values(SITES)) {
+  if (site.id === 'garage') continue; // its customer lane already joins the road
+  const start = { x: site.x + Math.sin(site.rot) * site.r * 0.78, z: site.z + Math.cos(site.rot) * site.r * 0.78 };
+  let best = Infinity, target, half;
+  for (const road of ROADS) for (const p of road.path.pts) {
+    const d = Math.hypot(p.x - start.x, p.z - start.z);
+    if (d < best) { best = d; target = p; half = ROAD_HALF[road.kind]; }
+  }
+  if (best <= half) continue;
+  const path = makePath([[start.x,start.z],[target.x,target.z]], false, 1);
+  const core = site.pad === 'dirt' ? 2.8 : 3.6;
+  R.paint(path, { core, shoulder: 5, centerH: p => site.y + (target.hs - site.y) * smooth(0,path.total,p.s), classify: () => SID[site.pad] });
+  propertyDrives.push({ pts: path.pts, path, core, material: site.pad });
+}
 const localPavedAt = makePavedCover(ROADS);
 export const pavedRoadAt = (x, z, pad = 0) => localPavedAt(x, z, pad) || (REAL && HW.pavedAt(x, z, pad));
 
-TRAILS.forEach(t => R.paint(t.path, { core: 2.6, shoulder: 6,
-  centerH: p => base(p.x, p.z) + (t.kind === 'rock' ? 0.3 * Math.sin(p.s * 0.5) * Math.sin(p.s * 0.045) : 0),
+TRAILS.forEach(t => R.paint(t.path, { core: 3.3, shoulder: 9,
+  centerH: p => base(p.x, p.z) + (t.kind === 'rock' ? 0.18 * Math.sin(p.s * 0.32) * Math.sin(p.s * 0.045) : 0),
   classify: ad => (t.kind === 'rock' ? (ad <= 1.8 ? SID.rock : SID.looseDirt) : SID.looseDirt) }));
 
 const clampK = (v, a) => Math.max(-a, Math.min(a, v));
@@ -376,7 +392,42 @@ const localHeight = R.heightAt(REAL ? (x, z) => realBase(x, z, false) : base), l
 const groundOnly = REAL ? (x, z) => HW.blend(x, z, localHeight(x, z)) : localHeight;
 const bumps = FIELD ? FIELD.heightAt : null;
 /** the ground you drive on: the land and roads, plus the whoops, jumps and berms laid on it */
-export const height = bumps ? (x, z) => groundOnly(x, z) + bumps(x, z) : groundOnly;
+const terrainBeforeDrive = bumps ? (x,z) => groundOnly(x,z) + bumps(x,z) : groundOnly;
+const driveCells = new Map();
+const cellKey = (x,z) => Math.floor(x/128) * 65536 + Math.floor(z/128);
+for (const site of JN?.roadside?.sites || []) {
+  const hit = HW.near(site.x, site.z);
+  if (!hit) continue;
+  const a = hit.road.pts[hit.i], b = hit.road.pts[hit.i+1];
+  const rx = a.x + (b.x-a.x)*hit.t, rz = a.z + (b.z-a.z)*hit.t;
+  const length = hit.d - hit.road.style.lanes + 0.25;
+  if (length <= 0) continue;
+  const dx = (rx-site.x)/hit.d, dz = (rz-site.z)/hit.d;
+  const endX = site.x + dx*length, endZ = site.z + dz*length;
+  const d = { site, dx, dz, length, y0:terrainBeforeDrive(site.x,site.z), y1:terrainBeforeDrive(endX,endZ),
+    material:site.type === 'barn' ? 'dirt' : site.type === 'junk' ? 'gravel' : 'asphalt',
+    pts:[{x:site.x,z:site.z},{x:endX,z:endZ}] };
+  site.drive = { dx, dz, length, material: d.material, pts: d.pts };
+  // Index only nearby entrances for wheel, terrain and vegetation queries.
+  for (let x=Math.floor((Math.min(site.x,endX)-40)/128); x<=Math.floor((Math.max(site.x,endX)+40)/128); x++)
+    for (let z=Math.floor((Math.min(site.z,endZ)-40)/128); z<=Math.floor((Math.max(site.z,endZ)+40)/128); z++) {
+      const key=x*65536+z; if (!driveCells.has(key)) driveCells.set(key,[]); driveCells.get(key).push(d);
+    }
+}
+export const driveWidth = (s,length) => 4 + 14*(1-smooth(12,22,s)) + 2*smooth(length-5,length,s);
+function accessAt(x,z,baseHeight) {
+  const cells = driveCells.get(cellKey(x,z));
+  if (cells) for (const d of cells) {
+    const vx=x-d.site.x, vz=z-d.site.z, along=vx*d.dx+vz*d.dz, side=Math.abs(vx*d.dz-vz*d.dx);
+    const edge=Math.max(side-driveWidth(along,d.length), -19-along, along-d.length);
+    if (baseHeight === undefined) { if (edge <= 0) return d.material; continue; }
+    if (edge >= 5 || along > d.length) continue;
+    const target=d.y0+(d.y1-d.y0)*smooth(10,d.length,along);
+    return baseHeight+(target-baseHeight)*(1-smooth(0,5,edge))*smooth(0,3,d.length-along);
+  }
+  return baseHeight;
+}
+export const height = (x,z) => accessAt(x,z,terrainBeforeDrive(x,z));
 export const offroadFeatureCount = FIELD ? FIELD.count : 0;
 /** metres of creek / river water over the ground at (x, z), 0 = dry */
 export const waterDepthAt = FIELD ? (x, z) => FIELD.waterDepthAt(x, z, groundOnly(x, z)) : () => 0;
@@ -387,9 +438,9 @@ export const wildDecks = () => FIELD?.decks || [];
 export const waterFlowAt = FIELD ? (x, z) => (FIELD.waterDepthAt(x, z, groundOnly(x, z)) > 0.05 ? FIELD.flowAt(x, z) : null) : () => null;
 export const wildTrunksNear = FIELD ? FIELD.trunksNear : () => [];
 export const offroadPlan = () => FEAT;   // test / map hook
-export const surface = (x, z) => { if (localPavedAt(x, z)) return SURFACES.asphalt; if (FIELD && waterDepthAt(x, z) > 0.05) return SURFACES.mud; /* a creek bed is wet mud */ if (REAL) { const paved = HW.surfaceKey(x, z); if (paved === 'asphalt' || paved === 'gravel') return SURFACES[paved]; } return localSurface(x, z); };
+export const surface = (x, z) => { if (localPavedAt(x, z)) return SURFACES.asphalt; if (FIELD && waterDepthAt(x, z) > 0.05) return SURFACES.mud; /* a creek bed is wet mud */ if (REAL) { const paved = HW.surfaceKey(x, z); if (paved === 'asphalt' || paved === 'gravel') return SURFACES[paved]; } const drive = accessAt(x,z); return drive ? SURFACES[drive] : localSurface(x, z); };
 BIO.paint(R, { SID, ground: base, height });   // biome rivers and trails (after the roads they leave)
-export const isRoad = REAL ? (x, z) => (x >= -HALF && x < HALF && z >= -HALF && z < HALF && R.isRoad(x, z)) || HW.isNear(x, z, 3) : R.isRoad;
+export const isRoad = REAL ? (x, z) => (x >= -HALF && x < HALF && z >= -HALF && z < HALF && R.isRoad(x, z)) || HW.isNear(x, z, 3) || !!accessAt(x,z) : R.isRoad;
 // ---------------- floors: slabs and paving that stand above the levelled pad (what wheels and feet actually stand on) ----------------
 // [site, x0, x1, z0, z1, top above the pad] in site-local metres, or [site, 'disc', cx, cz, r, top]
 const FLOORS = [

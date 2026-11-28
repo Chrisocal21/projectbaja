@@ -109,6 +109,34 @@ export function buildJunctions(roads, bounds, { atGrade = false } = {}) {
     out.junctions++;
     out.nodes.push({ x: J[0], z: J[1], roads: inv.map(q => q.r.name) });
     const fw = inv.filter(q => isFreeway(q.r));
+    // Keep the coastal and east-county interstate connections in the normal map.
+    // A right-turn connector stays in its quadrant of the height field.
+    const interstates = inv.filter(q => /^I-/.test(q.r.name));
+    if (interstates.length > 1 && interstates.some(q => ['I-5','I-8'].includes(q.r.name))) {
+      for (const from of interstates) for (const to of interstates) {
+        if (from === to) continue;
+        for (const a of from.a) for (const b of to.a) {
+          const incoming = [-a[0], -a[1]], side = right(incoming);
+          if (side[0] * b[0] + side[1] * b[1] < 0.42) continue;
+          const anchor = (route, arm) => {
+            const target = add(J, arm, 175);
+            const matches = roads.filter(r => r.name === route.r.name).map(r => closest(r.pts, ...target));
+            return matches.reduce((best, q) => q.d < best.d ? q : best).p;
+          };
+          const start = anchor(from, a), end = anchor(to, b);
+          if (hyp(start[0]-end[0], start[1]-end[1]) < 90) continue;
+          const control = add(add(J, a, 26), b, 26);
+          const pts = Array.from({ length: 13 }, (_, i) => {
+            const t = i / 12, u = 1-t;
+            return [0,1].map(k => u*u*start[k] + 2*u*t*control[k] + t*t*end[k]);
+          });
+          const connector = ramp(pts, 'interstate');
+          connector.name = from.r.name + ' to ' + to.r.name;
+          out.ramps.push(connector);
+        }
+      }
+      continue;
+    }
     if (!atGrade && fw.length >= 2) {   // freeway x freeway: cloverleaf, only where both pass through
       const A = fw[0], B = fw[1];
       if (A.a.length === 2 && B.a.length === 2) for (const d of [A.a[0], A.a[1]]) loop(J, d, out);
