@@ -95,7 +95,7 @@ export default function WestCoastMap() {
         if (zoom < 3 && !MAIN_ROADS.has(r.name)) continue;
         if (zoom < 5 && r.kind === 'secondary' && !MAIN_ROADS.has(r.name)) continue;
         if (r.kind === 'ramp' && zoom < 7) continue;
-        if (r.kind === 'dirt' && ((!trails && r.name === 'Dirt road') || (r.name.endsWith(' (dirt)') && zoom < 8))) continue;
+        if (r.kind === 'dirt' && ((!trails && ['Dirt road','Desert wash trail','Badlands shelf trail'].includes(r.name)) || (r.name.endsWith(' (dirt)') && zoom < 8))) continue;
         layers[atlasClass(r)].push(mapPath(r.pts));
       }
       if (zoom >= 8) {
@@ -235,8 +235,9 @@ export default function WestCoastMap() {
         <label className="lg-toggle"><input type="checkbox" checked={races} onChange={e => setRaces(e.target.checked)} /> Race courses <span>{raceCourses().length}</span></label>
         <div className="map-route-list">
           {trails && trailRoutes().map((route, i) => {
+            const title = route.name === 'Dirt road' ? 'Desert trail' : route.name;
             const a = route.pts[0], b = route.pts.at(-1), nearest = Math.hypot(game.pos.x - a.x, game.pos.z - a.z) <= Math.hypot(game.pos.x - b.x, game.pos.z - b.z) ? a : b;
-            return <button key={`trail-${i}`} className={selected === `trail-${i}` ? 'selected' : ''} onClick={() => focusDestination(`trail-${i}`, nearest, `Desert trail ${String(i + 1).padStart(2, '0')}`)} title="Center the map and set a waypoint at the nearest trail entrance"><span className="map-route-number">{String(i + 1).padStart(2, '0')}</span><span>Desert trail {String(i + 1).padStart(2, '0')}<small>{miles(route.total)} · nearest entrance</small></span><span className="map-route-action">GO</span></button>;
+            return <button key={`trail-${i}`} className={selected === `trail-${i}` ? 'selected' : ''} onClick={() => focusDestination(`trail-${i}`, nearest, `${title} ${String(i + 1).padStart(2, '0')}`)} title="Center the map and set a waypoint at the nearest trail entrance"><span className="map-route-number">{String(i + 1).padStart(2, '0')}</span><span>{title} {String(i + 1).padStart(2, '0')}<small>{miles(route.total)} · nearest entrance</small></span><span className="map-route-action">GO</span></button>;
           })}
           {races && raceCourses().map(course => <button key={course.id} className={selected === `race-${course.id}` ? 'selected' : ''} onClick={() => focusDestination(`race-${course.id}`, course.start, `${course.name} start`)} title="Center the map and set a waypoint at the race start"><span className={`map-route-number ${course.series?.toLowerCase()}`}>R</span><span>{course.name}<small>{course.series} · {miles((course.dirtLength || 0) + (course.pavedLength || 0))} · start</small></span><span className="map-route-action">GO</span></button>)}
         </div>

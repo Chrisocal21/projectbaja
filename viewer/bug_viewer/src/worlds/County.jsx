@@ -46,6 +46,7 @@ import { CROPS, vnoise } from './groundCover.js';
 const TILE = 300, NT = SIZE / TILE, LO = 24, HI = 120, HI_IN = 430, HI_OUT = 640;
 const MOUNTAIN = new THREE.Color('#8a6a4e'), HIGH = new THREE.Color('#9c7c5e');
 const SHORE = new THREE.Color('#d6c19f'), SILT = new THREE.Color('#d9c9ac'), CLAY = new THREE.Color('#a68162');
+const DESERT_SOIL = new THREE.Color('#c39e75'), COAST_SCRUB = new THREE.Color('#849265');
 const BASIN = new THREE.Color('#c4b28d'), SOUTH = new THREE.Color('#a46a4b');
 const CROP_COL = Object.fromEntries(Object.entries(CROPS).map(([k, c]) => [k, new THREE.Color(c.ground)])), GREEN_TINT = new THREE.Color('#7d8c4a'), DRY_TINT_G = new THREE.Color('#b8a679');
 const PAVED = new Set(['asphalt', 'concrete', 'curb']), BIO_GROUND = new Set(['meadow', 'dryGrass', 'forestFloor']);   // biome ground keeps its own colours (no desert mountain tint)
@@ -82,6 +83,13 @@ function* tileGen(ix, iz, seg) {   // the same tile, built in slices so streamin
       for (let q = 0; q < 8; q++) w[q] *= 1 - south;
       w[3] += south;
     }
+    if (region && (sf.key === 'scrub' || sf.key === 'dirt')) {
+      const coast = region.coastalGrowth;
+      const weight = 0.5 * Math.max(0,1-slope*1.8);
+      for (let q=0;q<8;q++) w[q] *= 1-weight;
+      w[2] += weight*(1-coast);
+      w[6] += weight*coast;
+    }
     if (shore > 0) { for (let q = 0; q < 8; q++) w[q] *= 1 - shore; w[0] += shore; }
     // what grows here (worlds/groundCover.js): crop fields in the valley, greener washes, grassy ground where the grass layer grows thick
     const cv = paved || sf.key === 'water' ? null : coverLite(x, z, sf.key, slope, core);
@@ -94,6 +102,10 @@ function* tileGen(ix, iz, seg) {   // the same tile, built in slices so streamin
     misc.set([sf.key === 'playa' ? 1 : sf.key === 'mud' ? 0.6 : 0, core || paved ? 0 : reliefAt(x, z)], k * 2);
     c.set(sf.color).multiplyScalar(1 - Math.min(0.3, slope * 0.25));
     if (region && sf.key !== 'water' && !paved) { c.lerp(BASIN, region.basin * 0.22); c.lerp(SOUTH, region.south * 0.26); }
+    if (region && (sf.key === 'scrub' || sf.key === 'dirt')) {
+      c.lerp(DESERT_SOIL,0.46*(1-region.coastalGrowth));
+      c.lerp(COAST_SCRUB,0.46*region.coastalGrowth);
+    }
     if (shore > 0) c.lerp(SHORE, shore * 0.75);
     if (h > 30 && !core && !BIO_GROUND.has(sf.key)) {
       c.lerp(MOUNTAIN, Math.min(0.6, (h - 30) / 90));
@@ -103,8 +115,14 @@ function* tileGen(ix, iz, seg) {   // the same tile, built in slices so streamin
       const relief = badlandReliefAt(x, z);
       if (relief < 0) c.lerp(SILT, Math.min(0.65, -relief * 0.32));
       if (relief > 0) {
-        const band = 0.5 + 0.5 * Math.sin(h * 0.94 + x * 0.009 - z * 0.012);
-        c.lerp(CLAY, Math.min(1, relief / 5) * (0.15 + 0.27 * band));
+        // Beds follow elevation with a slight geological dip. Strongest on
+        // exposed faces; flat aprons retain their deposited soil colour.
+        const exposure = THREE.MathUtils.smoothstep(slope,0.08,0.48);
+        const bed = h + x*0.014 - z*0.009 + 2.4*Math.sin(x/150+z/210);
+        const strata = 0.5+0.5*Math.sin(bed*0.48 + 0.7*Math.sin(bed*0.14));
+        const strength = Math.min(1,relief/8);
+        c.lerp(CLAY,strength*(0.13+0.34*strata*exposure));
+        c.lerp(SILT,strength*exposure*(1-strata)**3*0.30);
       }
     }
     if (cv?.crop) { c.lerp(CROP_COL[cv.crop], cv.valley * 0.85); c.multiplyScalar(0.94 + vnoise(x, z, 11, 3) * 0.12); }   // a little light and dark across each field

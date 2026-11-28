@@ -34,8 +34,10 @@ test('wash routes have a sandy bed and vehicle-scale ridges, with level ground a
       peak = Math.max(peak, h); bed = Math.min(bed, h);
     }
   }
-  assert.ok(peak >= 15 && peak < 36 && bed < -1, JSON.stringify({ peak, bed }));
+  assert.ok(peak >= 40 && peak < 110 && bed < -1, JSON.stringify({ peak, bed }));
   const hw = makeHighways([...roads, ...routes], land.heightAt);
+  const shelf = hw.roads.find(r => r.name === 'Badlands shelf trail');
+  assert.ok(shelf && Math.max(...shelf.pts.map(p => p.hs)) - shelf.pts[0].hs > 10, 'the upper trail climbs the spur');
   for (const road of hw.roads.filter(r => r.name === 'Desert wash trail')) {
     for (const p of [road.pts[0], road.pts.at(-1)]) {
       assert.ok(hw.pavedAt(p.x, p.z)); assert.ok(Math.abs(p.hs) < 0.01);

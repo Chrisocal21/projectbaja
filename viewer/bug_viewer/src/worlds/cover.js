@@ -36,12 +36,12 @@ function shoulderAt(x, z) {
 export function coverAt(x, z, tree = 0) {
   if (onCore(x, z) || builtAt(x, z)) return EMPTY;
   const dg = Math.hypot(x - G.x, z - G.z);
-  return coverFrom(x, z, { surface: surface(x, z).key, slope: slopeAt(x, z), valley: valleyAt(x, z), wash: washAt(x, z), shoulder: shoulderAt(x, z), tree, yard: dg < 60 ? smooth(60, 25, dg) : 0 });
+  return coverFrom(x, z, { coastal: REAL ? border()?.coastalGrowth(x,z) : undefined, surface: surface(x, z).key, slope: slopeAt(x, z), valley: valleyAt(x, z), wash: washAt(x, z), shoulder: shoulderAt(x, z), tree, yard: dg < 60 ? smooth(60, 25, dg) : 0 });
 }
 /** cheap cover for the terrain colours (no road-ditch samples): the caller already has the surface, slope and core flag */
 export function coverLite(x, z, sfKey, slope, core) {
   if (core) return EMPTY;
-  return coverFrom(x, z, { surface: sfKey, slope, valley: valleyAt(x, z), wash: sfKey === 'scrub' || sfKey === 'dirt' ? washAt(x, z) : 0 });
+  return coverFrom(x, z, { coastal: REAL ? border()?.coastalGrowth(x,z) : undefined, surface: sfKey, slope, valley: valleyAt(x, z), wash: sfKey === 'scrub' || sfKey === 'dirt' ? washAt(x, z) : 0 });
 }
 
 const clearForTree = (x, z) => !onCore(x, z) && !onCore(x + 4, z) && !onCore(x - 4, z) && !onCore(x, z + 4) && !onCore(x, z - 4) && !builtAt(x, z) && !Object.values(SITES).some(s => Math.hypot(x - s.x, z - s.z) < s.r + 8);

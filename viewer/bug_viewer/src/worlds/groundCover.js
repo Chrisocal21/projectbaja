@@ -78,6 +78,10 @@ export function coverFrom(x, z, e) {
   let [dry, green] = base;
   const water = Math.max(e.wash || 0, (e.shoulder || 0) * 0.6, e.tree || 0);   // where rain and runoff collect
   green += water * 0.45; dry += (e.wash || 0) * 0.2 + (e.shoulder || 0) * 0.45 + (e.yard || 0) * 0.4; green += (e.yard || 0) * 0.08;
+  if (e.coastal != null && ['scrub','dirt','hardpack','redDirt','looseDirt'].includes(e.surface)) {
+    green = green * (0.16 + 0.94 * e.coastal) + 0.20 * e.coastal;
+    dry *= 0.68 + 0.32 * e.coastal;
+  }
   let crop = null, edge = false;
   const v = e.valley || 0;
   if (v > 0) {

@@ -12,6 +12,27 @@ export function makeBorder(meta, H, M) {
   for (let k = 0; k < M.length; k++) if (M[k] & 2) H[k] = Math.min(H[k], lakeY - 1.5);   // the data's Salton Sea is flat at its own surface: sink the bed so it is really under water
   const x1 = x0 + (nx - 1) * cell, z1 = z0 + (nz - 1) * cell;
   const at = (i, j) => H[j * nx + i];
+  // Distance to marine water in map metres. Build once so vegetation and
+  // terrain tiles can sample the same coastal belt without neighbourhood scans.
+  const marine = Float32Array.from(M, mask => mask & 1 ? 0 : 3200);
+  for (const dir of [1,-1]) {
+    for (let n=0; n<marine.length; n++) {
+      const k = dir === 1 ? n : marine.length-1-n, i=k%nx, j=Math.floor(k/nx);
+      const prevRow=j-dir >= 0 && j-dir < nz;
+      if (prevRow) marine[k]=Math.min(marine[k],marine[k-dir*nx]+cell);
+      if (i-dir >= 0 && i-dir < nx) marine[k]=Math.min(marine[k],marine[k-dir]+cell);
+      if (prevRow) for (const side of [-1,1]) if (i+side >= 0 && i+side < nx)
+        marine[k]=Math.min(marine[k],marine[k-dir*nx+side]+cell*Math.SQRT2);
+    }
+  }
+  function coastalGrowth(x,z) {
+    const fx=(x-x0)/cell, fz=(z-z0)/cell, i=Math.floor(fx), j=Math.floor(fz);
+    if (i<0 || j<0 || i+1>=nx || j+1>=nz) return 0;
+    const k=j*nx+i, u=fx-i, v=fz-j;
+    const d=(marine[k]*(1-u)+marine[k+1]*u)*(1-v)+(marine[k+nx]*(1-u)+marine[k+nx+1]*u)*v;
+    const t=Math.max(0,1-d/3200);
+    return t*t*(3-2*t);
+  }
   /** ground height, bilinear between the data cells */
   function heightAt(x, z) {
     const fx = (x - x0) / cell, fz = (z - z0) / cell;
@@ -58,7 +79,7 @@ export function makeBorder(meta, H, M) {
     const h = heightAt(x, z);
     const south = Math.max(0, Math.min(1, (z - 4500) / 7000));
     const basin = Math.max(0, Math.min(1, (95 - h) / 95));
-    return { south, basin: basin * (1 - south * 0.35), coast: shoreAt(x, z) };
+    return { south, coastalGrowth: coastalGrowth(x,z), basin: basin * (1 - south * 0.35), coast: shoreAt(x, z) };
   }
   /** PROPOSAL ground rules until real biomes come in (step 6): water, beach sand, rock on steep ground, high-country dirt, desert scrub */
   function surfaceAt(x, z) {
@@ -70,7 +91,7 @@ export function makeBorder(meta, H, M) {
     if (h > 180) return slope > 0.3 ? SURFACES.rock : SURFACES.dirt;
     return SURFACES.scrub;
   }
-  return { meta, bounds: { x0, x1, z0, z1 }, heightAt, maskAt, waterAt, shoreAt, regionAt, surfaceAt, lakeY };
+  return { meta, bounds: { x0, x1, z0, z1 }, heightAt, maskAt, waterAt, shoreAt, coastalGrowth, regionAt, surfaceAt, lakeY };
 }
 
 let data = null, pending = null;

@@ -14,6 +14,7 @@ import { makeHighways } from './highways.js';
 import { makeBadlands } from './badlands.js';
 import { makePavedCover } from './roadCover.js';
 import { buildJunctions } from './junctions.js';
+import { regionalDirtRoads } from './regionalRoads.js';
 import { buildRoadside } from './roadside.js';
 import { buildShops } from './shopSites.js';
 import { REAL_PLACES, projectPlace } from '../game/realPlaces.js';
@@ -48,7 +49,7 @@ export const highways = () => HW;
 /** ?realmap: the race courses (worlds/raceCourses.js): SCORE routes that mix dirt with the highways, and MDR dirt loops. [{ id, series, name, kind, start, finish, line, dirtLength, ... }] */
 export const raceCourses = () => RACE?.courses || [];
 /** The baked desert connectors and long dirt routes after their ends are joined to pavement. */
-export const trailRoutes = () => HW?.roads.filter(r => r.kind === 'dirt' && r.name === 'Dirt road') || [];
+export const trailRoutes = () => HW?.roads.filter(r => r.kind === 'dirt' && ['Dirt road', 'Desert wash trail', 'Badlands shelf trail'].includes(r.name)) || [];
 /** ?realmap: ramps and signs at the real junctions ({ ramps, furniture, junctions, deadEnds }) */
 export const junctions = () => JN;   // ~55 m average: washes sit below it, ridges above
 function hmAt(arr, x, z) {
@@ -290,7 +291,7 @@ if (REAL) {   // PROPOSAL: real highways bend round the built places (a bypass),
   const wildOk = (x, z) => BD.waterAt(x, z) == null && !keep.some(k => Math.hypot(x - k.x, z - k.z) < k.r + 60) && Math.abs(BD.heightAt(x + 8, z) - BD.heightAt(x - 8, z)) < 2.2 && Math.abs(BD.heightAt(x, z + 8) - BD.heightAt(x, z - 8)) < 2.2;   // trails, rivers and forests may wind over gentle slopes (under about 8 degrees)
   FEAT = planFeatures(HWJ.roads, featOk, wildOk);
   { const side = planHighwayFeatures(HWJ.roads, featOk, FEAT.items.length); FEAT.items.push(...side.items); }   // jumps and whoop strips right beside the paved highways (their little dirt loops are gone: the long trails below are the dirt roads)
-  const desertTrails = [];   // the old procedural wash loops are retired; the baked trails (TRAILJ) replace them
+  const desertTrails = regionalDirtRoads(HWJ.roads, BD, keep, { maxLoops: 36, spacing: 3400 });
   const localPavement = ROADS.filter(r => r.kind === 'street' || r.kind === 'highway').map(r => ({
     kind: r.kind, pts: r.path.pts.filter((_, i, pts) => i % 16 === 0 || i === pts.length - 1).map(p => [p.x, p.z]),
   }));

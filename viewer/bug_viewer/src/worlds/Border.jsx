@@ -13,6 +13,7 @@ import RealScenery from './RealScenery.jsx';
 const TILE = 400, LO = 10, HI = 40, R_LO = 5200, R_HI = 900, R_DROP = 6200;
 const MOUNTAIN = new THREE.Color('#8a6a4e'), HIGH = new THREE.Color('#9c7c5e');
 const SHORE = new THREE.Color('#d6c19f');
+const DESERT_SOIL = new THREE.Color('#c39e75'), COAST_SCRUB = new THREE.Color('#849265');
 const BASIN = new THREE.Color('#c4b28d'), SOUTH = new THREE.Color('#a46a4b');
 
 function tileGeometry(B, ix, iz, seg) {
@@ -39,11 +40,22 @@ function tileGeometry(B, ix, iz, seg) {
       for (let q = 0; q < 8; q++) w[q] *= 1 - south;
       w[3] += south;
     }
+    if (region && (sf.key === 'scrub' || sf.key === 'dirt')) {
+      const coast = region.coastalGrowth;
+      const weight = 0.5 * Math.max(0,1-slope*1.8);
+      for (let q=0;q<8;q++) w[q] *= 1-weight;
+      w[2] += weight*(1-coast);
+      w[6] += weight*coast;
+    }
     if (shore > 0) { for (let q = 0; q < 8; q++) w[q] *= 1 - shore; w[0] += shore; }
     w0.set([w[0], w[1], w[2], w[3]], k * 4); w1.set([w[4], w[5], w[6], w[7]], k * 4);
     misc.set([sf.key === 'playa' ? 1 : 0, 0], k * 2);   // no macro map here (it belongs to the old county)
     c.set(sf.color).multiplyScalar(1 - Math.min(0.3, slope * 0.25));
     if (sf.key !== 'water') { c.lerp(BASIN, region.basin * 0.22); c.lerp(SOUTH, region.south * 0.26); }
+    if (region && (sf.key === 'scrub' || sf.key === 'dirt')) {
+      c.lerp(DESERT_SOIL,0.46*(1-region.coastalGrowth));
+      c.lerp(COAST_SCRUB,0.46*region.coastalGrowth);
+    }
     if (shore > 0) c.lerp(SHORE, shore * 0.75);
     if (h > 40 && sf.key !== 'water') {
       const high = THREE.MathUtils.smoothstep(h, 130, 250);

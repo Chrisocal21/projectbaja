@@ -112,9 +112,14 @@ export default function RealScenery({ heightAt, surfaceAt, regionAt = () => ({ s
       if (distance > RADIUS || avoid(x, z)) continue;
       const surface = surfaceAt(x, z).key;
       if (['water', 'sand', 'silt', 'softSand', 'playa', 'asphalt', 'concrete', 'curb'].includes(surface)) continue;
-      const dx = (heightAt(x + 8, z) - heightAt(x - 8, z)) / 16;
-      const dz = (heightAt(x, z + 8) - heightAt(x, z - 8)) / 16;
-      const slope = Math.hypot(dx, dz), h = heightAt(x, z), r = hash(ix, iz, 47), region = regionAt(x, z), south = region.south;
+      const east = heightAt(x+8,z), west = heightAt(x-8,z);
+      const north = heightAt(x,z-8), southHeight = heightAt(x,z+8);
+      const dx = (east-west)/16, dz = (southHeight-north)/16, h = heightAt(x,z);
+      const slope = Math.hypot(dx,dz), r = hash(ix,iz,47), region = regionAt(x,z), south = region.south;
+      // Positive curvature finds sheltered toes of slopes and drainage hollows.
+      const hollow = (east+west+north+southHeight)*0.25-h;
+      const talus = hollow > 0.12 && slope > 0.065 && slope < 0.48;
+      const patch = 0.5 + 0.25*Math.sin(x/55 + Math.sin(z/112)) + 0.25*Math.cos(z/79-x/153);
       let besideMex1 = false;
       if (h < 90 && south > 0.35 && region.coast <= 0.08 && r > 0.72) {
         const road = roadAt(x, z);
@@ -122,17 +127,21 @@ export default function RealScenery({ heightAt, surfaceAt, regionAt = () => ({ s
       }
       let kind = -1;
       if (slope > 0.32 || surface === 'rock') { if (r < 0.65) kind = r < 0.4 ? 0 : 2; }
+      else if (talus && r < 0.42+0.32*patch) kind = r < 0.48 ? 1 : 0;
       else if (h < 90 && slope < 0.2 && r > 0.72 && (region.coast > 0.08 || (south > 0.35 && besideMex1))) kind = 9;
       else if (r < 0.16) kind = r < 0.1 ? 0 : 1;
-      else if (r < 0.37 && h < 200 && surface !== 'rock') kind = 5;
+      else if (r < 0.17 + 0.12*patch + (0.17+0.3*patch) * (region.coastalGrowth || 0) && h < 200 && surface !== 'rock') kind = 5;
       else if (south > 0.25 && x < 3000 + z * 0.48 && h < 240 && slope < 0.18 && r > 0.88 && surface !== 'gravel') kind = r > 0.975 ? 8 : r > 0.94 ? 7 : 6;
-      else if (south < 0.45 && h < 110 && slope < 0.16 && r > 0.965 && surface !== 'gravel') kind = r > 0.985 ? 3 : 4;
+      else if (south < 0.45 && h < 110 && slope < 0.16 && r > 0.995 - 0.09 * (region.coastalGrowth || 0) && surface !== 'gravel') kind = r > 0.985 ? 3 : 4;
       if (kind < 0 || counts[kind] >= entries[kind].cap) continue;
       const naturalScale = kind === 9 ? 0.7 + hash(ix, iz, 59) * 0.55 : kind >= 6 ? 0.65 + hash(ix, iz, 59) * 0.65 : kind === 3 || kind === 4 ? 0.75 + hash(ix, iz, 59) * 0.65 : kind === 5 ? 0.65 + hash(ix, iz, 59) * 0.7 : 0.6 + hash(ix, iz, 61) * (kind === 2 ? 1.4 : 1.2);
-      const scale = naturalScale * Math.min(1, Math.max(0.01, (RADIUS - distance) / 130));
+      const scale = naturalScale * (talus && kind < 3 ? 0.48+0.4*patch : 1) * Math.min(1, Math.max(0.01, (RADIUS - distance) / 130));
       obj.position.set(x, h - (kind >= 3 ? 0.1 : 0.16) * scale, z);
       obj.rotation.set(kind >= 3 ? 0 : dz * 0.12, hash(ix, iz, 71) * Math.PI * 2, kind >= 3 ? 0 : -dx * 0.12);
-      obj.scale.set(scale, scale * (0.8 + 0.4 * hash(ix, iz, 73)), scale);
+      if (talus && kind < 3) {
+        obj.rotation.y = Math.atan2(dx,dz) + (hash(ix,iz,71)-0.5)*1.2;
+        obj.scale.set(scale*1.2,scale*0.64,scale);
+      } else obj.scale.set(scale, scale*(0.8+0.4*hash(ix,iz,73)), scale);
       obj.updateMatrix();
       entries[kind].parts.forEach((part, n) => meshes[kind][n].setMatrixAt(counts[kind], matrix.multiplyMatrices(obj.matrix, part.local)));
       counts[kind]++;

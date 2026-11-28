@@ -20,7 +20,7 @@ export function roadStations(pts) {
 
 // Long turnouts leave the highway at a shallow angle, traverse a wash, then
 // rejoin downstream. Each valley has a lower route and an alternate shelf trail.
-export function regionalDirtRoads(roads, border, avoid = []) {
+export function regionalDirtRoads(roads, border, avoid = [], { maxLoops = Infinity, spacing = 0 } = {}) {
   const out = [], bounds = border.bounds;
   const clear = (x, z, pad = 0) => x > bounds.x0 + pad && x < bounds.x1 - pad && z > bounds.z0 + pad && z < bounds.z1 - pad
     && border.waterAt(x, z) == null && !avoid.some(p => Math.hypot(x - p.x, z - p.z) < p.r + 90 + pad);
@@ -37,11 +37,18 @@ export function regionalDirtRoads(roads, border, avoid = []) {
     }
     return true;
   }
-  roads.forEach((road, ri) => {
-    if (!['major', 'secondary'].includes(road.kind) || road.pts.length < 2) return;
+  const centers = [];
+  const order = roads.map((road,ri) => ({road,ri}));
+  if (Number.isFinite(maxLoops)) order.sort((a,b) => {
+    const priority = road => road.name === 'I-8' ? 0 : ['CA-78','CA-94','Mex 2','I-5'].includes(road.name) ? 1 : 2;
+    return priority(a.road)-priority(b.road);
+  });
+  order.forEach(({road,ri}) => {
+    if (centers.length >= maxLoops || !['major', 'secondary'].includes(road.kind) || road.pts.length < 2) return;
     const line = roadStations(road.pts);
     for (let s = Math.min(200, line.length * 0.12), n = 0; line.length - s >= 600; s += 2400, n++) {
       const span = Math.min(1350 + (ri * 89 + n * 53) % 550, line.length - s);
+      if (centers.length >= maxLoops) break;
       const a = line.at(s), b = line.at(s + span), chord = Math.hypot(b.x - a.x, b.z - a.z);
       if (chord < span * 0.9) continue;
       const tx = (b.x - a.x) / chord, tz = (b.z - a.z) / chord;
@@ -59,10 +66,13 @@ export function regionalDirtRoads(roads, border, avoid = []) {
             shelf.push([x + nx * lift, z + nz * lift]);
           }
         }
-        if (!passable(pts)) continue;
+        const center = pts[10];
+        if (centers.some(p => Math.hypot(center[0]-p[0], center[1]-p[1]) < spacing)) continue;
+        if (!passable(pts) || !passable(shelf)) continue;
+        centers.push(center);
         const wash = { name: 'Desert wash trail', kind: 'dirt', pts, pavedEnds: [0, 1], parentRoad: ri };
         out.push(wash);
-        if (passable(shelf)) out.push({ name: 'Badlands shelf trail', kind: 'dirt', pts: shelf, joins: wash });
+        out.push({ name: 'Badlands shelf trail', kind: 'dirt', pts: shelf, joins: wash });
         break;
       }
     }
