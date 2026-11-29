@@ -1,3 +1,5 @@
+import { farmDay } from './farmDate.js';
+import { dateName } from '../worlds/farmCrops.js';
 import { CAN_IDS } from '../finishJobs.js';
 import React, { useState } from 'react';
 import { MAT_ORDER, matWord } from './materials.js';
@@ -183,6 +185,7 @@ export default function AdminApp({ onBack }) {
       <div className="adm-chips"><button className="ph-entry adm-chip" onClick={() => go(c.start, `${c.name} start`)}>Go to start</button>{c.kind === 'point' && <button className="ph-entry adm-chip" onClick={() => go({ ...c.finish, h: c.start.h }, `${c.name} finish`)}>Go to finish</button>}</div></div>) : <small>No race courses on this map (they are on the real map).</small>}</Section>;
     if (view === 'cheats') return <>
       <Section title="Cash and time"><div className="adm-chips"><Cheat label="+$1,000" fn={() => addCash(1000, 'Admin')} /><Cheat label="+$10,000" fn={() => addCash(10000, 'Admin')} /><Cheat label="Morning" fn={() => { game.clock = 7; }} /><Cheat label="Noon" fn={() => { game.clock = 12; }} /><Cheat label="Night" fn={() => { game.clock = 22; }} /></div></Section>
+      <Section title={`Farm season: ${dateName(farmDay())}`}><div className="adm-chips">{['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'].map((m, i) => <Cheat key={m} label={m + (game.farmMonth === i + 1 ? ' ✓' : '')} fn={() => { game.farmMonth = i + 1; say(`Farm fields: middle of ${m}.`); }} />)}<Cheat label="Follow the calendar" fn={() => { game.farmMonth = null; say('Farm fields follow the game calendar again.'); }} /></div></Section>
       <Section title="Tires and drivetrain"><div className="adm-chips">
         {[12, 16, 20, 30, 36].map(p => <Cheat key={p} label={p + ' psi' + ((game.home?.tirePsi ?? 30) === p ? ' ✓' : '')} fn={() => { game.home = { ...game.home, tirePsi: p }; say('Tire pressure ' + p + ' psi (street 30, sand/rock 12-20).'); }} />)}
         {['open', 'lsd', 'locker'].map(d => <Cheat key={d} label={'Diff: ' + d + ((game.home?.diff ?? 'open') === d ? ' ✓' : '')} fn={() => { game.home = { ...game.home, diff: d }; say('Rear differential: ' + d + '.'); }} />)}</div></Section>

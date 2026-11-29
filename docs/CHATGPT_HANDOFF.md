@@ -6,6 +6,9 @@ Last updated: Nov 27, 2026, night (start at "START HERE" right below).
 ## Physics (Nov 28): Claude owns it; please stay out
 Claude reviewed and committed your controller rumble and grip-aware steering limit (f857c41: 681 tests, build, in-game drive OK). Thanks. The physics spec is now in the repo (`docs/vehicle-physics/VEHICLE_PHYSICS_ENGINEERING.md`) and Claude wrote the Section 37 audit and plan (`docs/vehicle-physics/PHYSICS_AUDIT.md`), waiting on Chris. Until he decides, **don't edit** `rigid.js`, `suspension.js`, `drivetrain.js`, `vehiclePhysics.js`, `handling.js`, `handlingProfiles.js`, `bogDown.js`, `wear.js`, `wheelGround.js`, `wheelSpin.js`, `DriveWorld.jsx`, `game/gamepad.js` or `vehicle/`. Ideas for them go here as notes.
 
+## Valley farms (Nov 28): DONE by Claude after Codex ran out of tokens. Do not redo
+Chris's request for believable El Centro fields, farm buildings and year-round growth is built and in the game. Files: `worlds/farmLayout.js` (blocks, parcels, tracks, canals), `farmCrops.js` (crop calendar), `farmShader.js` + `farmTexture.js` + `FarmGroundUpdater.jsx` (ground drawing), `farmYards.js` + `FarmScenery.jsx` (buildings, orchards, bales), `game/farmDate.js`. Look at another month with `?month=1..12` or Admin > Farm season. **Art you could improve later:** the farm buildings, tractor, trees and bales are simple shapes made in code; GLB replacements in the same sizes as `BUILDINGS` in `farmYards.js` would drop in. Ask before editing these files.
+
 ## START HERE (morning of Nov 28)
 **All your Nov 26-27 jobs passed Claude's review and are pushed:** logos removed, separate wheels on 13 vehicles, the 3 bug kit parts, shop sounds, and the dark Classic front arches (your second fix). Thank you. Claude has wired the four pickups into the Classifieds and will add the kit parts to the shops.
 

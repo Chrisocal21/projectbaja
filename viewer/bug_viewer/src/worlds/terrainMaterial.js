@@ -1,5 +1,7 @@
 import * as THREE from 'three';
 import { noiseTexture } from './groundDetail.js';
+import { farmUniforms } from './farmTexture.js';
+import { FARM_GLSL, FARM_PARS } from './farmShader.js';
 
 // Real ground textures for the county terrain (public/textures/ground, baked by assets/pipeline/build_world_assets.py):
 // 8 tileable photo layers in one texture array + their normal maps, blended per vertex. Each layer is divided by its own mean colour,
@@ -33,22 +35,23 @@ export function terrainMaterial({ size, half }) {
     // albedo placeholder 55/255 = the default mean below: neutral until the photos arrive
     tAlb: { value: placeholder(55) }, tNor: { value: placeholder(128) }, tMacro: { value: new THREE.Texture() }, tDetail: { value: noiseTexture() },
     uRep: { value: new Array(L).fill(4) }, uMean: { value: Array.from({ length: L }, () => new THREE.Vector3(0.216, 0.216, 0.216)) },
-    uSize: { value: size }, uHalf: { value: half }, uMacroOn: { value: 0 }, uNor: { value: 0 },
+    uSize: { value: size }, uHalf: { value: half }, uMacroOn: { value: 0 }, uNor: { value: 0 }, ...farmUniforms,
   };
   const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 0 });
   mat.onBeforeCompile = sh => {
     Object.assign(sh.uniforms, uniforms);
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', `#include <common>
-        attribute vec4 aW0; attribute vec4 aW1; attribute vec2 aMisc;
-        varying vec4 vW0; varying vec4 vW1; varying vec2 vMisc; varying vec2 vGXZ;`)
+        attribute vec4 aW0; attribute vec4 aW1; attribute vec3 aMisc;
+        varying vec4 vW0; varying vec4 vW1; varying vec3 vMisc; varying vec2 vGXZ;`)
       .replace('#include <begin_vertex>', `#include <begin_vertex>
         vW0 = aW0; vW1 = aW1; vMisc = aMisc; vGXZ = (modelMatrix * vec4(position, 1.0)).xz;`);
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', `#include <common>
         uniform highp sampler2DArray tAlb; uniform highp sampler2DArray tNor; uniform sampler2D tMacro; uniform sampler2D tDetail;
         uniform float uRep[${L}]; uniform vec3 uMean[${L}]; uniform float uSize; uniform float uHalf; uniform float uMacroOn; uniform float uNor;
-        varying vec4 vW0; varying vec4 vW1; varying vec2 vMisc; varying vec2 vGXZ;`)
+        varying vec4 vW0; varying vec4 vW1; varying vec3 vMisc; varying vec2 vGXZ;
+        ${FARM_PARS}`)
       .replace('#include <color_fragment>', `#include <color_fragment>
         vec2 gNor = vec2(0.0);
         {
@@ -57,6 +60,7 @@ export function terrainMaterial({ size, half }) {
           vec2 off = vec2(0.37, 0.71) + nz.rg * 0.15;
           vec3 acc = vec3(0.0); float wt = 0.0;
           vec2 gx = dFdx(vGXZ), gy = dFdy(vGXZ);                                      // derivatives outside the loop: layers are skipped per pixel
+          ${FARM_GLSL}
           for (int i = 0; i < ${L}; i++) {
             float w = ws[i]; if (w < 0.015) continue;
             float k = 1.0 / uRep[i]; vec2 uv = vGXZ * k;
@@ -83,7 +87,7 @@ export function terrainMaterial({ size, half }) {
           normal = normalize(mat3(viewMatrix) * wn);
         }`);
   };
-  mat.customProgramCacheKey = () => 'county-terrain-v1';
+  mat.customProgramCacheKey = () => 'county-terrain-v2-farms';
 
   const mgr = THREE.DefaultLoadingManager, img = new THREE.ImageLoader(mgr);
   new THREE.FileLoader(mgr).load('/textures/ground/ground.json', txt => {

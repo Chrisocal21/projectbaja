@@ -4,6 +4,7 @@ import { REAL } from './world.js';
 import { border } from './border.js';
 import { height, surface, onCore, SITES, biomeMasks, washAt } from './county.js';
 import { makeValley, coverFrom, windbreaks, EMPTY, smooth } from './groundCover.js';
+import { farmDay } from '../game/farmDate.js';
 
 const VALLEY = REAL && border() ? makeValley(border().meta) : null;
 const G = SITES.garage;
@@ -36,11 +37,16 @@ function shoulderAt(x, z) {
 export function coverAt(x, z, tree = 0) {
   if (onCore(x, z) || builtAt(x, z)) return EMPTY;
   const dg = Math.hypot(x - G.x, z - G.z);
-  return coverFrom(x, z, { coastal: REAL ? border()?.coastalGrowth(x,z) : undefined, surface: surface(x, z).key, slope: slopeAt(x, z), valley: valleyAt(x, z), wash: washAt(x, z), shoulder: shoulderAt(x, z), tree, yard: dg < 60 ? smooth(60, 25, dg) : 0 });
+  return coverFrom(x, z, { day: farmDay(), coastal: REAL ? border()?.coastalGrowth(x,z) : undefined, surface: surface(x, z).key, slope: slopeAt(x, z), valley: valleyAt(x, z), wash: washAt(x, z), shoulder: shoulderAt(x, z), tree, yard: dg < 60 ? smooth(60, 25, dg) : 0 });
+}
+/** 0..1: how much of this spot the ground shader paints as farmland (terrain tiles: County.jsx). Slopes and built places stay as they are */
+export function farmGround(x, z, slope) {
+  const v = valleyAt(x, z);
+  return v && !builtAt(x, z) ? v * (1 - smooth(0.18, 0.45, slope)) : 0;
 }
 /** cheap cover for the terrain colours (no road-ditch samples): the caller already has the surface, slope and core flag */
 export function coverLite(x, z, sfKey, slope, core) {
-  if (core) return EMPTY;
+  if (core || valleyAt(x, z) > 0.5) return EMPTY;   // farmland is painted by the ground shader (farmTexture.js)
   return coverFrom(x, z, { coastal: REAL ? border()?.coastalGrowth(x,z) : undefined, surface: sfKey, slope, valley: valleyAt(x, z), wash: sfKey === 'scrub' || sfKey === 'dirt' ? washAt(x, z) : 0 });
 }
 

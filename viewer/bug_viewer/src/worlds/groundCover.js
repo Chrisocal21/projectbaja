@@ -4,6 +4,8 @@
 // tree rows. Round it the desert is bare between clumps of bunchgrass, greener only where water gathers (washes, road ditches,
 // the shade of trees). Models: public/models/ENV_Grass.glb (assets/pipeline/export_grass.py, from Chris's grass pack).
 import { projectPlace } from '../game/realPlaces.js';
+import { farmAt, canalNorth, canalWest, BLOCK, LANE, CANAL, BANK } from './farmLayout.js';
+import { cropState, START_DAY } from './farmCrops.js';
 
 const clamp01 = v => (v < 0 ? 0 : v > 1 ? 1 : v);
 const lerp = (a, b, t) => a + (b - a) * t;
@@ -48,29 +50,21 @@ export function makeValley(meta, outline = VALLEY_LATLON) {
 }
 
 // ---------------- fields ----------------
-/** fields on a north-south grid (real ones are a quarter mile; these are scaled down to read at game size). margin = the weedy ditch bank */
-export const FIELD = { w: 84, d: 64, margin: 3.2 };
-/** crop look: green / dry = how much grows (0..1), ground = terrain colour, grass = true if the terrain shows its grass layer */
-export const CROPS = {
-  alfalfa: { green: 0.9, dry: 0, ground: '#6d8a3c', grass: true },
-  hay:     { green: 0.35, dry: 0.5, ground: '#97994f', grass: true },
-  plowed:  { green: 0.02, dry: 0.02, ground: '#7c6249', grass: false },
-  fallow:  { green: 0.08, dry: 0.3, ground: '#a58f6b', grass: false },
-  stubble: { green: 0.02, dry: 0.5, ground: '#b9a36c', grass: false },
-};
-const MIX = ['alfalfa', 'alfalfa', 'alfalfa', 'alfalfa', 'alfalfa', 'hay', 'hay', 'plowed', 'fallow', 'stubble'];   // mostly green: irrigated valley
-/** the field (x, z) is in: its grid cell, crop, and distance to its nearest edge */
+// The layout (blocks, tracks, canals, parcels) is farmLayout.js; what grows on a given day is farmCrops.js.
+/** the farm ground at (x, z): its parcel, the part of it (field / bank / lane / canal / corner), the crop and the row direction */
 export function fieldAt(x, z) {
-  const fx = Math.floor(x / FIELD.w), fz = Math.floor(z / FIELD.d), lx = x - fx * FIELD.w, lz = z - fz * FIELD.d;
-  return { fx, fz, crop: MIX[Math.floor(hash(fx, fz, 1) * MIX.length)], edge: Math.min(lx, FIELD.w - lx, lz, FIELD.d - lz), rowsAlongX: hash(fx, fz, 2) < 0.5 };
+  const f = farmAt(x, z);
+  return { ...f, id: f.parcel.id, crop: f.parcel.crop, rowsAlongX: f.parcel.rowsAlongX };
 }
+/** what the parcel's crop looks like on this day of the year */
+export const fieldState = (parcel, day = START_DAY) => cropState(parcel.crop, day + parcel.shift);
 
 // ---------------- cover ----------------
 const BASE = {   // [dry, green] per surface: what grows on open ground with no extra water
   scrub: [0.32, 0.02], dirt: [0.18, 0.01], hardpack: [0.08, 0], looseDirt: [0.12, 0], redDirt: [0.12, 0], clay: [0.1, 0], gravel: [0.04, 0],
   grass: [0.15, 0.6], meadow: [0.2, 0.55], dryGrass: [0.6, 0.1], forestFloor: [0.1, 0.25], mud: [0.05, 0.2], sand: [0.05, 0], silt: [0.02, 0], softSand: [0.02, 0],
 };
-export const EMPTY = Object.freeze({ dry: 0, green: 0, crop: null, edge: false, valley: 0 });
+export const EMPTY = Object.freeze({ dry: 0, green: 0, crop: null, state: null, edge: false, valley: 0 });
 /** how much dry and green growth a spot gets. env: { surface, slope, valley 0..1, wash 0..1, shoulder 0..1 (beside a road), tree 0..1 (in a tree's shade), yard 0..1 (round a building), excluded } */
 export function coverFrom(x, z, e) {
   const base = BASE[e.surface];
@@ -82,26 +76,34 @@ export function coverFrom(x, z, e) {
     green = green * (0.16 + 0.94 * e.coastal) + 0.20 * e.coastal;
     dry *= 0.68 + 0.32 * e.coastal;
   }
-  let crop = null, edge = false;
+  let crop = null, edge = false, state = null;
   const v = e.valley || 0;
   if (v > 0) {
     const f = fieldAt(x, z);
-    if (f.edge < FIELD.margin) { edge = true; dry = lerp(dry, 0.55, v); green = lerp(green, 0.45, v); }   // ditch banks: weeds and tall grass
-    else { crop = v > 0.5 ? f.crop : null; const c = CROPS[f.crop]; dry = lerp(dry, c.dry, v); green = lerp(green, c.green, v); }
+    let d = 0.04, g = 0;   // farm tracks, canals, yards and pens are bare
+    if (f.part === 'bank' || f.part === 'corner') { edge = true; d = f.part === 'bank' ? 0.55 : 0.4; g = f.part === 'bank' ? 0.45 : 0.04; }   // banks: weeds and tall grass
+    else if (f.part === 'field' && f.crop) {
+      const s = fieldState(f.parcel, e.day), dead = ['cutHay', 'stubble', 'residue', 'weedy', 'dormant', 'yellowed', 'golden'].includes(s.look);
+      g = dead ? s.cover * 0.1 : s.cover * 0.95; d = dead ? s.cover * 0.55 : 0.02;
+      if (v > 0.5 && s.clump) { crop = f.crop; state = s; }
+    }
+    dry = lerp(dry, d, v); green = lerp(green, g, v);
   }
   const flat = 1 - smooth(0.18, 0.45, e.slope || 0);   // little holds on a steep slope
-  return { dry: clamp01(dry * flat), green: clamp01(green * flat), crop, edge, valley: v };
+  return { dry: clamp01(dry * flat), green: clamp01(green * flat), crop, state, edge, valley: v };
 }
 
 // ---------------- clumps (the grass layer drawn round you) ----------------
 export const CLUMP_CELL = 1.6;
 const DESERT_DRY = ['G_DRY_TALL', 'G_DRY_LOW', 'G_DRY_LOW', 'G_DRY_MAT'], WET_GREEN = ['G_GREEN_1', 'G_GREEN_2', 'G_WEED'];
+/** per kind of plant: [share of cells with a clump, models, tints] */
 const CROP_CLUMPS = {
-  alfalfa: [0.5, ['G_GREEN_3', 'G_GREEN_3', 'G_GREEN_2'], ['#d2e0a0', '#c4d692', '#dfe8b0']],
-  hay: [0.4, ['G_DRY_LOW', 'G_GREEN_2', 'G_DRY_MAT'], ['#e8dc9c', '#d8d08c']],
-  plowed: [0.02, ['G_WEED'], ['#ffffff']],
-  fallow: [0.22, ['G_DRY_MAT', 'G_WEED', 'G_DRY_LOW'], ['#ffffff', '#efe4c4']],
-  stubble: [0.4, ['G_DRY_MAT', 'G_DRY_LOW'], ['#f4e8c0', '#ffffff']],
+  sprout: [0.3, ['G_WEED'], ['#cfe39a', '#bcd886']],
+  leaf: [0.6, ['G_GREEN_3', 'G_GREEN_3', 'G_GREEN_2'], ['#d2e0a0', '#c4d692', '#dfe8b0']],
+  blade: [0.6, ['G_GREEN_2', 'G_GREEN_1'], ['#cbdc94', '#e0e6a8']],
+  tall: [0.75, ['G_GREEN_1', 'G_GREEN_2'], ['#d6dc8c', '#c8d684']],
+  grain: [0.75, ['G_DRY_TALL', 'G_DRY_LOW'], ['#ffe9a0', '#f4d884']],
+  dry: [0.3, ['G_DRY_MAT', 'G_DRY_LOW'], ['#f4e8c0', '#ffffff']],
 };
 /** the clump growing in one cell, or null. cover(x, z) -> coverFrom result. Deterministic: the same clump always grows in the same place. */
 export function clumpAt(ix, iz, cover) {
@@ -109,10 +111,10 @@ export function clumpAt(ix, iz, cover) {
   const cv = cover(x, z); if (!cv || (!cv.dry && !cv.green)) return null;
   const r = hash(ix, iz, 13), pick = (a, k) => a[Math.floor(hash(ix, iz, k) * a.length)], ry = hash(ix, iz, 16) * Math.PI * 2;
   if (cv.crop) {   // crops grow in rows: keep the clumps near the row lines
-    const [dens, models, tints] = CROP_CLUMPS[cv.crop], f = fieldAt(x, z), across = f.rowsAlongX ? z : x, row = Math.round(across / 1.6) * 1.6;
-    if (r > dens) return null;
+    const [dens, models, tints] = CROP_CLUMPS[cv.state.clump], f = fieldAt(x, z), across = f.rowsAlongX ? z : x, row = Math.round(across / 1.6) * 1.6;
+    if (r > dens * Math.min(1, 0.35 + cv.state.cover)) return null;
     const rx = f.rowsAlongX ? x : row, rz = f.rowsAlongX ? row : z;
-    return { model: pick(models, 14), x: rx, z: rz, s: 0.9 + hash(ix, iz, 15) * 0.5, ry, tint: pick(tints, 17) };
+    return { model: pick(models, 14), x: rx, z: rz, s: Math.min(1.8, 0.3 + cv.state.height * 1.35) * (0.85 + hash(ix, iz, 15) * 0.3), ry, tint: pick(tints, 17) };   // the plants get taller as the crop grows
   }
   const patch = 0.35 + 0.95 * vnoise(x, z, 14, 7);   // clumps gather in patches, with bare ground between
   const g = cv.green * patch, d = cv.dry * patch;
@@ -126,25 +128,26 @@ export function clumpAt(ix, iz, cover) {
 
 // ---------------- windbreaks ----------------
 export const WINDBREAK_GAP = 6.5;
-/** rows of trees along some field edges (north edges, and a few west edges). valley(x, z) 0..1; clear(x, z) false where nothing may stand
- *  (roads, built places). -> [[x, z, scale, ry, type], ...]; each row is mostly one kind (2 bushy, 3 tall: WildScenery.jsx), uneven, with gaps */
+/** rows of trees beside some farm tracks. valley(x, z) 0..1; clear(x, z) false where nothing may stand (roads, built places).
+ *  -> [[x, z, scale, ry, type], ...]; each row is mostly one kind (2 bushy, 3 tall: WildScenery.jsx), uneven, with gaps. Rows run in
+ *  quarter-block lengths and stand just past the track and canal. */
 export function windbreaks(valley, clear) {
   const out = [], b = valley.bounds; if (!b) return out;
-  for (let fx = Math.floor(b.x0 / FIELD.w); fx <= Math.ceil(b.x1 / FIELD.w); fx++) for (let fz = Math.floor(b.z0 / FIELD.d); fz <= Math.ceil(b.z1 / FIELD.d); fz++) {
-    const north = hash(fx, fz, 21) < 0.11, west = hash(fx, fz, 22) < 0.05;
-    if (!north && !west) continue;
-    const x0 = fx * FIELD.w, z0 = fz * FIELD.d;
-    const kind = hash(fx, fz, 27) < 0.65 ? 2 : 3;
-    const line = (ax, az, bx, bz) => {
-      const len = Math.hypot(bx - ax, bz - az), n = Math.floor(len / WINDBREAK_GAP);
-      for (let k = 1; k < n; k++) {
-        const t = k / n, x = ax + (bx - ax) * t + (hash(fx * 7 + k, fz, 23) - 0.5) * 1.2, z = az + (bz - az) * t + (hash(fx, fz * 7 + k, 24) - 0.5) * 1.2;
-        if (hash(fx * 13 + k, fz, 28) < 0.18 || valley(x, z) < 0.6 || !clear(x, z)) continue;   // gaps: a tree that died or never took
-        out.push([x, z, 0.65 + hash(fx + k, fz - k, 25) * 0.75, hash(fx - k, fz + k, 26) * Math.PI * 2, hash(fx + k * 3, fz, 29) < 0.12 ? 5 - kind : kind]);
-      }
-    };
-    if (north) line(x0, z0 + 1.6, x0 + FIELD.w, z0 + 1.6);
-    if (west) line(x0 + 1.6, z0, x0 + 1.6, z0 + FIELD.d);
+  const QW = BLOCK.w / 4, QD = BLOCK.d / 4;
+  const line = (seed, side, ax, az, bx, bz) => {
+    const len = Math.hypot(bx - ax, bz - az), n = Math.floor(len / WINDBREAK_GAP), kind = hash(seed, side, 27) < 0.65 ? 2 : 3;
+    for (let k = 1; k < n; k++) {
+      const t = k / n, x = ax + (bx - ax) * t + (hash(seed * 7 + k, side, 23) - 0.5) * 1.2, z = az + (bz - az) * t + (hash(seed, side * 7 + k, 24) - 0.5) * 1.2;
+      if (hash(seed * 13 + k, side, 28) < 0.18 || valley(x, z) < 0.6 || !clear(x, z)) continue;   // gaps: a tree that died or never took
+      out.push([x, z, 0.65 + hash(seed + k, side - k, 25) * 0.75, hash(seed - k, side + k, 26) * Math.PI * 2, hash(seed + k * 3, side, 29) < 0.12 ? 5 - kind : kind]);
+    }
+  };
+  for (let bx = Math.floor(b.x0 / BLOCK.w); bx <= Math.ceil(b.x1 / BLOCK.w); bx++) for (let bz = Math.floor(b.z0 / BLOCK.d); bz <= Math.ceil(b.z1 / BLOCK.d); bz++) {
+    const x0 = bx * BLOCK.w, z0 = bz * BLOCK.d, inZ = LANE + (canalNorth(bz) ? CANAL : 0) + BANK / 2, inX = LANE + (canalWest(bx) ? CANAL : 0) + BANK / 2;
+    for (let q = 0; q < 4; q++) {
+      if (hash(bx * 4 + q, bz, 21) < 0.09) line(bx * 4 + q, bz, x0 + q * QW + 6, z0 + inZ, x0 + (q + 1) * QW - 2, z0 + inZ);
+      if (hash(bx, bz * 4 + q, 22) < 0.045) line(bx, bz * 4 + q + 100000, x0 + inX, z0 + q * QD + 6, x0 + inX, z0 + (q + 1) * QD - 2);
+    }
   }
   return out;
 }

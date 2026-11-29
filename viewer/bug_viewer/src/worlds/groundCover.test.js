@@ -1,7 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { makeValley, fieldAt, coverFrom, clumpAt, windbreaks, FIELD, CROPS, CLUMP_CELL, vnoise, EMPTY } from './groundCover.js';
+import { makeValley, fieldAt, fieldState, coverFrom, clumpAt, windbreaks, CLUMP_CELL, vnoise, EMPTY } from './groundCover.js';
+import { BLOCK, CELL, LANE, blockAt, parcelRect, farmAt } from './farmLayout.js';
+import { ROTATIONS, MIX, YEAR, cropState, isGrowing, dayFromHours, START_DAY, DAYS_PER_GAME_DAY, dateName } from './farmCrops.js';
+import { yardItems, footprint } from './farmYards.js';
 import { projectPlace } from '../game/realPlaces.js';
 
 const meta = JSON.parse(readFileSync(new URL('../../public/terrain/border.json', import.meta.url)));
@@ -12,11 +15,53 @@ test('the farmland covers the real valley towns, not the desert round it', () =>
   for (const [lat, lon] of [[32.77, -116.0], [32.95, -115.1], [33.4, -115.85], [32.4, -115.6], [34.0, -117.0]]) assert.equal(at(lat, lon), 0, `${lat},${lon}`);
 });
 
-test('fields tile a north-south grid; every field has a known crop and a ditch bank', () => {
-  const f = fieldAt(10, 10); assert.ok(CROPS[f.crop]); assert.equal(f.edge, 10);
-  assert.deepEqual([fieldAt(FIELD.w + 1, 1).fx, fieldAt(-1, -1).fz], [1, -1]);
-  const crops = new Set(); for (let i = 0; i < 60; i++) crops.add(fieldAt(i * FIELD.w + 5, 7).crop);
-  assert.ok(crops.size >= 4);
+const blocks = []; for (let bx = -20; bx < 20; bx++) for (let bz = -20; bz < 20; bz++) blocks.push(blockAt(bx, bz));
+
+test('farm blocks: every cell belongs to one parcel, sizes and shapes vary, and every crop is known', () => {
+  const kinds = new Set(), sizes = new Set();
+  for (const b of blocks) {
+    kinds.add(b.kind);
+    assert.equal(b.cells.filter(Boolean).length, BLOCK.nx * BLOCK.nz);
+    assert.equal(b.parcels.reduce((s, p) => s + p.w * p.h, 0), BLOCK.nx * BLOCK.nz);   // no gaps, no overlaps
+    for (const p of b.parcels) { sizes.add(p.w + 'x' + p.h); assert.ok(p.w >= 2 && p.h >= 2); assert.ok(p.type === 'yard' || p.type === 'pens' ? p.crop === null : ROTATIONS[p.crop]); }
+  }
+  for (const k of ['strips', 'mixed', 'big', 'pivot', 'farmstead', 'pens']) assert.ok(kinds.has(k), k);
+  assert.ok(sizes.size > 20, String(sizes.size));
+  for (const [id] of MIX) assert.ok(ROTATIONS[id], id);
+  const p = blocks[3].parcels[0], r = parcelRect(p);
+  assert.equal(fieldAt((r.x0 + r.x1) / 2, (r.z0 + r.z1) / 2).id, p.id);
+});
+
+test('farm tracks run along every block, fields have banks, pivot corners are left dry', () => {
+  assert.equal(farmAt(BLOCK.w * 3 + 1, BLOCK.d * 2 + 100).part, 'lane');
+  assert.equal(farmAt(BLOCK.w * 3 + 100, BLOCK.d * 2 + 1).part, 'lane');
+  const pivot = blocks.find(b => b.kind === 'pivot'), r = parcelRect(pivot.parcels[0]);
+  assert.equal(farmAt((r.x0 + r.x1) / 2, (r.z0 + r.z1) / 2).part, 'field');
+  assert.equal(farmAt(r.x1 - 3, r.z1 - 3).part, 'corner');
+});
+
+test('the crop calendar: something is growing every week of the year, and fields change over time', () => {
+  for (let day = 0; day < YEAR; day += 7) {
+    const growing = MIX.filter(([id]) => isGrowing(cropState(id, day))).length;
+    assert.ok(growing >= 2, `day ${day}: ${growing}`);
+    for (const id of Object.keys(ROTATIONS)) { const s = cropState(id, day); assert.ok(s.label && s.rgb.every(v => v >= 0 && v <= 255) && s.cover >= 0 && s.cover <= 1, id); }
+  }
+  for (const [id] of MIX) if (id !== 'fallow') assert.ok(new Set(Array.from({ length: 52 }, (_, w) => cropState(id, w * 7).look)).size >= 3, id);
+  assert.equal(cropState('wheat', 3).look === cropState('wheat', 3 + YEAR).look, true);
+  assert.equal(dayFromHours(0), START_DAY);
+  assert.equal(dayFromHours(24), START_DAY + DAYS_PER_GAME_DAY);
+  assert.equal(dateName(START_DAY), 'March 1'); assert.equal(dateName(0), 'January 1'); assert.equal(dateName(364), 'December 31');
+});
+
+test('farmsteads: buildings stay inside their own yard, off the farm track, and do not run into each other', () => {
+  let yards = 0;
+  for (const b of blocks.filter(b => b.kind === 'farmstead')) {
+    const r = parcelRect(b.parcels.find(p => p.type === 'yard')), items = yardItems(b.bx, b.bz).filter(it => it.kind !== 'culvert'); yards++;
+    const solid = items.map(it => footprint(it));
+    for (const list of solid) for (const [x, z, rad] of list) assert.ok(x - rad >= r.x0 + LANE && x + rad <= r.x1 && z - rad >= r.z0 + LANE && z + rad <= r.z1, `${b.bx},${b.bz}`);
+    for (let a = 0; a < solid.length; a++) for (let c = a + 1; c < solid.length; c++) for (const p of solid[a]) for (const q of solid[c]) assert.ok(Math.hypot(p[0] - q[0], p[1] - q[1]) > p[2] + q[2], `${items[a].kind} / ${items[c].kind}`);
+  }
+  assert.ok(yards > 40);
 });
 
 test('cover: bare on rock and paving, thin on open desert, greener in washes and ditches, crops in the valley', () => {
@@ -26,10 +71,11 @@ test('cover: bare on rock and paving, thin on open desert, greener in washes and
   assert.ok(open.dry > 0.2 && open.green < 0.05);
   assert.ok(wash.green > open.green + 0.3 && ditch.dry > open.dry);
   assert.ok(coverFrom(5, 5, { surface: 'scrub', slope: 0.6 }).dry < 0.05);   // steep: almost nothing
-  let x = 10; while (fieldAt(x, 20).crop !== 'alfalfa') x += FIELD.w;
-  const field = coverFrom(x, 20, { surface: 'scrub', slope: 0, valley: 1 });
+  const alfalfa = blocks.flatMap(b => b.parcels).find(p => p.type === 'field' && p.crop === 'alfalfa' && p.i0 > 0 && p.j0 > 0), r = parcelRect(alfalfa), mx = (r.x0 + r.x1) / 2, mz = (r.z0 + r.z1) / 2;
+  const june = Array.from({ length: 40 }, (_, k) => 150 + k).find(d => fieldState(alfalfa, d).look === 'alfalfa');
+  const field = coverFrom(mx, mz, { surface: 'scrub', slope: 0, valley: 1, day: june });
   assert.equal(field.crop, 'alfalfa'); assert.ok(field.green > 0.8);
-  const bank = coverFrom(x, 1, { surface: 'scrub', slope: 0, valley: 1 });
+  const bank = coverFrom(r.x0 + 1, mz, { surface: 'scrub', slope: 0, valley: 1 });
   assert.ok(bank.edge && !bank.crop && bank.dry > 0.5);
 });
 
@@ -43,7 +89,8 @@ test('clumps are deterministic, sit in their cell (or on a crop row) and only wh
   }
   assert.ok(n > 300 && n < 1600, String(n));
   assert.equal(clumpAt(3, 3, () => EMPTY), null);
-  const row = clumpAt(5, 9, () => ({ dry: 0, green: 0.9, crop: 'alfalfa' })) || clumpAt(6, 9, () => ({ dry: 0, green: 0.9, crop: 'alfalfa' }));
+  const crop = () => ({ dry: 0, green: 0.9, crop: 'alfalfa', state: cropState('alfalfa', 160) });
+  let row = null; for (let ix = 5; !row; ix++) row = clumpAt(ix, 9, crop);
   const f = fieldAt(row.x, row.z), across = f.rowsAlongX ? row.z : row.x;
   assert.ok(Math.abs(across / 1.6 - Math.round(across / 1.6)) < 1e-6);
 });

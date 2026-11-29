@@ -13,6 +13,7 @@ import { garageLevelOf, nearestBay, inExtension, levelOpenings, extensionWallCir
 import { ownedStages } from '../worlds/upgrades.js';
 import { upgradeLevel, stageWhy } from './upgrades.js';
 import { MORNING_HOUR } from './clock.js';
+import { passFarmTime } from './farmDate.js';
 import { allocUid } from './saveFormat.js';
 import { storedOf, refundOf, seededV, storeMove, unstoreMove } from './stash.js';
 import { wallSnap } from './wallhang.js';
@@ -558,5 +559,5 @@ export function upgradeTrailer(id) {
 }
 export function sleep() {
   if (!trailerHas('roof')) return say('The roof leaks right onto the bed. Patch it first.');
-  game.home = { ...game.home, jobClock: 1e6 }; game.clock = MORNING_HOUR; passTime(8); save(); say('You sleep like a rock. Morning.');   // (a night's sleep also delivers any ordered parts)
+  passFarmTime(((MORNING_HOUR - (game.clock ?? 9) + 24) % 24) || 24); game.home = { ...game.home, jobClock: 1e6 }; game.clock = MORNING_HOUR; passTime(8); save(); say('You sleep like a rock. Morning.');   // (a night's sleep also delivers any ordered parts)
 }

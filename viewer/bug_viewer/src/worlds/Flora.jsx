@@ -1,3 +1,4 @@
+import { farmDay } from '../game/farmDate.js';
 import React, { useEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
 import { useFrame, useThree } from '@react-three/fiber';
@@ -75,6 +76,7 @@ function GrassField({ scene }) {
 const COVER_R = 48, COVER_MOVE = 4;
 const COVER_MODELS = ['G_DRY_TALL', 'G_DRY_LOW', 'G_DRY_MAT', 'G_GREEN_1', 'G_GREEN_2', 'G_GREEN_3', 'G_WEED'];
 function CoverField() {
+  const grownOn = useRef(-1);
   const scene = useGLTF(GRASS_FILE).scene, group = useRef(), { camera } = useThree(), last = useRef({ x: 1e9, z: 1e9 }), cache = useRef(new Map());
   const cap = Math.ceil((2 * COVER_R / CLUMP_CELL) ** 2 * 0.8);
   const sets = useMemo(() => Object.fromEntries(COVER_MODELS.map(k => [k, partsOf(scene, k).map(p => { p.material.alphaTest = 0; const m = new THREE.InstancedMesh(p.geometry, p.material, cap); m.count = 0; m.frustumCulled = false; m.receiveShadow = true; return { m, p }; })])), [scene, cap]);
@@ -85,9 +87,10 @@ function CoverField() {
   useEffect(() => { const g = group.current; Object.values(sets).flat().forEach(({ m }) => g.add(m)); return () => Object.values(sets).flat().forEach(({ m }) => { g.remove(m); m.dispose(); }); }, [sets]);
   useFrame(() => {
     const px = camera.position.x, pz = camera.position.z;
-    if (Math.hypot(px - last.current.x, pz - last.current.z) < COVER_MOVE) return;
-    last.current = { x: px, z: pz };
-    if (cache.current.size > 60000) cache.current.clear();
+    const day = farmDay(), newDay = day !== grownOn.current;
+    if (!newDay && Math.hypot(px - last.current.x, pz - last.current.z) < COVER_MOVE) return;
+    last.current = { x: px, z: pz }; grownOn.current = day;
+    if (newDay || cache.current.size > 60000) cache.current.clear();   // a new farm day: the crops have grown
     const n = Object.fromEntries(COVER_MODELS.map(k => [k, 0])), c0 = Math.floor((px - COVER_R) / CLUMP_CELL), c1 = Math.floor((px + COVER_R) / CLUMP_CELL), r0 = Math.floor((pz - COVER_R) / CLUMP_CELL), r1 = Math.floor((pz + COVER_R) / CLUMP_CELL);
     for (let ix = c0; ix <= c1; ix++) for (let iz = r0; iz <= r1; iz++) {
       const ck = ix * 131072 + iz; let g = cache.current.get(ck);

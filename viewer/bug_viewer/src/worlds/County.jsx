@@ -39,8 +39,9 @@ import { clockHour } from '../game/clock.js';
 import { dayPhase } from './clock.js';
 import { DETAIL_RADIUS } from './drawDistance.js';
 import WildScenery, { ValleyTrees } from './WildScenery.jsx';
-import { coverLite, valleyAt } from './cover.js';
-import { CROPS, vnoise } from './groundCover.js';
+import { coverLite, valleyAt, farmGround } from './cover.js';
+import FarmScenery from './FarmScenery.jsx';
+import FarmGroundUpdater from './FarmGroundUpdater.jsx';
 
 // ---------------- terrain: 20 x 20 tiles; every tile has a coarse mesh, tiles near you get a fine one ----------------
 const TILE = 300, NT = SIZE / TILE, LO = 24, HI = 120, HI_IN = 430, HI_OUT = 640;
@@ -48,7 +49,7 @@ const MOUNTAIN = new THREE.Color('#8a6a4e'), HIGH = new THREE.Color('#9c7c5e');
 const SHORE = new THREE.Color('#d6c19f'), SILT = new THREE.Color('#d9c9ac'), CLAY = new THREE.Color('#a68162');
 const DESERT_SOIL = new THREE.Color('#c39e75'), COAST_SCRUB = new THREE.Color('#849265');
 const BASIN = new THREE.Color('#c4b28d'), SOUTH = new THREE.Color('#a46a4b');
-const CROP_COL = Object.fromEntries(Object.entries(CROPS).map(([k, c]) => [k, new THREE.Color(c.ground)])), GREEN_TINT = new THREE.Color('#7d8c4a'), DRY_TINT_G = new THREE.Color('#b8a679');
+const GREEN_TINT = new THREE.Color('#7d8c4a'), DRY_TINT_G = new THREE.Color('#b8a679');
 const PAVED = new Set(['asphalt', 'concrete', 'curb']), BIO_GROUND = new Set(['meadow', 'dryGrass', 'forestFloor']);   // biome ground keeps its own colours (no desert mountain tint)
 /** time slice for tile building: the generator below gives the frame back whenever this deadline passes (Infinity = run straight through) */
 const BUDGET = { until: Infinity };
@@ -59,7 +60,7 @@ function* tileGen(ix, iz, seg) {   // the same tile, built in slices so streamin
   const H = new Float32Array(P * P);   // heights on a grid padded by one ring, for normals across tile edges
   for (let j = 0; j < P; j++) { for (let i = 0; i < P; i++) H[j * P + i] = height(x0 + (i - 1) * step, z0 + (j - 1) * step); if (performance.now() >= BUDGET.until) yield; }
   const count = n * n + 4 * n, pos = new Float32Array(count * 3), nor = new Float32Array(count * 3), col = new Float32Array(count * 3);
-  const w0 = new Float32Array(count * 4), w1 = new Float32Array(count * 4), misc = new Float32Array(count * 2), w = new Float32Array(8);
+  const w0 = new Float32Array(count * 4), w1 = new Float32Array(count * 4), misc = new Float32Array(count * 3), w = new Float32Array(8);
   const c = new THREE.Color(), r = rnd(ix * 31 + iz * 7 + 3);
   const put = (k, i, j, drop) => {
     const x = x0 + i * step, z = z0 + j * step, h = H[(j + 1) * P + i + 1];
@@ -93,13 +94,12 @@ function* tileGen(ix, iz, seg) {   // the same tile, built in slices so streamin
     if (shore > 0) { for (let q = 0; q < 8; q++) w[q] *= 1 - shore; w[0] += shore; }
     // what grows here (worlds/groundCover.js): crop fields in the valley, greener washes, grassy ground where the grass layer grows thick
     const cv = paved || sf.key === 'water' ? null : coverLite(x, z, sf.key, slope, core);
-    if (cv && (cv.crop || cv.green > 0.08)) {
-      const g = cv.crop ? (CROPS[cv.crop].grass ? 0.85 : 0) * cv.valley : Math.min(0.6, cv.green * 0.7), d = cv.crop && !CROPS[cv.crop].grass ? 0.8 * cv.valley : 0;
-      if (g > 0) { for (let q = 0; q < 8; q++) w[q] *= 1 - g; w[6] += g; }
-      if (d > 0) { for (let q = 0; q < 8; q++) w[q] *= 1 - d; w[2] += d; }   // plowed / fallow: bare dirt
+    if (cv && cv.green > 0.08) {
+      const g = Math.min(0.6, cv.green * 0.7);
+      for (let q = 0; q < 8; q++) w[q] *= 1 - g; w[6] += g;
     }
     w0.set([w[0], w[1], w[2], w[3]], k * 4); w1.set([w[4], w[5], w[6], w[7]], k * 4);
-    misc.set([sf.key === 'playa' ? 1 : sf.key === 'mud' ? 0.6 : 0, core || paved ? 0 : reliefAt(x, z)], k * 2);
+    misc.set([sf.key === 'playa' ? 1 : sf.key === 'mud' ? 0.6 : 0, core || paved ? 0 : reliefAt(x, z), REAL && !paved && sf.key !== 'water' ? farmGround(x, z, slope) : 0], k * 3);
     c.set(sf.color).multiplyScalar(1 - Math.min(0.3, slope * 0.25));
     if (region && sf.key !== 'water' && !paved) { c.lerp(BASIN, region.basin * 0.22); c.lerp(SOUTH, region.south * 0.26); }
     if (region && (sf.key === 'scrub' || sf.key === 'dirt')) {
@@ -125,8 +125,7 @@ function* tileGen(ix, iz, seg) {   // the same tile, built in slices so streamin
         c.lerp(SILT,strength*exposure*(1-strata)**3*0.30);
       }
     }
-    if (cv?.crop) { c.lerp(CROP_COL[cv.crop], cv.valley * 0.85); c.multiplyScalar(0.94 + vnoise(x, z, 11, 3) * 0.12); }   // a little light and dark across each field
-    else if (cv) { c.lerp(GREEN_TINT, cv.green * 0.45); c.lerp(DRY_TINT_G, cv.dry * 0.15); }
+    if (cv) { c.lerp(GREEN_TINT, cv.green * 0.45); c.lerp(DRY_TINT_G, cv.dry * 0.15); }
     c.offsetHSL(Math.sin(x * 0.011 + z * 0.007) * 0.01, Math.sin(x * 0.017 - z * 0.013) * 0.04, Math.sin(x * 0.041 + z * 0.036) * 0.03 + (r() - 0.5) * 0.03);
     col.set([c.r, c.g, c.b], k * 3);
   };
@@ -140,7 +139,7 @@ function* tileGen(ix, iz, seg) {   // the same tile, built in slices so streamin
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
   g.setAttribute('color', new THREE.BufferAttribute(col, 3));
-  g.setAttribute('aW0', new THREE.BufferAttribute(w0, 4)); g.setAttribute('aW1', new THREE.BufferAttribute(w1, 4)); g.setAttribute('aMisc', new THREE.BufferAttribute(misc, 2));
+  g.setAttribute('aW0', new THREE.BufferAttribute(w0, 4)); g.setAttribute('aW1', new THREE.BufferAttribute(w1, 4)); g.setAttribute('aMisc', new THREE.BufferAttribute(misc, 3));
   g.setIndex(idx); g.computeBoundingSphere(); perfEnd(seg === HI ? 'terrain fine tile' : 'terrain coarse tile', started); return g;
 }
 
@@ -810,6 +809,8 @@ export default function CountyScene() {
     <React.Suspense fallback={null}><Desert /></React.Suspense>
     {REAL && <React.Suspense fallback={null}><RealScenery heightAt={height} surfaceAt={surface} regionAt={border().regionAt} roadAt={(x, z) => highways().near(x, z)} avoid={(x, z) => onCore(x, z) || isRoad(x, z) || highways().isNear(x, z, 14) || valleyAt(x, z) > 0.35} /></React.Suspense>}
     {REAL && <ValleyTrees />}
+    {REAL && <FarmGroundUpdater />}
+    {REAL && <React.Suspense fallback={null}><FarmScenery /></React.Suspense>}
     {TOWN.map((b, i) => <Storefront key={i} b={b} />)}
     <Proving />
     <Sites />
