@@ -3,6 +3,9 @@
 **Standing rule (Chris, Nov 22):** whenever there is something ChatGPT should do or know (a task, a file to avoid, a finding, a decision), Claude adds it here in the same session, under "Open for ChatGPT" or "Coordination". Chris pastes this page into ChatGPT. When ChatGPT finishes a task, move it to "Done" (or delete it).
 Last updated: Nov 28, 2026 (start at "START HERE, CODEX" right below).
 
+## Note (Nov 28): world piece A is done
+Far ground now has a stand-in (`worlds/TerrainBackdrop.jsx`, treat as Claude's). Desert rocks, dead trees and bushes draw to 650 m (big rocks 950 m); keep new scenery inside `DETAIL_RADIUS`. No rocks or cacti on farmland. Details: `docs/WORLD_PLAN.md`, "Done".
+
 ## START HERE, CODEX (written Nov 28; ON HOLD): make the world lovable, livable and recognizable
 **Update, Nov 28:** Codex is out of usage for the week. Claude is doing this world work with Chris; the live plan and progress are in [WORLD_PLAN.md](./WORLD_PLAN.md). **When you are back, read that first**: its list replaces the job list below, and some jobs may be done. The file rules below apply again once Chris gives you work.
 

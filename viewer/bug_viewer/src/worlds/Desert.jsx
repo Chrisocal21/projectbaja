@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { useFrame, useThree } from '@react-three/fiber';
 import { useGLTF } from '@react-three/drei';
 import { height, biomeMasks } from './county.js';
+import { DETAIL_RADIUS } from './drawDistance.js';
 import { BOULDERS } from './siteData.js';
 import { DEAD_TREES, SHRUBS, DRY_TINT } from './flora.js';
 
@@ -12,6 +13,7 @@ import { DEAD_TREES, SHRUBS, DRY_TINT } from './flora.js';
 const FILE = '/models/ENV_Desert.glb';
 const ROCK_MODELS = ['ROCK_1', 'ROCK_2', 'ROCK_3', 'BOULDER_1', 'BOULDER_2', 'BOULDER_3', 'BOULDER_4', 'BOULDER_5', 'BOULDER_6', 'BOULDER_7', 'BOULDER_8', 'BOULDER_9'];
 const ATTRS = ['position', 'normal', 'uv'];
+const BIG_FAR = 950;   // big rocks read on the hillsides a bit past everything else
 
 /** a model's meshes, each with its transform relative to the model's own origin */
 function partsOf(scene, name) {
@@ -71,11 +73,13 @@ export default function Desert() {
     const rocks = BOULDERS.map(b => {
       const m = biomeMasks(b.x, b.z);
       c.setHSL(0.08, 0.1, 0.78 + b.k * 0.3).lerp(canyonRed, Math.min(1, m.canyon * 1.4));
-      return { model: ROCK_MODELS[b.m ?? Math.floor(b.k * 12)], x: b.x, z: b.z, far: b.s > 2 ? 2400 : 1300, color: c.clone(),
-        matrix: place(b.x, height(b.x, b.z) - 0.1 * b.s, b.z, b.s, b.ry, 0.18, 0.75 + b.k * 0.4) };
+      // bed it on the lowest ground under its footprint, so the downhill side is not left hanging
+      const y = Math.min(height(b.x, b.z), ...[[1, 0], [-1, 0], [0, 1], [0, -1]].map(([i, j]) => height(b.x + i * b.s * 0.7, b.z + j * b.s * 0.7)));
+      return { model: ROCK_MODELS[b.m ?? Math.floor(b.k * 12)], x: b.x, z: b.z, far: b.s > 2 ? BIG_FAR : DETAIL_RADIUS, color: c.clone(),
+        matrix: place(b.x, y - 0.2 * b.s, b.z, b.s, b.ry, 0.18, 0.75 + b.k * 0.4) };
     });
     const bleached = new THREE.Color('#e4dbcd');
-    const trees = DEAD_TREES.map(([x, z, k, s, ry]) => ({ model: `DEAD_TREE_${k}`, x, z, far: 2400, color: bleached, matrix: place(x, height(x, z) - 0.15, z, s, ry, 0.06) }));
+    const trees = DEAD_TREES.map(([x, z, k, s, ry]) => ({ model: `DEAD_TREE_${k}`, x, z, far: DETAIL_RADIUS, color: bleached, matrix: place(x, height(x, z) - 0.15, z, s, ry, 0.06) }));
     const dry = new THREE.Color(DRY_TINT);
     const shrubs = SHRUBS.map(([x, z, s, ry]) => ({ model: 'SHRUB', x, z, far: 480, color: dry, matrix: place(x, height(x, z) - 0.05, z, s, ry) }));
     return [

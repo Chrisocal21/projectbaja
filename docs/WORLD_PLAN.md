@@ -46,4 +46,10 @@ Seen in screenshots from the garage to El Centro. Causes are not yet investigate
 - Measure frame rate at the same spot before and after each piece.
 
 ## Done
-(nothing yet)
+### A. Fix what looks broken (Nov 28)
+- **Black signs:** the dark backs of the "Walt's Garage" signs. Now weathered wood with two battens (`worlds/RoadSigns.jsx`).
+- **Floating boulder:** a large rock in a plowed field. Rocks and cacti are now cleared from farmland (131 and 141 removed), and rocks are bedded on the lowest ground under them (`siteData.js`, `Desert.jsx`).
+- **Sky dots:** far rocks, trees and bushes (up to 2.4 km) drawn before their ground had loaded. They now stop at 650 m (big rocks 950 m).
+- **White edge:** the far ground takes about a minute to load. New `worlds/TerrainBackdrop.jsx`: a rough sheet just under the real ground. Sampled at three places, none of it pokes above the real ground.
+- **Frame rate** at the driveway, fully loaded: about 50 FPS before, 48 after. Loading: about 29 both. The stand-in ground on or off made no difference; the rest of the gap is not pinned down (29 more small meshes, mostly sign battens).
+- **Noticed, not fixed:** pale grey-green domes sitting in the crop fields.

@@ -38,6 +38,7 @@ import { perfStart, perfEnd } from '../game/perfMetrics.js';
 import { clockHour } from '../game/clock.js';
 import { dayPhase } from './clock.js';
 import { DETAIL_RADIUS } from './drawDistance.js';
+import TerrainBackdrop from './TerrainBackdrop.jsx';
 import WildScenery, { ValleyTrees } from './WildScenery.jsx';
 import { coverLite, valleyAt, farmGround } from './cover.js';
 import FarmScenery from './FarmScenery.jsx';
@@ -780,7 +781,7 @@ export default function CountyScene() {
   useEffect(() => { camera.far = 5200; camera.updateProjectionMatrix(); }, [camera]);
   return <>
     {/* sky, fog, sun and the day/night cycle are DriveWorld.jsx's DayNightSky, so the drive and on-foot cameras share one clock */}
-    {REAL ? <><StreamTerrain /><WaterSheet bit={1} y={SEA_Y} color="#2f7fa0" /><WaterSheet bit={2} y={border().lakeY} color="#4f8f9a" /></> : <Terrain />}
+    {REAL ? <><TerrainBackdrop /><StreamTerrain /><WaterSheet bit={1} y={SEA_Y} color="#2f7fa0" /><WaterSheet bit={2} y={border().lakeY} color="#4f8f9a" /></> : <Terrain />}
     {ROADS.map((r, i) => { const look = ROAD_LOOK[r.kind], dirt = r.kind === 'dirt' || r.kind === 'gravel'; return <GRibbon key={'r' + i} path={r.path} half={ROAD_HALF[r.kind]} heightFn={height} {...look} hide={dirt ? p => pavedRoadAt(p.x, p.z, ROAD_HALF[r.kind] + 1) : null} lift={0.014 + (r.kind === 'highway' ? 0.004 : 0)} />; })}
     {REAL && <HighwayRibbons connections={roadConnections} />}
     {roadConnections && <HighwayJunctionSurfaces connections={roadConnections} />}

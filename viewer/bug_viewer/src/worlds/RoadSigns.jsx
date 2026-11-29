@@ -11,7 +11,8 @@ const at = (pts, s) => pts[Math.min(pts.length - 1, Math.max(0, Math.round(s / 0
 const beside = (p, side, dir = 1) => ({ x: p.x + p.tz * side * dir, z: p.z - p.tx * side * dir, ry: Math.atan2(-p.tx * dir, -p.tz * dir) });
 
 const Plate = ({ w, h, tex, open, lit = 0.4 }) => <group>
-  <mesh castShadow><boxGeometry args={[w, h, 0.08]} /><meshStandardMaterial color="#2c2f31" roughness={0.8} metalness={0.3} /></mesh>
+  <mesh castShadow><boxGeometry args={[w, h, 0.08]} /><meshStandardMaterial color="#a48b66" roughness={0.95} emissive="#a48b66" emissiveIntensity={0.08} /></mesh>
+  {[-1, 1].map(s => <mesh key={s} position={[0, s * h * 0.28, -0.055]}><boxGeometry args={[w - 0.06, Math.min(0.12, h * 0.16), 0.03]} /><meshStandardMaterial color="#6f5a40" roughness={0.95} /></mesh>)}
   <mesh position={[0, 0, 0.045]}><planeGeometry args={[w - 0.08, h - 0.08]} /><meshStandardMaterial map={tex} roughness={0.7} emissive="#ffffff" emissiveMap={tex} emissiveIntensity={open ? lit : 0} /></mesh>
 </group>;
 
