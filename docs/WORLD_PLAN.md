@@ -82,6 +82,7 @@ the garage), Lakebed Rd (diagonal, to where the old lake was), Canyon Rd (curvin
 
 Order (PROPOSAL, one at a time):
 - **D1. Clear the fields.** Race legs, desert trails, trail features and jumps keep out of the farmland. Done (below).
+- **D2.** Done (below).
 - **D2. The hand-built roads belong.** On the real map the old county roads become straight roads that run along field edges and
   meet the real roads at a T; each built place (Walt's, Dry Wells, Hollis farm, the warehouse, the Proving Grounds) keeps a road in.
 - **D3. One dirt road look.** Farm tracks, trails and the hand-built dirt roads share one look: a packed crown with two wheel
@@ -95,6 +96,20 @@ Order (PROPOSAL, one at a time):
 - Measure frame rate at the same spot before and after each piece.
 
 ## Done
+### D2. The hand-built roads belong (Nov 29)
+- On the real map the old county gravel and dirt roads run straight along the field lines and cross the real highways at grade
+  (`county.js` REAL_CTRL). Same names, same jobs; the off-map county layout is unchanged.
+- **Old Mill Rd:** one straight east-west gravel road from Highway 9 past the end of Walt's driveway (z 125) to x -1500, crossing
+  CA-111 and CA-86 square (was a wavy road over every field in front of the garage). The garage signs and poles follow it.
+- **Lakebed Rd:** straight north from Old Mill Rd at x -300 (was a diagonal to where the old lake was).
+- **Canyon Rd:** now leaves CA-86 south of El Centro and goes on south as before (its north half ran beside CA-111 and wove across
+  CA-111, I-8 and CA-86 from the garage). Its river ford is the same crossing.
+- **Hollis farm lane:** straight to the barn. **Old Mill end:** goes to the shack west of it (the dune loop it led to moved east).
+- Dirt and gravel from these in the farmland: 4.4 km of wandering road before, 3.6 km of straight road now. Water crossings 13,
+  unchanged. Every race course unchanged. 722 tests pass.
+- **Not changed, Chris to decide:** "Highway 9", the made-up paved highway at x 800 that serves Dry Wells, the warehouse and the
+  Proving Grounds, runs 7.9 km north-south and on into Mexico across Mex 2, Mex 2D and Mex 5 with no border crossing.
+
 ### D1. Clear the fields (Nov 29)
 - Farmland here is the valley outline (`groundCover.js` makeValley), with a margin. Nothing below changes away from the farmland.
 - **Race loops:** a loop whose waypoints land on the farmland slides the shortest way off it at full size, to the first spot where

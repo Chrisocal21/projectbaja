@@ -118,17 +118,29 @@ for (let i = 0, last = HWX.find(v => !isNaN(v)); i < HWX.length; i++) { if (isNa
 const hwX = z => { const f = clamp((z + HALF) / 10, 0, HWX.length - 1.001), i = f | 0, t = f - i; return HWX[i] * (1 - t) + HWX[i + 1] * t; };
 const J = { mill: [hwX(160), 160], main: [hwX(600), 600], pg: [hwX(-1580), -1580], wh: [hwX(-640), -640] };   // junctions on the highway
 const canyonEnd = [-250, 1905];
+// ?realmap: the hand-built gravel and dirt roads run straight across the farmland, along the field lines (east-west / north-south) and
+// across the real highways at grade, not wandering over the fields (PROPOSAL, Nov 29). Same roads and ends: Old Mill Rd runs past the
+// end of Walt's driveway, Lakebed Rd goes north from it, Canyon Rd leaves CA-86 south of El Centro, the Hollis lane goes to the barn.
+const MILL_Z = 125, corner = (a, b, c, r = 30) => { const l1 = Math.hypot(b[0] - a[0], b[1] - a[1]), l2 = Math.hypot(c[0] - b[0], c[1] - b[1]); return [[b[0] + (a[0] - b[0]) * r / l1, b[1] + (a[1] - b[1]) * r / l1], [b[0] + (c[0] - b[0]) * r / l2, b[1] + (c[1] - b[1]) * r / l2]]; };
+const straight = (a, b, step = 400) => { const n = Math.max(1, Math.round(Math.hypot(b[0] - a[0], b[1] - a[1]) / step)); return Array.from({ length: n + 1 }, (_, i) => [a[0] + (b[0] - a[0]) * i / n, a[1] + (b[1] - a[1]) * i / n]); };
+const REAL_CTRL = REAL && {
+  mill: straight([hwX(MILL_Z), MILL_Z], [-1500, MILL_Z]),
+  lakebed: straight([-300, MILL_Z], [-300, -1300]),
+  canyon: [[35, 945], [0, 1015], [-80, 1200], [-140, 1650], [-200, 1800], canyonEnd],
+  farmLane: straight([0, 1015], [-934, 952], 300),
+  millEnd: [[-1500, MILL_Z], ...corner([-1500, MILL_Z], [-1500, 372], [-1790, 372]), [-1790, 372]],
+};
 export const ROADS = [
   highway,
   road([J.main, [1000, 600], [1240, 600], [1380, 600], [1560, 610]], 'street'),                                                       // Dry Wells main street
-  road([J.mill, [500, 140], [200, 170], [0, 125], [-300, 180], [-700, 120], [-1100, 200], [-1500, 260]], 'gravel'),                    // Old Mill Rd
+  road(REAL_CTRL?.mill || [J.mill, [500, 140], [200, 170], [0, 125], [-300, 180], [-700, 120], [-1100, 200], [-1500, 260]], 'gravel'),                    // Old Mill Rd
   road([[0, 16], [0, 30], [2, 60], [1, 95], [0, 125]], 'dirt'),                                                                                // grandpa's driveway
-  road([[-300, 180], [-400, -100], [-520, -500], [-660, -840], [-780, -1180], [-830, -1300]], 'gravel'),                               // Lakebed Rd
-  road([[200, 170], [180, 500], [80, 840], [0, 1015], [-80, 1200], [-140, 1650], [-200, 1800], canyonEnd], 'gravel'),                 // Canyon Rd
-  road([[0, 1015], [-300, 1000], [-600, 985], [-860, 960], [-935, 952]], 'dirt'),                                                     // Hollis farm lane
+  road(REAL_CTRL?.lakebed || [[-300, 180], [-400, -100], [-520, -500], [-660, -840], [-780, -1180], [-830, -1300]], 'gravel'),                               // Lakebed Rd
+  road(REAL_CTRL?.canyon || [[200, 170], [180, 500], [80, 840], [0, 1015], [-80, 1200], [-140, 1650], [-200, 1800], canyonEnd], 'gravel'),                 // Canyon Rd
+  road(REAL_CTRL?.farmLane || [[0, 1015], [-300, 1000], [-600, 985], [-860, 960], [-935, 952]], 'dirt'),                                                     // Hollis farm lane
   road([J.pg, [1100, -1580], [1400, -1580], [1622, -1580]], 'street'),                                                                // Proving Grounds access
   road([J.wh, [J.wh[0] + 40, -640]], 'dirt'),                                                                                          // warehouse spur
-  road([[-1500, 260], [-1560, 360], [-1630, 450], [-1668, 495]], 'dirt'),                                                              // Old Mill end -> dune loop
+  road(REAL_CTRL?.millEnd || [[-1500, 260], [-1560, 360], [-1630, 450], [-1668, 495]], 'dirt'),                                                              // Old Mill end -> dune loop
   road([at(PG_D, 722, -722), at(PG_D, 800, -800), at(PG_D, 880, -930), at(PG_D, 945, -1070)], 'gravel'),                              // PG HQ -> off-road track
   road([at(PG_D, 722, -722), at(PG_D, 745, -770), at(PG_D, 765, -800)], 'dirt'),                                                      // PG HQ -> pit lane
 ];
