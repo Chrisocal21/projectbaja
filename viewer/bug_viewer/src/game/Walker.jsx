@@ -1,3 +1,4 @@
+import { FALL } from './fall.js';
 import { useEffect, useRef } from 'react';
 import { WEAR_PARTS, FRESH, serviceJob, SERVICE_VERB, partCost } from '../wear.js';
 import { cutPrompt, salvageHint } from './matWork.js';
@@ -178,10 +179,11 @@ export default function Walker({ world, sun }) {
     if (game.teleportTo && game.onFoot) { const t = game.teleportTo; game.teleportTo = null; s.x = t.x; s.z = t.z; if (!t.keepYaw) s.yaw = t.h + Math.PI; s.y = world.height(t.x, t.z) + 0.3; s.vx = s.vz = 0; }   // Admin > Races: go to a course
     if (game.onFoot) {
       if (!s.on) {   // just stepped out (or the scene was rebuilt): take the saved spot
-        s.on = true; s.vx = s.vz = 0; s.pitch = 0;
+        s.on = true; s.vx = s.vz = 0; s.pitch = 0; s.fall = null;
         const at = game.walkStart || game.walkPose || { x: 0, z: 0, yaw: 0 }; game.walkStart = null;
         s.x = at.x; s.z = at.z; s.yaw = at.yaw; s.y = at.y ?? world.height(s.x, s.z); camera.rotation.order = 'YXZ'; camera.fov = settings().fov; camera.updateProjectionMatrix();
       }
+      if (game.landAt) { const a = game.landAt; game.landAt = null; s.x = a.x; s.z = a.z; s.y = Math.max(world.height(a.x, a.z), a.y - 1.72); s.yaw = a.yaw; s.pitch = a.pitch; s.vx = s.vz = 0; s.fall = 0; }   // just stopped flying: fall from there
       const k = s.keys, fwd = (k.KeyW || k.ArrowUp ? 1 : 0) - (k.KeyS || k.ArrowDown ? 1 : 0), side = (k.KeyD || k.ArrowRight ? 1 : 0) - (k.KeyA || k.ArrowLeft ? 1 : 0);
       const hs = held() ? sizeOf(held().kind, held().id) : 0, load = hs >= 4 ? 0.55 : hs >= 3 ? 0.75 : hs ? 0.9 : 1;
       const speed = ((k.ShiftLeft || k.ShiftRight) && !aimingHeld() ? 6 : 3.2) * load, len = Math.hypot(fwd, side) || 1;
@@ -211,7 +213,8 @@ export default function Walker({ world, sun }) {
         if (inOffice(at.lx, at.lz)) floor = Math.max(floor, SITES.garage.y + walkingLevel(at.lx, at.lz, level));
         if (up && inWing(at.lx, at.lz)) floor = Math.max(floor, SITES.garage.y + wingLevel(at.lx, at.lz, level));
       }
-      s.y += (floor - s.y) * Math.min(1, dt * 16);
+      if (s.fall != null) { s.fall = Math.min(FALL.max, s.fall + FALL.accel * dt); s.y -= s.fall * dt; if (s.y <= floor) { s.y = floor; s.fall = null; } }   // no fall damage
+      else s.y += (floor - s.y) * Math.min(1, dt * 16);
       s.t += Math.hypot(s.vx, s.vz) * dt * 2.1;
       const bob = Math.sin(s.t) * 0.028 * Math.min(1, Math.hypot(s.vx, s.vz) / 3);
       camera.position.set(s.x, s.y + 1.72 + bob, s.z); camera.rotation.set(s.pitch, s.yaw, 0);

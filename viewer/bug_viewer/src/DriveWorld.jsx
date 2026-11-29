@@ -1,3 +1,4 @@
+import { FALL } from './game/fall.js';
 import React, { Suspense, createContext, useContext, useEffect, useMemo, useRef } from 'react';
 import { rideLen } from './game/custRides.js';
 import { activeBuild } from './game/lights.js';
@@ -230,6 +231,7 @@ function Vehicle({ children, hud, dims, race, sun }) {
     Object.assign(s.current, spawnState(), { x: a.x, z: a.z, h: a.h, y: world.height(a.x, a.z) + 0.5, v: a.v || 0 }); camPos.current.set(a.x - Math.sin(a.h) * 10, 4, a.z - Math.cos(a.h) * 10);
     game.arrive = null; game.travelling = false;
   }, [world.id]);
+  const LAND_HEIGHT = 0.8;   // m above the ground where a falling car is handed back to the physics
   const cab = useRef(false), wasFoot = useRef(false);
   const fly = useRef({ active: false, yaw: 0, pitch: 0 });
   const rig = useRef(null);
@@ -449,6 +451,7 @@ function Vehicle({ children, hud, dims, race, sun }) {
   const acc = useRef(0);
   useFrame((_, rawDt) => {
     if (!rig.current || game.paused) return;
+    if (game.flyMode && fly.current.active && (game.teleportTo || game.carTo)) { const t = game.teleportTo || game.carTo; game.teleportTo = game.carTo = null; camera.position.set(t.x, Math.max(camera.position.y, world.height(t.x, t.z) + 15), t.z); }
     if (game.carTo) { const t = game.carTo; game.carTo = null; Object.assign(s.current, spawnState(), { x: t.x, z: t.z, h: t.h, y: world.height(t.x, t.z) + 0.5, v: 0 }); camPos.current.set(t.x - Math.sin(t.h) * 10, 4, t.z - Math.cos(t.h) * 10); }   // Admin > Teleport: bring the car along while you are on foot
     if (game.teleportTo && !game.onFoot) { const t = game.teleportTo; game.teleportTo = null; Object.assign(s.current, spawnState(), { x: t.x, z: t.z, h: t.h, y: world.height(t.x, t.z) + 0.5, v: 0 }); camPos.current.set(t.x - Math.sin(t.h) * 10, 4, t.z - Math.cos(t.h) * 10); }   // Admin > Races: go to a course
     if (game.flyMode) {
@@ -457,7 +460,7 @@ function Vehicle({ children, hud, dims, race, sun }) {
         const dir = new THREE.Vector3(); camera.getWorldDirection(dir);
         f.yaw = Math.atan2(dir.x, dir.z); f.pitch = Math.asin(THREE.MathUtils.clamp(dir.y, -1, 1));
         camera.position.y = Math.max(camera.position.y + 12, world.height(camera.position.x, camera.position.z) + 15);
-        f.active = true; acc.current = 0;
+        f.active = true; acc.current = 0; s.current.drop = null;
       }
       const k = keys.current, forward = (k.KeyW || k.ArrowUp ? 1 : 0) - (k.KeyS || k.ArrowDown ? 1 : 0);
       const side = (k.KeyD || k.ArrowRight ? 1 : 0) - (k.KeyA || k.ArrowLeft ? 1 : 0);
@@ -476,14 +479,31 @@ function Vehicle({ children, hud, dims, race, sun }) {
       sun.current.position.set(camera.position.x + sx * SUN_FOLLOW, camera.position.y + sy * SUN_FOLLOW, camera.position.z + sz * SUN_FOLLOW);
       sun.current.target.position.copy(camera.position); sun.current.target.updateMatrixWorld();
       game.pos.x = camera.position.x; game.pos.z = camera.position.z;
+      f.x = camera.position.x; f.y = camera.position.y; f.z = camera.position.z; game.flyAlt = f.y - world.height(f.x, f.z);   // kept here: this is where you come down when you stop flying
       return;
     }
     if (fly.current.active) {
       fly.current.active = false; acc.current = 0;
       game.flyYaw = null;
-      if (!game.onFoot) {
+      const f = fly.current;
+      if (game.onFoot) game.landAt = { x: f.x, y: f.y, z: f.z, yaw: f.yaw + Math.PI, pitch: f.pitch };   // Walker.jsx: you fall from here
+      else {   // the car comes down where you stopped flying
+        const y = Math.max(f.y, world.height(f.x, f.z) + LAND_HEIGHT);
+        Object.assign(s.current, { x: f.x, z: f.z, h: f.yaw, y, v: 0, lateralV: 0, yr: 0, vy: 0, rb: null, rest: null, drop: { speed: 0 } });
         camPos.current.set(s.current.x - Math.sin(s.current.h) * 9, s.current.y + 4, s.current.z - Math.cos(s.current.h) * 9);
         camera.position.copy(camPos.current); look.current.yaw = 0; look.current.pitch = 0.28;
+      }
+    }
+    if (s.current.drop) {   // coming down after fly mode: a plain fall with no damage (PROPOSAL); the physics takes over just above the ground
+      const st = s.current, dt = Math.min(rawDt, 0.05), floor = world.height(st.x, st.z) + LAND_HEIGHT;
+      st.drop.speed = Math.min(FALL.max, st.drop.speed + FALL.accel * dt); st.y = Math.max(floor, st.y - st.drop.speed * dt);
+      if (st.y <= floor) st.drop = null;
+      if (!game.onFoot) {
+        group.current.position.set(st.x, st.y, st.z); group.current.rotation.set(0, st.h, 0);
+        camPos.current.set(st.x - Math.sin(st.h) * 9, st.y + 4, st.z - Math.cos(st.h) * 9); camera.position.copy(camPos.current); camera.lookAt(st.x, st.y + 0.8, st.z);
+        sun.current.target.position.set(st.x, st.y, st.z); sun.current.target.updateMatrixWorld();
+        game.pos.x = st.x; game.pos.z = st.z; game.pose = { x: st.x, z: st.z, h: st.h };
+        return;
       }
     }
     // every frame advances the physics by exactly its own time, in 1-5 equal sub-steps of at most 1.2/120 s: no leftover time, so the car and camera move smoothly at any refresh rate (a fixed 120 Hz step against a 144 Hz screen made them judder)

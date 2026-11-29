@@ -193,7 +193,7 @@ export default function WestCoastMap() {
         g.beginPath(); rt.pts.forEach((p, i) => { const [a, b] = point(p.x, p.z); if (i) g.lineTo(a, b); else g.moveTo(a, b); }); g.lineJoin = g.lineCap = 'round'; if (rt.straight) g.setLineDash([9 * K / z1, 7 * K / z1]); g.strokeStyle = '#244f98'; g.lineWidth = 9 * K / z1; g.stroke(); g.strokeStyle = C.route; g.lineWidth = 5 * K / z1; g.stroke(); g.setLineDash([]);
         const [a, b] = point(rt.wp.x, rt.wp.z), r = 9 * K / z1; g.fillStyle = C.route; g.strokeStyle = '#fff'; g.lineWidth = 2.4 * K / z1; g.beginPath(); g.arc(a, b - r * 1.6, r, Math.PI * 0.8, Math.PI * 2.2); g.lineTo(a, b); g.closePath(); g.fill(); g.stroke(); g.fillStyle = '#fff'; g.beginPath(); g.arc(a, b - r * 1.6, r * 0.38, 0, 7); g.fill();
       }
-      const [a, b] = point(game.pos.x, game.pos.z), yaw = game.onFoot ? Math.atan2(game.face.x, game.face.z) : game.pose?.h || 0;
+      const [a, b] = point(game.pos.x, game.pos.z), yaw = game.flyMode ? game.flyYaw || 0 : game.onFoot ? Math.atan2(game.face.x, game.face.z) : game.pose?.h || 0;
       g.translate(a, b); g.rotate(arrowRot(yaw)); g.fillStyle = '#ff4a3c'; g.strokeStyle = '#fff'; g.lineWidth = 1.8 * K / z1;
       g.beginPath(); g.moveTo(0, -11 * K / z1); g.lineTo(7 * K / z1, 8 * K / z1); g.lineTo(0, 4 * K / z1); g.lineTo(-7 * K / z1, 8 * K / z1); g.closePath(); g.fill(); g.stroke(); g.restore();
       const nx = vp.w - 40; g.fillStyle = '#fff'; g.font = '800 18px "Barlow Condensed", sans-serif'; g.textAlign = 'left'; g.fillText('N', nx - 6, 112); g.strokeStyle = '#fff'; g.lineWidth = 2.5; g.beginPath(); g.moveTo(nx, 122); g.lineTo(nx, 158); g.moveTo(nx - 7, 130); g.lineTo(nx, 122); g.lineTo(nx + 7, 130); g.stroke();

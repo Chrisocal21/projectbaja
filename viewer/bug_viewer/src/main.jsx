@@ -269,7 +269,7 @@ function App() {
       const p = panelRef.current;
       const bm = game.buildMode;
       if (e.code === 'KeyP' && !e.repeat && e.target?.tagName !== 'INPUT') { e.preventDefault(); if (p === 'pause') resume(); else { phoneStart.current = null; setPanel('pause'); } return; }
-      if (game.flyMode && p === null && e.code !== 'Escape') return;
+      if (game.flyMode && p === null && e.code !== 'Escape' && e.code !== 'KeyM') return;
       if (p === 'wiki') {   // the game index: typing goes to its search box; I / Esc close it
         if (e.target?.tagName === 'INPUT' && e.code !== 'Escape') return;
         if ((e.code === 'KeyI' || e.code === 'Escape') && !e.repeat) { e.preventDefault(); resume(); }
@@ -460,7 +460,7 @@ function App() {
     {panel === 'settings' && <SettingsPanel onClose={() => setPanel('pause')} />}
     {panel === 'wiki' && <WikiPanel onClose={resume} />}
     {panel === 'upgrades' && <UpgradesPanel onClose={resume} />}
-    {panel === 'pause' && <PhonePanel start={phoneStart.current} canMap={play.world === 'county'} onMap={() => setPanel('map')} onResume={resume} onSettings={() => setPanel('settings')} onWiki={() => setPanel('wiki')} onUpgrades={() => setPanel('upgrades')} onCustomize={() => setPanel('garage')} onExit={toTitle} onFly={() => { game.flyMode = !game.flyMode; say(game.flyMode ? 'Fly: WASD move, mouse look, Space up, Q down, Shift faster. Phone to stop.' : 'Back in the vehicle'); resume(); }} fullscreen={fs} onFullscreen={toggleFs}
+    {panel === 'pause' && <PhonePanel start={phoneStart.current} canMap={play.world === 'county'} onMap={() => setPanel('map')} onResume={resume} onSettings={() => setPanel('settings')} onWiki={() => setPanel('wiki')} onUpgrades={() => setPanel('upgrades')} onCustomize={() => setPanel('garage')} onExit={toTitle} onFly={() => { game.flyMode = !game.flyMode; say(game.flyMode ? 'Fly: WASD move, mouse look, Space up, Q down, Shift faster, M map. Phone to stop: you drop where you are.' : 'Dropping in'); resume(); }} fullscreen={fs} onFullscreen={toggleFs}
       teleports={!game.dev ? [] : play.kind === 'drive' && play.world === 'test' ? TEST_SPAWNS : play.world === 'county' ? COUNTY_SPAWNS : []} onTeleport={k => { resume(); window.dispatchEvent(new KeyboardEvent('keydown', { code: 'Digit' + k })); }} />}
     {panel === 'shop' && <ShopPanel bodyId={body.id} build={build} story={!game.dev} onBuy={game.dev ? equip : buyBoxed} onUnequip={unequip} onClose={resume} previewOf={previewOf} renderPreview={(pb, close) => <Stage build={pb} cam={close ? { pos: [2.3, 0.9, 3.0], target: [0, 0.45, 0.5] } : null} autoRotate showGrid={false} resetKey={0} onSelect={() => {}} />} />}
     {panel === 'dealer' && <DealerPanel onBuy={id => buyVehicle(id)} onClose={resume} />}

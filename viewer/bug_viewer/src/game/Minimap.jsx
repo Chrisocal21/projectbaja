@@ -34,13 +34,13 @@ export default function Minimap() {
       raf = requestAnimationFrame(loop);
       if (t - last < 50) return; last = t;
       const el = cv.current, wrap = box.current; if (!el || !wrap) return;
-      const hide = game.paused || game.flyMode; wrap.style.display = hide ? 'none' : ''; if (hide) return;
+      const hide = game.paused; wrap.style.display = hide ? 'none' : ''; if (hide) return;
       draw(el.getContext('2d'));
       if (t - capAt > 300 && cap.current) { capAt = t; cap.current.textContent = nearestText(); if (reg.current) reg.current.textContent = regionText(game.pos.x, game.pos.z); if (rte.current) { rte.current.textContent = left.current > 0 ? miles(left.current) : ''; rte.current.style.display = left.current > 0 ? '' : 'none'; } }
     };
     const draw = g => {
       const px = game.pos.x, pz = game.pos.z, driving = !game.onFoot;
-      const target = driving ? Math.min(800, 320 + Math.abs(game.speed || 0) * 12) : 240;   // metres from the centre to the edge: wider the faster you go
+      const target = game.flyMode ? Math.max(400, Math.min(2400, (game.flyAlt || 0) * 4)) : driving ? Math.min(800, 320 + Math.abs(game.speed || 0) * 12) : 240;   // metres from the centre to the edge: wider the faster you go, or the higher you fly
       zoomR.current += (target - zoomR.current) * 0.08;
       const R = zoomR.current, s = IY / R, th = -headingForMode(game) * Math.PI / 180, cs = Math.cos(th), sn = Math.sin(th);
       const toScreen = (x, z) => { const dx = x - px, dz = z - pz; return [CX + (dx * cs - dz * sn) * s, CY + (dx * sn + dz * cs) * s]; };
