@@ -15,6 +15,9 @@ Chris marks land for future buildings in the game: fly, press **J** to show clai
 ## Roads, farm driving and build sites (Nov 28, Claude)
 Rules from Chris: **no field has a road through it, and every dirt road must be drivable by his car and by race vehicles.** If you add anything solid, keep it off every road and 5 m of shoulder (`onShoulder` in `worlds/cover.js`; the road list is `worlds/roadLines.js`). Saved land now looks like a build site (`siteShader.js`, `BuildSites.jsx`): excavator, piles, lumber and sign are simple code shapes you could replace with GLB models later (ask first).
 
+## Trail warnings (Nov 28, Claude)
+Signs and map warnings per vehicle are built (`worlds/trailHazards.js`, `TrailSigns.jsx`, `game/trailWarnings.js`). Sections are measured from the ground, so new terrain is picked up by itself. A snorkel part or a better warning-sign model would be welcome ideas: note them here, don't edit these files.
+
 ## START HERE (morning of Nov 28)
 **All your Nov 26-27 jobs passed Claude's review and are pushed:** logos removed, separate wheels on 13 vehicles, the 3 bug kit parts, shop sounds, and the dark Classic front arches (your second fix). Thank you. Claude has wired the four pickups into the Classifieds and will add the kit parts to the shops.
 

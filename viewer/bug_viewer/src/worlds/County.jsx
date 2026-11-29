@@ -43,6 +43,7 @@ import { coverLite, valleyAt, farmGround } from './cover.js';
 import FarmScenery from './FarmScenery.jsx';
 import LandClaims from './LandClaims.jsx';
 import BuildSites from './BuildSites.jsx';
+import TrailSigns from './TrailSigns.jsx';
 import FarmGroundUpdater from './FarmGroundUpdater.jsx';
 
 // ---------------- terrain: 20 x 20 tiles; every tile has a coarse mesh, tiles near you get a fine one ----------------
@@ -814,6 +815,7 @@ export default function CountyScene() {
     {REAL && <FarmGroundUpdater />}
     <LandClaims />
     <BuildSites />
+    {REAL && <TrailSigns />}
     {REAL && <React.Suspense fallback={null}><FarmScenery /></React.Suspense>}
     {TOWN.map((b, i) => <Storefront key={i} b={b} />)}
     <Proving />

@@ -1,3 +1,5 @@
+import { HAZARDS, VERDICTS, verdict, measureText } from '../worlds/trailHazards.js';
+import { hazards, hazardsVersion, scanHazards, currentRide } from './trailWarnings.js';
 import React, { useEffect, useRef, useState } from 'react';
 import { loadBorder, border } from '../worlds/border.js';
 import { game, useGame } from './store.js';
@@ -75,7 +77,8 @@ const LEGEND = [
 
 export default function WestCoastMap() {
   useGame();
-  const ref = useRef(null), drag = useRef(null), view = useRef({ m: 1, ox: 0, oy: 0, init: false }), [vp, setVp] = useState({ w: window.innerWidth, h: window.innerHeight }), [revision, redraw] = useState(0), [races, setRaces] = useState(false), [trails, setTrails] = useState(true), [selected, setSelected] = useState(''), wp = waypoint();
+  const ref = useRef(null), drag = useRef(null), view = useRef({ m: 1, ox: 0, oy: 0, init: false }), [vp, setVp] = useState({ w: window.innerWidth, h: window.innerHeight }), [revision, redraw] = useState(0), [races, setRaces] = useState(false), [trails, setTrails] = useState(true), [warnings, setWarnings] = useState(true), [selected, setSelected] = useState(''), wp = waypoint(), ride = currentRide();
+  useEffect(() => { const id = setInterval(() => { if (scanHazards(25)) { clearInterval(id); redraw(n => n + 1); } }, 30); return () => clearInterval(id); }, []);   // if the roads are still being scanned
   useEffect(() => { const on = () => setVp({ w: window.innerWidth, h: window.innerHeight }); window.addEventListener('resize', on); return () => window.removeEventListener('resize', on); }, []);
   const s0 = Math.max(vp.w / WIDTH, vp.h / HEIGHT);   // the least zoom: the map covers the whole screen
   const fit = v => { const S = s0 * v.m; v.ox = clamp(v.ox, vp.w - WIDTH * S, 0); v.oy = clamp(v.oy, vp.h - HEIGHT * S, 0); };
@@ -186,6 +189,12 @@ export default function WestCoastMap() {
         const [a, b] = point(s.x, s.z), r = 6.5 * K / z1; const mk = { gas: ['#f2a33a', 'G'], rest: ['#3a8fd8', 'R'], barn: ['#c0392b', 'B'], junk: ['#8e8e8e', 'J'], offroad: ['#e0661a', 'O'] }[s.type] || ['#3a8fd8', 'R']; g.fillStyle = mk[0]; g.strokeStyle = '#0b0e10'; g.lineWidth = 1.6 * K / z1; g.beginPath(); g.arc(a, b, r, 0, 7); g.fill(); g.stroke();
         g.fillStyle = '#fff'; g.font = `800 ${9 * K / z1}px sans-serif`; g.textAlign = 'center'; g.fillText(mk[1], a, b + 3.2 * K / z1);
       }
+      if (warnings && ride) for (const h of hazards()) {   // trail warnings, rated for the vehicle you are in
+        const call = verdict(h, ride.cap), active = selected === `haz-${h.id}`; if (call === 'send' && zoom < 6 && !active) continue;
+        const [a, b] = point(h.x, h.z), r = (active ? 11 : call === 'send' ? 5 : 7.5) * K / z1;
+        g.beginPath(); g.moveTo(a, b - r); g.lineTo(a + r, b + r * 0.75); g.lineTo(a - r, b + r * 0.75); g.closePath(); g.fillStyle = VERDICTS[call].color; g.strokeStyle = '#14161a'; g.lineWidth = 1.5 * K / z1; g.fill(); g.stroke();
+        if (call !== 'send') { g.fillStyle = call === 'care' ? '#14161a' : '#ffffff'; g.font = `900 ${r * 1.25}px sans-serif`; g.textAlign = 'center'; g.fillText(call === 'no' ? '×' : '!', a, b + r * 0.55); }
+      }
       for (const v of standingVehicles()) if (!v.forSale) { const [a, b] = point(v.pose.x, v.pose.z); g.fillStyle = '#2aa9d8'; g.strokeStyle = '#fff'; g.lineWidth = 1.5 * K / z1; g.beginPath(); g.arc(a, b, 4.5 * K / z1, 0, Math.PI * 2); g.fill(); g.stroke(); }
       // the route and the waypoint
       const rt = routeNow(game.pos.x, game.pos.z, performance.now());
@@ -199,7 +208,7 @@ export default function WestCoastMap() {
       const nx = vp.w - 40; g.fillStyle = '#fff'; g.font = '800 18px "Barlow Condensed", sans-serif'; g.textAlign = 'left'; g.fillText('N', nx - 6, 112); g.strokeStyle = '#fff'; g.lineWidth = 2.5; g.beginPath(); g.moveTo(nx, 122); g.lineTo(nx, 158); g.moveTo(nx - 7, 130); g.lineTo(nx, 122); g.lineTo(nx + 7, 130); g.stroke();
     });
     return () => { active = false; };
-  }, [revision, races, trails, selected, vp, game.pos.x, game.pos.z, game.pose?.h, game.face.x, game.face.z, game.home]);
+  }, [revision, races, trails, warnings, hazardsVersion(), selected, vp, game.pos.x, game.pos.z, game.pose?.h, game.face.x, game.face.z, game.home]);
   const toCanvas = e => { const r = e.currentTarget.getBoundingClientRect(); return [(e.clientX - r.left) / r.width * vp.w, (e.clientY - r.top) / r.height * vp.h]; };
   const wheel = e => {
     e.preventDefault();
@@ -233,7 +242,10 @@ export default function WestCoastMap() {
       <section className="map-route-browser" aria-label="Routes and races"><h3>ROUTES &amp; RACES</h3>
         <label className="lg-toggle"><input type="checkbox" checked={trails} onChange={e => setTrails(e.target.checked)} /> Desert trails <span>{trailRoutes().length}</span></label>
         <label className="lg-toggle"><input type="checkbox" checked={races} onChange={e => setRaces(e.target.checked)} /> Race courses <span>{raceCourses().length}</span></label>
+        <label className="lg-toggle"><input type="checkbox" checked={warnings} onChange={e => setWarnings(e.target.checked)} /> Trail warnings <span>{hazards().length}</span></label>
         <div className="map-route-list">
+          {warnings && ride && <div className="lg-ride"><b>{ride.name}</b><small>wades {Math.round(ride.cap.wade * 100)} cm</small><span>{['no', 'care', 'send'].map(k => <em key={k} style={{ color: VERDICTS[k].color }}>{hazards().filter(h => verdict(h, ride.cap) === k).length} {VERDICTS[k].word.toLowerCase()}</em>)}</span></div>}
+          {warnings && ride && hazards().map(h => ({ h, call: verdict(h, ride.cap), away: Math.hypot(h.x - game.pos.x, h.z - game.pos.z) })).filter(w => w.call !== 'send').sort((a, b) => a.away - b.away).slice(0, 8).map(({ h, call, away }) => <button key={h.id} className={selected === `haz-${h.id}` ? 'selected' : ''} onClick={() => focusDestination(`haz-${h.id}`, h.ends[0], `${HAZARDS[h.kind].name}, ${measureText(h)}`)} title="Center the map and set a waypoint at the way in"><span className="map-route-number" style={{ background: VERDICTS[call].color, color: call === 'care' ? '#14161a' : '#fff' }}>{call === 'no' ? '×' : '!'}</span><span>{VERDICTS[call].word}: {HAZARDS[h.kind].name}<small>{measureText(h)} · {miles(away)} away</small></span><span className="map-route-action">GO</span></button>)}
           {trails && trailRoutes().map((route, i) => {
             const title = route.name === 'Dirt road' ? 'Desert trail' : route.name;
             const a = route.pts[0], b = route.pts.at(-1), nearest = Math.hypot(game.pos.x - a.x, game.pos.z - a.z) <= Math.hypot(game.pos.x - b.x, game.pos.z - b.z) ? a : b;

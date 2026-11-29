@@ -1,6 +1,8 @@
 // HUD minimap, bottom left (GTA / Forza style): a rounded-square map that turns with where you face (up = ahead), on foot and driving.
 // Light by day, dark at night. Shows paved roads, dirt tracks, discovered places (labelled, and pinned to the edge when off the map),
 // parked vehicles and you. Drawn straight to a canvas on its own timer (not React state) so it never forces a 60 fps re-render.
+import { VERDICTS, verdict } from '../worlds/trailHazards.js';
+import { hazards, currentRide } from './trailWarnings.js';
 import React, { useEffect, useRef } from 'react';
 import { game } from './store.js';
 import { SITES, ROADS, propertyDrives, highways, junctions } from '../worlds/county.js';
@@ -87,6 +89,12 @@ export default function Minimap() {
         if (Math.abs(s.x - px) > 900 || Math.abs(s.z - pz) > 900) continue;
         const [a, b] = toScreen(s.x, s.z); if (edgeness(a, b) > 0.9) continue;
         const mk = { gas: ['#f2a33a', 'G'], rest: ['#3a8fd8', 'R'], barn: ['#c0392b', 'B'], junk: ['#8e8e8e', 'J'], offroad: ['#e0661a', 'O'] }[s.type] || ['#3a8fd8', 'R']; g.save(); g.fillStyle = mk[0]; g.strokeStyle = '#0b0e10'; g.lineWidth = 3; g.beginPath(); g.arc(a, b, 9, 0, 7); g.fill(); g.stroke(); g.fillStyle = '#fff'; g.font = '800 12px sans-serif'; g.textAlign = 'center'; g.fillText(mk[1], a, b + 4); g.restore();
+      }
+      const ride = currentRide();
+      if (ride) for (const h of hazards()) {   // hard sections for what you drive (a clear run is not marked)
+        const call = verdict(h, ride.cap); if (call === 'send' || Math.abs(h.x - px) > reach || Math.abs(h.z - pz) > reach) continue;
+        const [a, b] = toScreen(h.x, h.z); if (edgeness(a, b) > 0.9) continue;
+        g.save(); g.beginPath(); g.moveTo(a, b - 13); g.lineTo(a + 13, b + 10); g.lineTo(a - 13, b + 10); g.closePath(); g.fillStyle = VERDICTS[call].color; g.strokeStyle = '#0b0e10'; g.lineWidth = 3; g.stroke(); g.fill(); g.fillStyle = call === 'care' ? '#0b0e10' : '#ffffff'; g.font = '900 16px sans-serif'; g.textAlign = 'center'; g.fillText(call === 'no' ? '×' : '!', a, b + 8); g.restore();
       }
       for (const v of standingVehicles()) if (!v.forSale && v.pose) { const [a, b] = toScreen(v.pose.x, v.pose.z); if (edgeness(a, b) < 0.95) { g.beginPath(); g.arc(a, b, 6, 0, 7); g.stroke(); g.fill(); } }
       g.restore();

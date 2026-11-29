@@ -5,7 +5,8 @@
 - **Valley farms (took over from Codex):** mixed field shapes, round pivot fields, orchards, pens, tracks, canals, farmsteads, bales. Crop calendar: starts March 1, one game day = one farm week (both PROPOSAL). Other months: Admin > Farm season, or `?month=1..12`.
 - **Land claims:** J shows them; stake new ones while flying (see CHATGPT_HANDOFF).
 - **Roads and build sites (done):** fields stop at a dirt shoulder along every road; a field a road cuts is two fields; no round field is crossed by a road; farm ground drives like it looks (no silt in crops). Saved land is a gravel build site.
-- **Next:** trail difficulty by vehicle: warning signs and map warnings (Chris, Nov 28).
+- **Trail warnings (done):** hard sections measured from the ground (water, soft, steep, rock), signs at both ways in, popup while driving up, marks on both maps; calls are per vehicle. Wading limit now = 22 cm + tire radius + lift (was 70 cm for all) (PROPOSAL).
+- **Open for Chris:** most deep crossings (76-121 cm) stop EVERY current vehicle, some on race loops. This clashes with "every dirt road drivable by race vehicles". Decide: shallower on race loops (rec), snorkel upgrade, or leave.
 - **Play-test:** fly over El Centro in a few months; drive a farm track; stake a claim and drive through its tape.
 
 ## START HERE (morning of Nov 28)

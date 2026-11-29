@@ -1,3 +1,4 @@
+import { wadeLimit } from './worlds/trailHazards.js';
 import { FALL } from './game/fall.js';
 import React, { Suspense, createContext, useContext, useEffect, useMemo, useRef } from 'react';
 import { rideLen } from './game/custRides.js';
@@ -226,6 +227,7 @@ function Vehicle({ children, hud, dims, race, sun }) {
     window.addEventListener('keydown', tp); return () => window.removeEventListener('keydown', tp);
   }, [world]);
   useEffect(() => { window.__baja = s.current; }, []);   // telemetry hook for tests
+  useEffect(() => { game.driveDims = dims; }, [dims]);   // the trail warnings rate hazards for what you are driving (game/trailWarnings.js)
   useEffect(() => {   // arriving in a new region: appear at its arrival spot with the speed you had
     const a = game.arrive; if (!a || a.done) return; a.done = true;
     Object.assign(s.current, spawnState(), { x: a.x, z: a.z, h: a.h, y: world.height(a.x, a.z) + 0.5, v: a.v || 0 }); camPos.current.set(a.x - Math.sin(a.h) * 10, 4, a.z - Math.cos(a.h) * 10);
@@ -292,8 +294,8 @@ function Vehicle({ children, hud, dims, race, sun }) {
     if (wade > 0.05) st.wetT = 7; else if (st.wetT > 0) { st.wetT -= dt; if (st.wetT <= 0) say('The brakes have dried out and bite again.'); }   // wet brakes: weak for a few seconds after a crossing (fades back in)
     const wetK = st.wetT > 0 ? 1 - 0.6 * Math.min(1, st.wetT / 3) : 1;
     const throttle0 = bugAsleep() ? 0 : Math.max(-1, Math.min(1, (k.KeyW || k.ArrowUp ? 1 : 0) - (k.KeyS || k.ArrowDown ? 1 : 0) + pad.throttle));   // grandma's Bug won't pull until she's fired once
-    st.deep = wade > 0.7 ? (st.deep || 0) + dt : Math.max(0, (st.deep || 0) - dt * 0.5);   // deep water: the engine drowns after a moment, then restarts when you are out and it has dried (a few seconds)
-    if (st.deep > 1.2 && !(st.drown > 0) && !game.onFoot) { st.drown = 4; const W0 = game.home.wear[game.active]; if (W0) W0.engine = Math.min(1, W0.engine + 0.03); say('Water in the intake: the engine drowned. Get out of the deep water and give it a few seconds.'); }
+    st.deep = wade > wadeLimit(dims) ? (st.deep || 0) + dt : Math.max(0, (st.deep || 0) - dt * 0.5);   // deep water: the engine drowns after a moment, then restarts when you are out and it has dried (a few seconds)
+    if (st.deep > 1.2 && !(st.drown > 0) && !game.onFoot) { st.drown = 4; const W0 = game.home.wear[game.active]; if (W0) W0.engine = Math.min(1, W0.engine + 0.03); say(`Water in the intake: the engine drowned. This setup wades to ${Math.round(wadeLimit(dims) * 100)} cm. Get out of the deep water and give it a few seconds.`); }
     if (st.drown > 0 && wade < 0.5) st.drown -= dt;
     // fuel (rules/fuel.js): driving burns the tank; empty leaves a limp throttle so you are never stranded; the pump fills it
     const FUEL = (game.home.fuel ||= {}), fid = game.active; if (typeof FUEL[fid] !== 'number') FUEL[fid] = startFuel(fid);

@@ -629,3 +629,8 @@
 .lg-road { border-top: 4px solid #fdfdfd; box-shadow: 0 0 0 1px #9fa29f; }
 .lg-street { border-top: 2px solid #fafafa; box-shadow: 0 0 0 1px #afb2b0; }
 .lg-dirt { border-top: 2px dashed #787b79; }
+/* trail warnings on the big map: how they rate for the vehicle you are in */
+.lg-ride { display: flex; flex-direction: column; gap: 2px; padding: 6px 10px; margin-bottom: 4px; border-radius: 8px; background: rgba(255,255,255,.07); }
+.lg-ride small { opacity: .75; }
+.lg-ride span { display: flex; gap: 10px; font-weight: 800; }
+.lg-ride em { font-style: normal; }
