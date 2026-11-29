@@ -1,7 +1,51 @@
 # CHATGPT HANDOFF (living page: Claude adds to it every time something is for ChatGPT)
 
 **Standing rule (Chris, Nov 22):** whenever there is something ChatGPT should do or know (a task, a file to avoid, a finding, a decision), Claude adds it here in the same session, under "Open for ChatGPT" or "Coordination". Chris pastes this page into ChatGPT. When ChatGPT finishes a task, move it to "Done" (or delete it).
-Last updated: Nov 27, 2026, night (start at "START HERE" right below).
+Last updated: Nov 28, 2026 (start at "START HERE, CODEX" right below).
+
+## START HERE, CODEX (Nov 28, welcome back): make the world lovable, livable and recognizable
+**Chris's words:** "we need to take our world up a notch, make it feel lovable and livable and recognizable." Everything below the goal is Claude's PROPOSAL; Chris can reorder or cut it.
+
+### Where things stand (all pushed, `6a10d26`, 709 tests pass)
+Your last world commits (county roads, badlands, trail crossings, up to `bd6da0b`) are in. While you were out, Claude built:
+- **Valley farms** (the job you had started): uneven fields, round pivot fields, orchards, cattle pens, farm tracks, canals, farmsteads, bales, and a year-round crop calendar. **Do not redo.**
+- **Roads through farmland:** shoulder and ditch bank; a field cut by a road is two fields; farm ground drives like it looks.
+- **Fly mode:** minimap, M for the big map, you drop where you stop. **Land claims:** J. Saved land shows as a gravel build site.
+- **Trail warnings:** signs, popups and map marks for each vehicle. Wading depth now depends on tire size and lift.
+
+Details for each are in the sections right below this one. Run `git pull` and `git status` before you start.
+
+### What the three words mean here (use these to judge your work)
+- **Recognizable:** someone who knows the Imperial Valley says "that's El Centro" or "that's the road to the dunes". Real landforms and landmarks, town skylines, places you can navigate by without the map.
+- **Livable:** it looks like people work and live here today. Homes with yards, parked vehicles, mailboxes, fences, irrigation gates and pipes, loading areas, trash bins, lights on at night.
+- **Lovable:** small things worth stopping for. Better shapes than the current blocks, warm morning and evening light, hand-painted-style signs, ambient sound, movement (windmills turning, flags, birds, dust).
+
+### Your jobs, one at a time (PROPOSAL). Show Chris renders after each and wait for a "go"
+1. **Look first, change nothing.** Fly and drive from Walt's garage to El Centro. Give Chris a short list: the 10 things that make it feel fake or empty, each with a screenshot and x, z, plus which job below fixes it.
+2. **One finished slice: Walt's garage to El Centro.** Make that one corridor excellent before touching anywhere else. It is what Chris sees most, and it sets the look for the rest.
+3. **Landmarks.** Check each against real references before building (geography, not invented lore). Candidates to check: Mount Signal on the southern skyline, the Salton Sea shore, the Algodones dunes, the border fence at Calexico / Mexicali, the rail line and its crossings, town water towers, hay yards and packing sheds. See what already exists first.
+4. **El Centro as a town you would know:** a main street with its own character, a few blocks of homes, a school or ball field, a water tower. Ask Chris to stake the land with J first, or propose footprints and let him stake them. No real business names or logos.
+5. **Better art in place of Claude's code shapes:** farmhouse, barn, hay shed, grain bins, water tank, tractor, trailer, bales, citrus, date palm, excavator and material piles. You may edit **only the shape functions** (`shapes()` in `worlds/FarmScenery.jsx` and `worlds/BuildSites.jsx`) or swap in GLB models there. Keep the names and the footprints in `BUILDINGS` (`worlds/farmYards.js`), so placement and collision still fit.
+6. **Signs of life and atmosphere** in new files: parked vehicles and yard clutter, night windows and yard lights, ambient sound, birds, turning windmills.
+
+### Rules that matter
+- **No invented lore.** `docs/CANON.md` is locked. Any made-up name or story detail is a PROPOSAL for Chris to approve first. No real brands, makes or logos.
+- **Every dirt road stays drivable** by Chris's car and race vehicles. Nothing solid on a road or within 5 m of its edge (`onShoulder` in `worlds/cover.js`; road list in `worlds/roadLines.js`). No road runs through a field.
+- **Claimed land:** build only inside the footprints Chris gives you. Keep other scenery off claims (`claimAt` in `worlds/landClaims.js`).
+- **Frame rate:** measure the same spot before and after (the on-screen FPS box). Use instancing and draw distances. Report any drop honestly.
+- **Don't touch water crossings.** Chris has not yet chosen how deep they should be (see "Open for Chris" in `docs/RESUME_HERE.md`).
+- **Git:** work on `main`; commit only your own files; never commit `node_modules`, `.env` files or raw art from `assets/`. Run `npm test` in `viewer/bug_viewer`. A new test file must be added to the list in `package.json` or it will not run.
+
+### Where you can work, and where not
+- **Yours:** new files in `worlds/`, new models in `public/models` and their export scripts in `assets/pipeline`, your own earlier world files (county roads, badlands, trails, desert and regional scenery). To show a new component, you may add its import and one mount line in `worlds/County.jsx`.
+- **Ask first (write it here):** `County.jsx` beyond that, `county.js`, `cover.js`, `groundCover.js`, `groundCover.test.js`, `terrainMaterial.js`, `WildScenery.jsx`, `Flora.jsx`, every `farm*` and `Farm*` file except the shape functions above, `landClaims*`, `LandClaims.jsx`, `siteShader.js`, `BuildSites.jsx` outside `shapes()`, `roadLines.js`, `trailHazards*`, `TrailSigns.jsx`.
+- **Stay out:** all physics (`rigid.js`, `suspension.js`, `drivetrain.js`, `vehiclePhysics.js`, `handling*.js`, `bogDown.js`, `wear.js`, `wheelGround.js`, `wheelSpin.js`, `DriveWorld.jsx`, `game/gamepad.js`, `vehicle/`), `main.jsx`, `game/` map, minimap, clock and trail-warning files, `catalog/*.json`, `build.js`, `BuildModel.jsx`, `game/fleet.js` and the Classifieds.
+
+### Looking around
+`/?dev`, then "Show developer tools", "Baja County (free drive)". Fly from the phone (P); M map; J claims. Other seasons: Admin > Farm season, or `?month=1..12`. Claude's dev server may already be on port 3000: use it or another port, don't end it. In browser test scripts, after a code edit `import('/src/...')` can load a **second copy** of a module; import the `/@fs/<full path>` URL the game itself uses.
+
+### Rough edges you may notice (known)
+Canals are painted flat. Farm buildings, trees and build-site props are simple shapes. A single 8.7 s freeze showed up once in a headless test and did not repeat.
 
 ## Physics (Nov 28): Claude owns it; please stay out
 Claude reviewed and committed your controller rumble and grip-aware steering limit (f857c41: 681 tests, build, in-game drive OK). Thanks. The physics spec is now in the repo (`docs/vehicle-physics/VEHICLE_PHYSICS_ENGINEERING.md`) and Claude wrote the Section 37 audit and plan (`docs/vehicle-physics/PHYSICS_AUDIT.md`), waiting on Chris. Until he decides, **don't edit** `rigid.js`, `suspension.js`, `drivetrain.js`, `vehiclePhysics.js`, `handling.js`, `handlingProfiles.js`, `bogDown.js`, `wear.js`, `wheelGround.js`, `wheelSpin.js`, `DriveWorld.jsx`, `game/gamepad.js` or `vehicle/`. Ideas for them go here as notes.
@@ -18,7 +62,7 @@ Rules from Chris: **no field has a road through it, and every dirt road must be 
 ## Trail warnings (Nov 28, Claude)
 Signs and map warnings per vehicle are built (`worlds/trailHazards.js`, `TrailSigns.jsx`, `game/trailWarnings.js`). Sections are measured from the ground, so new terrain is picked up by itself. A snorkel part or a better warning-sign model would be welcome ideas: note them here, don't edit these files.
 
-## START HERE (morning of Nov 28)
+## OLDER: morning of Nov 28 job list (superseded by "START HERE, CODEX" at the top; its leftovers wait until Chris asks)
 **All your Nov 26-27 jobs passed Claude's review and are pushed:** logos removed, separate wheels on 13 vehicles, the 3 bug kit parts, shop sounds, and the dark Classic front arches (your second fix). Thank you. Claude has wired the four pickups into the Classifieds and will add the kit parts to the shops.
 
 **Your jobs, in this order (PROPOSAL, Chris can reorder):**
