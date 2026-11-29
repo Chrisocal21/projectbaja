@@ -4,9 +4,11 @@
 Last updated: Nov 28, 2026 (start at "START HERE, CODEX" right below).
 
 ## Note (Nov 29): Claude is reworking the farmland layout (Chris asked)
-Fields, farm tracks and canals are being rebuilt so they are laid out round the roads (`docs/WORLD_PLAN.md`, "Land layout"). Expect
-changes in `worlds/farmLayout.js`, `farmTexture.js`, `farmShader.js`, `farmSurface.js`, `farmYards.js`, `groundCover.js` and
-`cover.js`. L1 is done: in `worlds/county.js` the highways get their own keep-clear list (`bypass`, 70 m round the garage) and
+Fields, farm tracks and canals are now laid out round the roads (`docs/WORLD_PLAN.md`, "Land layout", L2 done). New
+`worlds/landLayout.js` builds the layout (blocks lined up with their roads, tracks, fields); `farmLayout.js` is now the live lookup
+(`farmAt`, `onFarmland`, `piecesNear`); `farmTexture.js` / `farmShader.js` draw from a 2 m map of the layout; `farmYards.js` places
+farm buildings in each yard's own frame; `farmRoadTexture.js` is deleted. Anything that asked `valleyAt(x, z) > 0.3` to mean "on
+the fields" now asks `onFarmland(x, z)`. L1 is done: in `worlds/county.js` the highways get their own keep-clear list (`bypass`, 70 m round the garage) and
 `roadsideGarage()` straightens CA-86 past the garage and joins CA-111 to it; `cover.js` has a square yard (`yardOut`).
 
 ## Note (Nov 29): Claude is reworking the paved roads (Chris asked)

@@ -4,7 +4,8 @@
 // tree rows. Round it the desert is bare between clumps of bunchgrass, greener only where water gathers (washes, road ditches,
 // the shade of trees). Models: public/models/ENV_Grass.glb (assets/pipeline/export_grass.py, from Chris's grass pack).
 import { projectPlace } from '../game/realPlaces.js';
-import { farmAt, canalNorth, canalWest, BLOCK, LANE, CANAL, BANK } from './farmLayout.js';
+import { farmAt } from './farmLayout.js';
+import { TRACK, CANAL, BANK, SPACING, landAt, frameToWorld, hash as landHash } from './landLayout.js';
 import { cropState, START_DAY } from './farmCrops.js';
 
 const clamp01 = v => (v < 0 ? 0 : v > 1 ? 1 : v);
@@ -50,11 +51,12 @@ export function makeValley(meta, outline = VALLEY_LATLON) {
 }
 
 // ---------------- fields ----------------
-// The layout (blocks, tracks, canals, parcels) is farmLayout.js; what grows on a given day is farmCrops.js.
-/** the farm ground at (x, z): its parcel, the part of it (field / bank / lane / canal / corner), the crop and the row direction */
+// The layout (blocks lined up with their roads, tracks, canals, fields) is landLayout.js; what grows on a given day is farmCrops.js.
+/** the farm ground at (x, z), or null off the farmland: its field (none on a road's verge), the part of it (field / bank / track /
+ *  canal / verge / corner), the crop, and which way the rows run (along the frame's u or v) */
 export function fieldAt(x, z) {
-  const f = farmAt(x, z);
-  return { ...f, id: f.parcel.id, crop: f.parcel.crop, rowsAlongX: f.parcel.rowsAlongX };
+  const f = farmAt(x, z); if (!f) return null;
+  return { ...f, id: f.parcel?.id ?? 0, crop: f.parcel?.crop ?? null, rowsAlongU: !!f.parcel?.rowsAlongU };
 }
 /** what the parcel's crop looks like on this day of the year */
 export const fieldState = (parcel, day = START_DAY) => cropState(parcel.crop, day + parcel.shift);
@@ -81,7 +83,8 @@ export function coverFrom(x, z, e) {
   if (v > 0) {
     const f = fieldAt(x, z);
     let d = 0.04, g = 0;   // farm tracks, canals, yards and pens are bare
-    if (f.part === 'bank' || f.part === 'corner') { edge = true; d = f.part === 'bank' ? 0.55 : 0.4; g = f.part === 'bank' ? 0.45 : 0.04; }   // banks: weeds and tall grass
+    if (!f) { d = dry; g = green; }
+    else if (f.part === 'bank' || f.part === 'verge' || f.part === 'corner') { edge = f.part !== 'corner'; d = f.part === 'corner' ? 0.4 : 0.55; g = f.part === 'corner' ? 0.04 : 0.45; }   // banks and road verges: weeds and tall grass
     else if (f.part === 'field' && f.crop) {
       const s = fieldState(f.parcel, e.day), dead = ['cutHay', 'stubble', 'residue', 'weedy', 'dormant', 'yellowed', 'golden'].includes(s.look);
       g = dead ? s.cover * 0.1 : s.cover * 0.95; d = dead ? s.cover * 0.55 : 0.02;
@@ -111,9 +114,10 @@ export function clumpAt(ix, iz, cover) {
   const cv = cover(x, z); if (!cv || (!cv.dry && !cv.green)) return null;
   const r = hash(ix, iz, 13), pick = (a, k) => a[Math.floor(hash(ix, iz, k) * a.length)], ry = hash(ix, iz, 16) * Math.PI * 2;
   if (cv.crop) {   // crops grow in rows: keep the clumps near the row lines
-    const [dens, models, tints] = CROP_CLUMPS[cv.state.clump], f = fieldAt(x, z), across = f.rowsAlongX ? z : x, row = Math.round(across / 1.6) * 1.6;
+    const [dens, models, tints] = CROP_CLUMPS[cv.state.clump], f = fieldAt(x, z); if (!f?.parcel) return null;
     if (r > dens * Math.min(1, 0.35 + cv.state.cover)) return null;
-    const rx = f.rowsAlongX ? x : row, rz = f.rowsAlongX ? row : z;
+    const across = f.rowsAlongU ? f.v : f.u, row = Math.round(across / 1.6) * 1.6;   // the rows run in the field's own frame
+    const [rx, rz] = frameToWorld(f.parcel.piece.block, f.rowsAlongU ? f.u : row, f.rowsAlongU ? row : f.v);
     return { model: pick(models, 14), x: rx, z: rz, s: Math.min(1.8, 0.3 + cv.state.height * 1.35) * (0.85 + hash(ix, iz, 15) * 0.3), ry, tint: pick(tints, 17) };   // the plants get taller as the crop grows
   }
   const patch = 0.35 + 0.95 * vnoise(x, z, 14, 7);   // clumps gather in patches, with bare ground between
@@ -128,25 +132,31 @@ export function clumpAt(ix, iz, cover) {
 
 // ---------------- windbreaks ----------------
 export const WINDBREAK_GAP = 6.5;
-/** rows of trees beside some farm tracks. valley(x, z) 0..1; clear(x, z) false where nothing may stand (roads, built places).
- *  -> [[x, z, scale, ry, type], ...]; each row is mostly one kind (2 bushy, 3 tall: WildScenery.jsx), uneven, with gaps. Rows run in
- *  quarter-block lengths and stand just past the track and canal. */
-export function windbreaks(valley, clear) {
-  const out = [], b = valley.bounds; if (!b) return out;
-  const QW = BLOCK.w / 4, QD = BLOCK.d / 4;
-  const line = (seed, side, ax, az, bx, bz) => {
-    const len = Math.hypot(bx - ax, bz - az), n = Math.floor(len / WINDBREAK_GAP), kind = hash(seed, side, 27) < 0.65 ? 2 : 3;
+/** rows of trees beside some farm tracks. L: the farmland (landLayout.js); clear(x, z) false where nothing may stand (roads, built
+ *  places). -> [[x, z, scale, ry, type], ...]; each row is mostly one kind (2 bushy, 3 tall: WildScenery.jsx), uneven, with gaps. Rows
+ *  run in quarter-spacing lengths on the low side of a piece's track, just past the track and canal, on the field's bank. */
+export function windbreaks(L, clear) {
+  const out = []; if (!L) return out;
+  const line = (seed, side, a, b) => {
+    const len = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.floor(len / WINDBREAK_GAP), kind = hash(seed, side, 27) < 0.65 ? 2 : 3;
     for (let k = 1; k < n; k++) {
-      const t = k / n, x = ax + (bx - ax) * t + (hash(seed * 7 + k, side, 23) - 0.5) * 1.2, z = az + (bz - az) * t + (hash(seed, side * 7 + k, 24) - 0.5) * 1.2;
-      if (hash(seed * 13 + k, side, 28) < 0.18 || valley(x, z) < 0.6 || !clear(x, z)) continue;   // gaps: a tree that died or never took
+      const t = k / n, x = a[0] + (b[0] - a[0]) * t + (hash(seed * 7 + k, side, 23) - 0.5) * 1.2, z = a[1] + (b[1] - a[1]) * t + (hash(seed, side * 7 + k, 24) - 0.5) * 1.2;
+      if (hash(seed * 13 + k, side, 28) < 0.18 || !landAt(L, x, z)?.parcel || !clear(x, z)) continue;   // gaps: a tree that died or never took
       out.push([x, z, 0.65 + hash(seed + k, side - k, 25) * 0.75, hash(seed - k, side + k, 26) * Math.PI * 2, hash(seed + k * 3, side, 29) < 0.12 ? 5 - kind : kind]);
     }
   };
-  for (let bx = Math.floor(b.x0 / BLOCK.w); bx <= Math.ceil(b.x1 / BLOCK.w); bx++) for (let bz = Math.floor(b.z0 / BLOCK.d); bz <= Math.ceil(b.z1 / BLOCK.d); bz++) {
-    const x0 = bx * BLOCK.w, z0 = bz * BLOCK.d, inZ = LANE + (canalNorth(bz) ? CANAL : 0) + BANK / 2, inX = LANE + (canalWest(bx) ? CANAL : 0) + BANK / 2;
-    for (let q = 0; q < 4; q++) {
-      if (hash(bx * 4 + q, bz, 21) < 0.09) line(bx * 4 + q, bz, x0 + q * QW + 6, z0 + inZ, x0 + (q + 1) * QW - 2, z0 + inZ);
-      if (hash(bx, bz * 4 + q, 22) < 0.045) line(bx, bz * 4 + q + 100000, x0 + inX, z0 + q * QD + 6, x0 + inX, z0 + (q + 1) * QD - 2);
+  for (const pc of L.pieces) {
+    const B = pc.block, seed = Math.floor(landHash(pc.index, 3, 20) * 1e6);
+    for (const s of [0, 2]) {   // the low-u and low-v sides (the piece across the track has the other side)
+      if (!pc.track[s]) continue;
+      const inset = TRACK / 2 + (pc.canal[s] ? CANAL : 0) + BANK / 2, len = s ? pc.U1 - pc.U0 : pc.V1 - pc.V0, Q = (s ? SPACING.u : SPACING.v) / 4, quarters = Math.max(1, Math.round(len / Q));
+      for (let q = 0; q < quarters; q++) {
+        if (hash(seed + q, s, 21) >= (s ? 0.09 : 0.045)) continue;
+        const t0 = (q * len) / quarters + 6, t1 = ((q + 1) * len) / quarters - 2;
+        const a = s ? frameToWorld(B, pc.U0 + t0, pc.V0 + inset) : frameToWorld(B, pc.U0 + inset, pc.V0 + t0);
+        const b = s ? frameToWorld(B, pc.U0 + t1, pc.V0 + inset) : frameToWorld(B, pc.U0 + inset, pc.V0 + t1);
+        line(seed + q, s + 1, a, b);
+      }
     }
   }
   return out;

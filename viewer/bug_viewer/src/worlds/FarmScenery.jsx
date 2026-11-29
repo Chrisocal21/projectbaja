@@ -5,8 +5,9 @@ import * as THREE from 'three';
 import { useFrame, useThree } from '@react-three/fiber';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { height, onCore, SITES } from './county.js';
-import { valleyAt, builtAt, onShoulder } from './cover.js';
-import { BLOCK, blockAt, parcelRect, farmAt } from './farmLayout.js';
+import { builtAt, onShoulder } from './cover.js';
+import { farmAt, piecesNear } from './farmLayout.js';
+import { frameToWorld, yardFrame } from './landLayout.js';
 import { cropState } from './farmCrops.js';
 import { yardItems, footprint } from './farmYards.js';
 import { farmDay } from '../game/farmDate.js';
@@ -64,23 +65,29 @@ function shapes() {
 const CAP = { house: 60, barn: 60, hayshed: 90, bins: 60, tank: 60, tractor: 60, trailer: 60, stack: 120, culvert: 60, shade: 120, bale: 700, citrus: 2600, palm: 1400 };
 
 /** open farm ground: inside the valley, clear of roads and of the game's own places */
-const open = (x, z, r = 0) => valleyAt(x, z) > 0.7 && !builtAt(x, z) && !claimAt(savedClaims(), x, z, r + 2) && !onShoulder(x, z, r) && !Object.values(SITES).some(s => Math.hypot(x - s.x, z - s.z) < s.r + SITE_CLEAR) && [[0, 0], [r, 0], [-r, 0], [0, r], [0, -r]].every(([dx, dz]) => !onCore(x + dx, z + dz));
+const open = (x, z, r = 0) => !!farmAt(x, z)?.parcel && !builtAt(x, z) && !claimAt(savedClaims(), x, z, r + 2) && !onShoulder(x, z, r) && !Object.values(SITES).some(s => Math.hypot(x - s.x, z - s.z) < s.r + SITE_CLEAR) && [[0, 0], [r, 0], [-r, 0], [0, r], [0, -r]].every(([dx, dz]) => !onCore(x + dx, z + dz));
 
-/** everything standing in one block, worked out once: buildings and shades never change, orchard trees neither */
-export function blockScenery(bx, bz) {
-  const block = blockAt(bx, bz), out = { built: [], trees: [], colliders: [] };
-  for (const it of yardItems(bx, bz)) {
-    if (!open(it.x, it.z, it.kind === 'culvert' ? 0 : 9)) continue;
-    out.built.push({ ...it, y: height(it.x, it.z) });
-    for (const [x, z, r] of footprint(it)) out.colliders.push([x, z, r, 99]);
-  }
-  for (const p of block.parcels) {
-    const r = parcelRect(p);
-    if (p.type === 'pens') for (let x = r.x0 + 21; x < r.x1 - 10; x += 42) for (const z of [r.z0 + 28, r.z0 + 68]) if (z < r.z1 - 6 && open(x, z, 9)) out.built.push({ kind: 'shade', x, z, ry: 0, y: height(x, z) });
+/** everything standing on one piece of farmland (the land between farm tracks), worked out once: buildings and shades never change,
+ *  orchard trees neither. Yards and pens are lined up with the road they face, orchard rows with the field's own frame. */
+export function pieceScenery(pc) {
+  const out = { built: [], trees: [], colliders: [] };
+  for (const p of pc.parcels) {
+    if (p.type === 'yard') for (const it of yardItems(p)) {
+      if (!open(it.x, it.z, it.kind === 'culvert' ? 0 : 9)) continue;
+      out.built.push({ ...it, y: height(it.x, it.z) });
+      for (const [x, z, r] of footprint(it)) out.colliders.push([x, z, r, 99]);
+    }
+    if (p.type === 'pens') {
+      const F = yardFrame(p);
+      for (let lx = 21; lx < F.width - 10; lx += 42) for (const lz of [28, 68]) {
+        if (lz > F.depth - 6) continue;
+        const { x, z } = F.at(lx, lz); if (open(x, z, 9)) out.built.push({ kind: 'shade', x, z, ry: F.turn, y: height(x, z) });
+      }
+    }
     if (p.type !== 'orchard') continue;
-    const palm = p.crop === 'dates', gap = palm ? 9 : 7;   // the same grid the ground shader paints the trees on
-    for (let x = (Math.ceil((r.x0 + 4) / gap - 0.5) + 0.5) * gap; x < r.x1 - 4; x += gap) for (let z = (Math.ceil((r.z0 + 4) / gap - 0.5) + 0.5) * gap; z < r.z1 - 4; z += gap) {
-      const f = farmAt(x, z); if (f.part !== 'field' || !open(x, z, 3)) continue;
+    const palm = p.crop === 'dates', gap = palm ? 9 : 7, B = pc.block;   // the same grid the ground shader paints the trees on
+    for (let u = (Math.ceil((p.u0 + 4) / gap - 0.5) + 0.5) * gap; u < p.u1 - 4; u += gap) for (let v = (Math.ceil((p.v0 + 4) / gap - 0.5) + 0.5) * gap; v < p.v1 - 4; v += gap) {
+      const [x, z] = frameToWorld(B, u, v), f = farmAt(x, z); if (f?.part !== 'field' || !open(x, z, 3)) continue;
       const k = Math.abs(Math.round(x * 13 + z * 7)), s = 0.82 + (k % 40) / 100;
       out.trees.push({ kind: palm ? 'palm' : 'citrus', x, z, ry: k % 7, s, y: height(x, z) });
       out.colliders.push([x, z, palm ? 0.4 : 0.7, 99]);
@@ -95,9 +102,10 @@ function balesNear(px, pz, day) {
   for (let i = Math.floor((px - BALES_FAR) / SX); i <= (px + BALES_FAR) / SX; i++) for (let j = Math.floor((pz - BALES_FAR) / SZ); j <= (pz + BALES_FAR) / SZ; j++) {
     const k = Math.abs((i * 7919) ^ (j * 104729)), x = i * SX + 3 + (k % 7), z = j * SZ + 2 + (k % 5);
     if (k % 3 === 0 || Math.hypot(x - px, z - pz) > BALES_FAR) continue;
-    const f = farmAt(x, z); if (f.part !== 'field' || f.edge < 6 || !f.parcel.crop) continue;
+    const f = farmAt(x, z); if (f?.part !== 'field' || f.edge < 6 || !f.parcel.crop) continue;
     if (cropState(f.parcel.crop, day + f.parcel.shift).look !== 'cutHay' || !open(x, z, 3)) continue;
-    out.push({ kind: 'bale', x, z, ry: f.parcel.rowsAlongX ? 0 : Math.PI / 2, y: height(x, z) });
+    const B = f.parcel.piece.block;   // lying along the windrows
+    out.push({ kind: 'bale', x, z, ry: -Math.atan2(B.sa, B.ca) + (f.parcel.rowsAlongU ? 0 : Math.PI / 2), y: height(x, z) });
   }
   return out;
 }
@@ -120,16 +128,12 @@ export default function FarmScenery() {
     const claims = claimsVersion();
     if (claims !== claimed.current) { claimed.current = claims; cache.current.clear(); }   // newly saved land: farm things move off it
     else if (l && l.day === day && Math.hypot(px - l.x, pz - l.z) < MOVE) return;
-    const blocks = [], reach = FAR + BLOCK.w;
-    for (let bx = Math.floor((px - reach) / BLOCK.w); bx <= Math.floor((px + reach) / BLOCK.w); bx++) for (let bz = Math.floor((pz - reach) / BLOCK.d); bz <= Math.floor((pz + reach) / BLOCK.d); bz++) {
-      const dist = Math.hypot((bx + 0.5) * BLOCK.w - px, (bz + 0.5) * BLOCK.d - pz); if (dist < reach) blocks.push({ bx, bz, dist });
-    }
-    blocks.sort((a, b) => a.dist - b.dist);
-    // new blocks are worked out a few at a time (their ground heights cost the most), nearest first
+    const blocks = piecesNear(px, pz, FAR + 300);
+    // new pieces are worked out a few at a time (their ground heights cost the most), nearest first
     const until = performance.now() + (l ? 4 : 40); let waiting = false;
     for (const b of blocks) {
-      const k = b.bx + ',' + b.bz; b.data = cache.current.get(k);
-      if (!b.data) { if (performance.now() > until) { waiting = true; continue; } b.data = blockScenery(b.bx, b.bz); cache.current.set(k, b.data); }
+      b.data = cache.current.get(b.piece);
+      if (!b.data) { if (performance.now() > until) { waiting = true; continue; } b.data = pieceScenery(b.piece); cache.current.set(b.piece, b.data); }
     }
     if (cache.current.size > 900) cache.current.clear();
     last.current = waiting ? null : { x: px, z: pz, day };
@@ -139,7 +143,7 @@ export default function FarmScenery() {
       if (!b.data) continue;
       for (const it of b.data.built) if (Math.hypot(it.x - px, it.z - pz) < FAR) add(it);
       for (const it of b.data.trees) if (Math.hypot(it.x - px, it.z - pz) < TREES_FAR) add(it);
-      if (b.dist < TREES_FAR + BLOCK.w) colliders.push(...b.data.colliders);
+      if (b.dist < TREES_FAR + 300) colliders.push(...b.data.colliders);
     }
     for (const it of balesNear(px, pz, day)) add(it);
     for (const [k, m] of Object.entries(sets)) { m.count = n[k]; m.instanceMatrix.needsUpdate = true; }

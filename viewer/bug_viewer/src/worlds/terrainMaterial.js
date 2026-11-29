@@ -1,7 +1,6 @@
 import * as THREE from 'three';
 import { noiseTexture } from './groundDetail.js';
 import { farmUniforms } from './farmTexture.js';
-import { farmRoadUniforms } from './farmRoadTexture.js';
 import { siteUniforms, SITE_PARS, SITE_GLSL } from './siteShader.js';
 import { FARM_GLSL, FARM_PARS } from './farmShader.js';
 
@@ -37,7 +36,7 @@ export function terrainMaterial({ size, half }) {
     // albedo placeholder 55/255 = the default mean below: neutral until the photos arrive
     tAlb: { value: placeholder(55) }, tNor: { value: placeholder(128) }, tMacro: { value: new THREE.Texture() }, tDetail: { value: noiseTexture() },
     uRep: { value: new Array(L).fill(4) }, uMean: { value: Array.from({ length: L }, () => new THREE.Vector3(0.216, 0.216, 0.216)) },
-    uSize: { value: size }, uHalf: { value: half }, uMacroOn: { value: 0 }, uNor: { value: 0 }, ...farmUniforms, ...farmRoadUniforms, ...siteUniforms,
+    uSize: { value: size }, uHalf: { value: half }, uMacroOn: { value: 0 }, uNor: { value: 0 }, ...farmUniforms, ...siteUniforms,
   };
   const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 0 });
   mat.onBeforeCompile = sh => {
@@ -104,7 +103,7 @@ export function terrainMaterial({ size, half }) {
           normal = normalize(mat3(viewMatrix) * wn);
         }`);
   };
-  mat.customProgramCacheKey = () => 'county-terrain-v4-triplanar';
+  mat.customProgramCacheKey = () => 'county-terrain-v5-land';
 
   const mgr = THREE.DefaultLoadingManager, img = new THREE.ImageLoader(mgr);
   new THREE.FileLoader(mgr).load('/textures/ground/ground.json', txt => {

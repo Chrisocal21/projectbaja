@@ -65,7 +65,7 @@ Order (PROPOSAL, one at a time):
 - **L1. Roadside garage** (Chris chose "C"): the highways pass right by Walt's place. Done (below).
 - **L2. Fields built from the roads:** roads, canals and built places come first; the land between them is cut into blocks and
   the fields are laid out along the roads round each block. Dirt roads become field edges; farm tracks meet roads at a T; whole
-  fields at the valley's edge (no blobs); farmsteads face a road; towns can take over blocks later.
+  fields at the valley's edge (no blobs); farmsteads face a road; towns can take over blocks later. Done (below).
 - **L3. Dirt roads that belong:** no forest or hill-climb trails in the fields; race legs through farmland follow field edges.
   Water crossings stay exactly as they are.
 - **L4. Water first:** canals start at a main canal or river and end at the fields they water; rivers get banks; nothing runs
@@ -106,6 +106,24 @@ Order (PROPOSAL, one at a time):
 - Paved roads that crossed another road and ran on a little way to nothing are cut back to the junction (now T-junctions with R2 corners); short loose stubs are dropped (13 in all, e.g. the Mex 1D stub at Tijuana, CA-67 past I-8, Mex 3 past Mex 1D). Two ends that stopped 75 m short of each other (AZ-587, AZ-87) now join.
 - Paved roads that really end (19, e.g. I-8 at the San Diego coast, CA-111 south-east of Walt's garage, Mex 15 in the desert) fade out over their last 30 m into packed dirt: no square end, no black blob. The ground past the tip is no longer painted as asphalt or kept at the road's grade; the last 24 m drive as packed dirt.
 - Loose paved ends: 32 before, 19 after (all real ends). Water crossings unchanged; road build 3.6 s.
+
+### L2. Fields built from the roads (Nov 29)
+- New `worlds/landLayout.js` (pure, tested). Roads (every road, track and drive), creeks with their banks, water, Walt's yard and
+  the game's own places come first. The farmland between them is cut into blocks (38): the land the roads go round. Each block
+  lines its fields up with the roads along its edge (30 of the 38 are turned to match a road that is not north-south).
+- Farm tracks cross a block about every 336 m / 256 m, on lines that carry on across a road into the next block, never within
+  about 140 m of the block's edge (no slivers) and never into a yard. Canals run beside some tracks, from road to road: no canal
+  runs into Walt's yard any more (that was "the line").
+- Fields: flood strips, squares, big fields, a pivot, orchards. Farmsteads (16) and cattle pens open onto a road (else a track) with
+  their buildings lined up with it; none within 200 m of the game's own places. A field a road cuts in two is two fields with
+  their own crops. Corners too small for a field are weedy fallow, not desert.
+- The farmland ends in whole fields with straight edges at the desert, not a soft blur.
+- The ground shader draws each field in its own frame from a 2 m map of the layout (one texture, 4.7 million cells, built in
+  about 0.6 s at load) and a small table of fields. The old square grid and the canvas that split fields under roads are gone.
+- Frame rate the same within noise (garage 31-43 FPS before, 33-43 after; El Centro 42-44 before, 40-44 after); the ground
+  lookups per terrain point got faster. All 16 water crossings identical. 720 tests pass.
+- Seen, not caused by this: flying fast, far terrain tiles take seconds to build (the surface lookup costs about 90 microseconds a
+  point), so the plain stand-in ground shows in a band for a while.
 
 ### L1. Roadside garage (Nov 29)
 - The highways keep clear of the yard and customer lot only (70 m from the garage, was a 260 m circle). Trails, features and

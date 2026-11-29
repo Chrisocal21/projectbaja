@@ -2,8 +2,9 @@
 // Used by the terrain colours (County.jsx), the grass layer and windbreak trees (Flora.jsx) and the desert scatter (it stays out of the fields).
 import { REAL } from './world.js';
 import { border } from './border.js';
-import { height, surface, onCore, SITES, biomeMasks, washAt, setGroundOverride } from './county.js';
-import { setPivotBlocker } from './farmLayout.js';
+import { height, surface, onCore, SITES, biomeMasks, washAt, setGroundOverride, wildCreeks, junctions } from './county.js';
+import { setLandMaker, land, farmAt, farmNear } from './farmLayout.js';
+import { buildLand } from './landLayout.js';
 import { farmSurfaceKey, siteSurfaceKey } from './farmSurface.js';
 import { roadIndex } from './roadLines.js';
 import { SHOULDER } from './farmRoads.js';
@@ -39,15 +40,25 @@ export function builtAt(x, z) {
   const dx = x - G.x, dz = z - G.z; return Math.abs(dx) < 19 && dz > -8 && dz < 46;   // the customer lot stays bare (garage faces +z)
 }
 
-if (VALLEY) {
-  setPivotBlocker(c => roadIndex().edgeDistance(c.x, c.z, c.r + 12) < c.r + 10);
-}
+// The farmland is laid out from the roads (worlds/landLayout.js), the first time anything asks: every road, track and drive, the
+// creeks with their banks and trees, Walt's yard, the game's own places and the roadside stops come first; the fields fill the rest.
+export const landStats = {};
+if (VALLEY) setLandMaker(() => {
+  const b = VALLEY.bounds, inside = l => l.pts.some(q => q.x > b.x0 - 50 && q.x < b.x1 + 50 && q.z > b.z0 - 50 && q.z < b.z1 + 50);
+  const roads = roadIndex().lines.filter(inside).map(l => ({ pts: l.pts, half: l.half }));
+  const wet = wildCreeks().map(c => ({ pts: c.pts.map(q => ({ x: q[0], z: q[1] })), half: c.hw * 2.4 + 4 })).filter(inside);
+  const sites = [YARD, ...Object.values(SITES).filter(s => s.id !== 'garage').map(s => ({ x: s.x, z: s.z, r: s.r + 10 })), ...(junctions()?.roadside?.sites || []).map(s => ({ x: s.x, z: s.z, r: 34 }))];
+  const quiet = Object.values(SITES).map(s => ({ x: s.x, z: s.z, r: s.r + 130 + 70 }));   // FarmScenery.jsx keeps farm buildings 130 m off them
+  const L = buildLand({ bounds: b, valley: valleyAt, roads, wet, sites, quiet, water: (x, z) => border().waterAt(x, z) != null });
+  Object.assign(landStats, { ms: L.ms, cells: L.nx * L.nz, blocks: L.blocks.length, pieces: L.pieces.length, fields: L.parcels.length, turned: L.blocks.filter(B => B.deg).length });
+  return L;
+});
 /** is (x, z) on a road or its dirt shoulder? */
 export const onShoulder = (x, z, extra = 0) => roadIndex().edgeDistance(x, z, SHOULDER + extra + 1) < SHOULDER + extra;
 setGroundOverride((x, z) => {
   const claim = claimAt(savedClaims(), x, z); if (claim) return siteSurfaceKey(claim, x, z);
-  if (valleyAt(x, z) < 0.6 || builtAt(x, z)) return null;
-  return onShoulder(x, z) ? 'dirt' : farmSurfaceKey(x, z, farmDay());
+  if (builtAt(x, z)) return null;
+  return farmSurfaceKey(x, z, farmDay());   // null off the farmland
 });
 
 const slopeAt = (x, z) => (Math.abs(height(x + 2, z) - height(x - 2, z)) + Math.abs(height(x, z + 2) - height(x, z - 2))) / 4;
@@ -59,22 +70,23 @@ function shoulderAt(x, z) {
 
 /** full cover at (x, z) for the grass layer. tree = 0..1 shade of a nearby tree (the caller knows the trees). */
 export function coverAt(x, z, tree = 0) {
-  if (onCore(x, z) || builtAt(x, z) || claimAt(savedClaims(), x, z) || (valleyAt(x, z) > 0.5 && onShoulder(x, z, -2))) return EMPTY;
+  const farm = farmAt(x, z);
+  if (onCore(x, z) || builtAt(x, z) || claimAt(savedClaims(), x, z) || (farm && onShoulder(x, z, -2))) return EMPTY;
   const yo = yardOut(x, z);
-  return coverFrom(x, z, { day: farmDay(), coastal: REAL ? border()?.coastalGrowth(x,z) : undefined, surface: surface(x, z).key, slope: slopeAt(x, z), valley: valleyAt(x, z), wash: washAt(x, z), shoulder: shoulderAt(x, z), tree, yard: yo < 20 ? smooth(20, -10, yo) : 0 });
+  return coverFrom(x, z, { day: farmDay(), coastal: REAL ? border()?.coastalGrowth(x,z) : undefined, surface: surface(x, z).key, slope: slopeAt(x, z), valley: farm ? 1 : 0, wash: washAt(x, z), shoulder: shoulderAt(x, z), tree, yard: yo < 20 ? smooth(20, -10, yo) : 0 });
 }
-/** 0..1: how much of this spot the ground shader paints as farmland (terrain tiles: County.jsx). Slopes and built places stay as they are */
+/** 0..1: whether the ground shader may paint farmland here (terrain tiles: County.jsx, per vertex; the shader finds the field's own
+ *  straight edge per pixel). Slopes and built places stay as they are */
 export function farmGround(x, z, slope) {
-  const v = valleyAt(x, z);
-  return v && !builtAt(x, z) ? v * (1 - smooth(0.18, 0.45, slope)) : 0;
+  return !builtAt(x, z) && farmNear(x, z, 6) ? 1 - smooth(0.18, 0.45, slope) : 0;
 }
 /** cheap cover for the terrain colours (no road-ditch samples): the caller already has the surface, slope and core flag */
 export function coverLite(x, z, sfKey, slope, core) {
-  if (core || valleyAt(x, z) > 0.5) return EMPTY;   // farmland is painted by the ground shader (farmTexture.js)
-  return coverFrom(x, z, { coastal: REAL ? border()?.coastalGrowth(x,z) : undefined, surface: sfKey, slope, valley: valleyAt(x, z), wash: sfKey === 'scrub' || sfKey === 'dirt' ? washAt(x, z) : 0 });
+  if (core || farmAt(x, z)) return EMPTY;   // farmland is painted by the ground shader (farmShader.js)
+  return coverFrom(x, z, { coastal: REAL ? border()?.coastalGrowth(x,z) : undefined, surface: sfKey, slope, valley: 0, wash: sfKey === 'scrub' || sfKey === 'dirt' ? washAt(x, z) : 0 });
 }
 
 const clearForTree = (x, z) => !onShoulder(x, z, 2) && !onCore(x, z) && !onCore(x + 4, z) && !onCore(x - 4, z) && !onCore(x, z + 4) && !onCore(x, z - 4) && !builtAt(x, z) && !Object.values(SITES).some(s => Math.hypot(x - s.x, z - s.z) < s.r + 8);
 let WB = null;
 /** windbreak trees along field edges: [[x, z, scale, ry, type], ...] (worked out once) */
-export const valleyTrees = () => (WB ??= VALLEY ? windbreaks(Object.assign((x, z) => valleyAt(x, z), { bounds: VALLEY.bounds }), clearForTree).map(t => (t.push(height(t[0], t[1])), t)) : []);
+export const valleyTrees = () => (WB ??= VALLEY ? windbreaks(land(), clearForTree).map(t => (t.push(height(t[0], t[1])), t)) : []);

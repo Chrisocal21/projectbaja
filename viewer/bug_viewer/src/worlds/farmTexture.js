@@ -1,61 +1,51 @@
-// The farm ground's lookup textures (read by the terrain shader: farmShader.js): one texel per 42 x 32 m cell round you, saying
-// which parcel the cell belongs to and what its crop looks like today. The shader draws rows, banks, tracks and canals from that,
-// so the fields stay sharp from the driver's seat and from high up, and a new day only means rewriting these small textures.
+// The farm ground's textures (read by the terrain shader: farmShader.js). The layout (landLayout.js) goes up once: one texel per
+// 2 m cell saying which field it is in (red, green) and how far it is from a road's edge and from a built place or creek (blue,
+// alpha, blended between texels so the edges are smooth). Each field has a row in a small table: its frame, its piece of land
+// (with the farm tracks and canals along its sides), its own rectangle, and what its crop looks like today. A new day only means
+// rewriting the crop part of the table.
 import * as THREE from 'three';
-import { CELL, BLOCK, parcelOfCell, canalNorth, canalWest } from './farmLayout.js';
-import { cropState, MIX } from './farmCrops.js';
+import { cropState } from './farmCrops.js';
+import { SHAPE } from './landLayout.js';
 
-export const FARM_TEX = { w: 256, h: 320 };   // 10.7 x 10.2 km: wider than you can see
-const N = FARM_TEX.w * FARM_TEX.h;
-const SHAPE = { field: 0, pivot: 1, yard: 2, pens: 3, orchard: 4 };
+export const PER_ROW = 256, TEXELS = 5;   // fields per table row, texels per field
+const placeholder = (data, type) => { const t = new THREE.DataTexture(data, 1, 1, THREE.RGBAFormat, type); t.needsUpdate = true; return t; };
+export const farmUniforms = {
+  tLand: { value: placeholder(new Uint8Array(4), THREE.UnsignedByteType) },
+  tParcel: { value: placeholder(new Float32Array(4), THREE.FloatType) },
+  uLand: { value: new THREE.Vector4(0, 0, 2, 0) },   // x0, z0, metres a cell, on
+  uLandN: { value: new THREE.Vector2(1, 1) },        // cells across, down
+};
 
-function dataTexture(srgb) {
-  const t = new THREE.DataTexture(new Uint8Array(N * 4), FARM_TEX.w, FARM_TEX.h);
-  t.magFilter = t.minFilter = THREE.NearestFilter; t.generateMipmaps = false;
-  if (srgb) t.colorSpace = THREE.SRGBColorSpace;
-  return t;
-}
-export const farmUniforms = { tFarmA: { value: dataTexture(true) }, tFarmB: { value: dataTexture(false) }, tFarmC: { value: dataTexture(false) }, tFarmD: { value: dataTexture(true) }, uFarmOn: { value: 0 } };
-
-const wrap = (v, n) => ((v % n) + n) % n;
-/** the crop on the far side when a road splits a field: always a different one */
-const otherCrop = p => { const list = MIX.filter(([id]) => id !== p.crop); return list[(p.seed >> 5) % list.length][0]; };
-/** write one cell (ci, cj) for the day */
-function writeCell(ci, cj, day, states, A, B, C, D) {
-  const p = parcelOfCell(ci, cj), k = (wrap(cj, FARM_TEX.h) * FARM_TEX.w + wrap(ci, FARM_TEX.w)) * 4;
-  let s = null;
-  let o = null;
-  if (p.crop) {
-    let pair = states.get(p.id);
-    if (!pair) states.set(p.id, pair = [cropState(p.crop, day + p.shift), p.type === 'field' ? cropState(otherCrop(p), day - p.shift) : null]);
-    [s, o] = pair;
+const lin = c => { c /= 255; return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; };
+let up = null;
+/** send a layout to the shader (once), then the crops of this day of the year */
+export function showLand(L, day) {
+  if (up?.L !== L) {
+    const N = L.nx * L.nz, img = new Uint8Array(N * 4);
+    for (let k = 0; k < N; k++) { const id = L.id[k], o = k * 4; img[o] = id & 255; img[o + 1] = id >> 8; img[o + 2] = L.roadD[k]; img[o + 3] = L.siteD[k]; }
+    const land = new THREE.DataTexture(img, L.nx, L.nz, THREE.RGBAFormat, THREE.UnsignedByteType);
+    land.magFilter = land.minFilter = THREE.LinearFilter; land.generateMipmaps = false; land.needsUpdate = true;
+    const rows = Math.ceil((L.parcels.length + 1) / PER_ROW), table = new Float32Array(PER_ROW * TEXELS * rows * 4);
+    for (const p of L.parcels) {
+      const pc = p.piece, B = pc.block, o = ((p.id % PER_ROW) * TEXELS + Math.floor(p.id / PER_ROW) * PER_ROW * TEXELS) * 4;
+      const shape = p.type === 'orchard' && p.crop === 'dates' ? 5 : SHAPE[p.type];
+      let flags = 0; for (let s = 0; s < 4; s++) { if (pc.track[s]) flags |= 1 << s; if (pc.canal[s]) flags |= 16 << s; }
+      table.set([B.ca, B.sa, shape + (p.rowsAlongU ? 8 : 0), flags, pc.U0, pc.V0, pc.U1, pc.V1, p.u0, p.v0, p.u1, p.v1], o);
+      table[o + 17] = (p.seed % 256) / 255;   // its tone, and where a pivot's arm stands
+    }
+    const tex = new THREE.DataTexture(table, PER_ROW * TEXELS, rows, THREE.RGBAFormat, THREE.FloatType);
+    tex.magFilter = tex.minFilter = THREE.NearestFilter; tex.generateMipmaps = false; tex.needsUpdate = true;
+    farmUniforms.tLand.value.dispose(); farmUniforms.tParcel.value.dispose();
+    farmUniforms.tLand.value = land; farmUniforms.tParcel.value = tex;
+    farmUniforms.uLand.value.set(L.x0, L.z0, L.res, 1); farmUniforms.uLandN.value.set(L.nx, L.nz);
+    up = { L, table, tex, day: null };
   }
-  D[k] = o ? o.rgb[0] : 150; D[k + 1] = o ? o.rgb[1] : 128; D[k + 2] = o ? o.rgb[2] : 96; D[k + 3] = o ? Math.round(o.cover * 255) : 0;
-  const li = ci - p.bx * BLOCK.nx - p.i0, lj = cj - p.bz * BLOCK.nz - p.j0;
-  A[k] = s ? s.rgb[0] : 150; A[k + 1] = s ? s.rgb[1] : 128; A[k + 2] = s ? s.rgb[2] : 96; A[k + 3] = s ? Math.round(s.cover * 255) : 0;
-  B[k] = li; B[k + 1] = lj; B[k + 2] = p.w; B[k + 3] = p.h;
-  C[k] = p.type === 'orchard' && p.crop === 'dates' ? 5 : SHAPE[p.type];
-  C[k + 1] = (p.rowsAlongX ? 1 : 0) | (canalNorth(p.bz) ? 2 : 0) | (canalWest(p.bx) ? 4 : 0);
-  C[k + 2] = (s ? s.style : 0) + 4 * (o ? o.style : 0); C[k + 3] = p.seed % 256;
-}
-
-/** a job that fills the window centred on (x, z) in slices: call step(ms) until it returns true, then the textures are live */
-export function farmFill(x, z, day) {
-  const c0 = Math.floor(x / CELL.w) - FARM_TEX.w / 2, r0 = Math.floor(z / CELL.d) - FARM_TEX.h / 2, states = new Map();
-  const [A, B, C, D] = ['tFarmA', 'tFarmB', 'tFarmC', 'tFarmD'].map(n => farmUniforms[n].value.image.data);
-  let row = 0;
-  return {
-    x, z, day,
-    step(ms = Infinity) {
-      const until = performance.now() + ms;
-      while (row < FARM_TEX.h) {
-        for (let i = 0; i < FARM_TEX.w; i++) writeCell(c0 + i, r0 + row, day, states, A, B, C, D);
-        row++;
-        if (performance.now() >= until) break;
-      }
-      if (row < FARM_TEX.h) return false;
-      for (const n of ['tFarmA', 'tFarmB', 'tFarmC', 'tFarmD']) farmUniforms[n].value.needsUpdate = true;
-      farmUniforms.uFarmOn.value = 1; return true;
-    },
-  };
+  if (up.day === day) return;
+  const { table, tex } = up;
+  for (const p of L.parcels) {
+    const o = ((p.id % PER_ROW) * TEXELS + Math.floor(p.id / PER_ROW) * PER_ROW * TEXELS) * 4, s = p.crop ? cropState(p.crop, day + p.shift) : null;
+    table[o + 12] = lin(s ? s.rgb[0] : 150); table[o + 13] = lin(s ? s.rgb[1] : 128); table[o + 14] = lin(s ? s.rgb[2] : 96); table[o + 15] = s ? s.cover : 0;
+    table[o + 16] = s ? s.style : 0;
+  }
+  tex.needsUpdate = true; up.day = day;
 }
