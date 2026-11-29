@@ -1,0 +1,49 @@
+# World plan: lovable, livable, recognizable
+
+**Chris (Nov 28, 2026):** "we need to take our world up a notch, make it feel lovable and livable and recognizable. Let's work on this topic as much as possible without detouring a lot." Codex is out for the week, so Claude does this work with Chris.
+
+**Focus:** one stretch first, **Walt's garage to El Centro** (about 700 m). Make it excellent, then spread the same kit outward.
+
+**Stay on topic:** anything off this topic (water depth decision, shop kit parts, physics) waits unless Chris asks.
+
+## What the three words mean
+- **Recognizable:** you know you are in El Centro, and you can find your way without the map.
+- **Livable:** people clearly live and work here today.
+- **Lovable:** small things worth stopping for.
+
+## First look (Nov 28): what feels fake or empty
+Seen in screenshots from the garage to El Centro. Causes are not yet investigated.
+
+### Looks broken
+1. Solid black sign boards beside grandpa's driveway.
+2. A boulder that looks to be floating beside the driveway.
+3. Dots hanging in the sky along the horizon.
+4. The ground ends in white at the far edge when seen from the air.
+
+### Missing
+5. **No El Centro.** The HUD names it, but there is only a crossroads in fields. (Centre: x -49, z 699.)
+6. No signs of life: no homes near the road, parked vehicles, mailboxes, yard fences or moving things.
+7. The sky is a flat pale blank in daytime: little colour or depth.
+
+### Looks fake
+8. Walt's garage sits on a pale circle that looks stamped onto the fields.
+9. Many dirt trails cross the farmland at odd angles; crossroads are dark square patches.
+10. Farm buildings, trees and props are plain blocks.
+
+## Build order (PROPOSAL; one at a time, screenshot each, then Chris says go)
+- **A. Fix what looks broken** (1-4).
+- **B. Sky and light:** colour in the day sky, soft clouds, haze toward the mountains, warm mornings and evenings.
+- **C. El Centro, first version:** a main street with storefronts, blocks of homes with yards, a water tower with the town name, street lights where people are. Check real references first. No real business names.
+- **D. Walt's place:** replace the stamped circle with a real yard: edges, driveway, fence line, trees.
+- **E. Signs of life:** parked vehicles, mailboxes, fences, irrigation gates, lit windows at night, birds, ambient sound.
+- **F. Landmarks:** check the southern skyline against real references; border fence, rail line, packing sheds, hay yards.
+- **G. Better building and tree models.**
+
+## Rules
+- No invented lore; made-up names are PROPOSALs for Chris. `docs/CANON.md` is locked. No real brands.
+- Every dirt road stays drivable by Chris's car and race vehicles; nothing solid within 5 m of a road (`onShoulder` in `worlds/cover.js`). No road through a field.
+- Keep scenery off claimed land. Don't change water crossings (Chris has not chosen their depth).
+- Measure frame rate at the same spot before and after each piece.
+
+## Done
+(nothing yet)

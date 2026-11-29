@@ -1,5 +1,8 @@
 # RESUME HERE (start page; rewritten Nov 27, 2026, night)
 
+## CURRENT TOPIC (Nov 28): the world, lovable / livable / recognizable
+Plan and progress: [WORLD_PLAN.md](./WORLD_PLAN.md). Stay on this topic. Codex is out for the week.
+
 ## Nov 28: fly mode, valley farms, land claims
 - **Fly mode:** minimap stays on, M opens the big map, stopping drops you (or your car) where you are. No fall damage (PROPOSAL).
 - **Valley farms (took over from Codex):** mixed field shapes, round pivot fields, orchards, pens, tracks, canals, farmsteads, bales. Crop calendar: starts March 1, one game day = one farm week (both PROPOSAL). Other months: Admin > Farm season, or `?month=1..12`.

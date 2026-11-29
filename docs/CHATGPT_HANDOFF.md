@@ -3,7 +3,9 @@
 **Standing rule (Chris, Nov 22):** whenever there is something ChatGPT should do or know (a task, a file to avoid, a finding, a decision), Claude adds it here in the same session, under "Open for ChatGPT" or "Coordination". Chris pastes this page into ChatGPT. When ChatGPT finishes a task, move it to "Done" (or delete it).
 Last updated: Nov 28, 2026 (start at "START HERE, CODEX" right below).
 
-## START HERE, CODEX (Nov 28, welcome back): make the world lovable, livable and recognizable
+## START HERE, CODEX (written Nov 28; ON HOLD): make the world lovable, livable and recognizable
+**Update, Nov 28:** Codex is out of usage for the week. Claude is doing this world work with Chris; the live plan and progress are in [WORLD_PLAN.md](./WORLD_PLAN.md). **When you are back, read that first**: its list replaces the job list below, and some jobs may be done. The file rules below apply again once Chris gives you work.
+
 **Chris's words:** "we need to take our world up a notch, make it feel lovable and livable and recognizable." Everything below the goal is Claude's PROPOSAL; Chris can reorder or cut it.
 
 ### Where things stand (all pushed, `6a10d26`, 709 tests pass)
