@@ -48,7 +48,7 @@ Seen in Chris's screenshots (Ocotillo I-8, Tijuana Mex 1D / Mex 2D, San Diego I-
 
 Order (PROPOSAL, one at a time):
 - **R1. Junctions meet at one height; no dark squares.** Done (below).
-- **R2. Intersections look real:** rounded corners, the main road's edge line opens at the side road, stop lines.
+- **R2. Intersections look real:** rounded corners, the main road's edge line opens at the side road, stop lines. Done (below).
 - **R3. Road ends:** no black blobs; pavement fades out properly; near misses join the road beside them.
 - **R4. Smoother ground** beside and between roads (gentler cut and fill banks, no stretched-texture walls).
 
@@ -73,3 +73,11 @@ Order (PROPOSAL, one at a time):
 - Crossing gaps over 1 m: 68 before, 0 after (largest left 0.28 m). Steepest paved grade unchanged (21 % at La Rumorosa, as mapped).
 - The higher road (wider, then firmer, then longer) is drawn on top with its lines: no dark crossing squares.
 - Trail warnings and all 16 water crossings unchanged (checked). Road build +0.1 s at load (3.3 s total).
+
+### R2. Intersections look real (Nov 29)
+- 263 junction mouths (`worlds/roadNetwork.js` junctionMouths, mouthCover; drawn by `JunctionMouths` in `County.jsx`): rounded corners (radius about 8 to 9 m, PROPOSAL), the through road's edge line opened where the side road joins, a stop line on the side road (not on freeways), in asphalt matched to the roads. The corners are paved for the tires too.
+- A road that ends on another line of the same road, or a freeway ending on a road, at a slant now curves in to join it: a smooth Y (21 places, e.g. I-8's two halves near Ocotillo), not a T with a stop line.
+- Joined stretches ease over more gently and their points are evened out again (no bunched points, no kinks). Kinks in paved roads: 92 before, 77 after.
+- **Walt's garage:** the paved roads used to be pushed round a 260 m keep-clear circle point by point. CA-86 ran east along it, back west and round, and CA-111 hooked on with a spike: a ring of highway round the garage. Now each paved road takes one smooth arc the short way round: CA-86 passes west of the garage; CA-111 now stops at the circle south-east of it (it ended inside it in the map data). Dirt roads keep the old way (their race lines and creek crossings were laid out on it). **Chris to choose** how the highways should pass the garage (see the report).
+- Checks: water crossings unchanged; 4 steep-section warnings near the Ocotillo I-8 Y moved by 1 to 3 % of grade. Frame rate at the busiest Tijuana junction from above: 54.8 to 52.4 (the corners cover a lot of screen there; 2 draw calls).
+- Seen in testing, not caused by this: an 11 s freeze when a new shader first compiles in the headless test browser (software rendering); Chris's screenshots show no such hitch.

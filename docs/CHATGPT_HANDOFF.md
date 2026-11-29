@@ -4,7 +4,7 @@
 Last updated: Nov 28, 2026 (start at "START HERE, CODEX" right below).
 
 ## Note (Nov 29): Claude is reworking the paved roads (Chris asked)
-Codex's county road files now have Claude changes: `worlds/highways.js` (calls the new `worlds/roadNetwork.js` after grading; points carry `floor`; `level: false` option), `worlds/County.jsx` HighwayRibbons (no crossing texture; draw order by `road.layer`; `road.hidden` stretches skipped), `worlds/county.js` (`roadStats`). Read `docs/WORLD_PLAN.md` "Roads" before touching roads.
+Codex's county road files now have Claude changes: `worlds/highways.js` (calls the new `worlds/roadNetwork.js` after grading; points carry `floor`; `level: false` option; paved roads bypass keep-clear discs with one smooth arc (`pushOut`), dirt roads keep the old `pushOutPoints`; junction mouths are paved in `pavedSurfaceAt`/`isNear`; `inLanes`), `worlds/County.jsx` HighwayRibbons (no crossing texture; draw order by `road.layer`; `road.hidden` stretches skipped), `worlds/county.js` (`roadStats`). Read `docs/WORLD_PLAN.md` "Roads" before touching roads.
 
 ## Note (Nov 28): world piece A is done
 Far ground now has a stand-in (`worlds/TerrainBackdrop.jsx`, treat as Claude's). Desert rocks, dead trees and bushes draw to 650 m (big rocks 950 m); keep new scenery inside `DETAIL_RADIUS`. No rocks or cacti on farmland. Details: `docs/WORLD_PLAN.md`, "Done".

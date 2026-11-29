@@ -1,7 +1,60 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { makeHighways } from './highways.js';
-import { correction, clusterNodes, CLUSTER_SPAN, EXTRA } from './roadNetwork.js';
+import { correction, clusterNodes, CLUSTER_SPAN, EXTRA, mouthCover, edgeLine } from './roadNetwork.js';
+
+test('a side road meeting a through road gets one mouth: rounded corners, the edge line opened, lanes left alone', () => {
+  const H = makeHighways([
+    { name: 'Through', kind: 'major', pts: [[-600, 0], [600, 0]] },
+    { name: 'Side', kind: 'secondary', pts: [[0, 0], [0, 600]] },
+  ], () => 0);
+  assert.equal(H.mouths.length, 1);
+  const m = H.mouths[0], A = H.roads.find(r => r.name === 'Through').style, B = H.roads.find(r => r.name === 'Side').style;
+  assert.ok(Math.abs(m.u.z - 1) < 0.01, 'the leg runs off along the side road');
+  assert.ok(m.stop > A.half && m.stop < A.half + 4, 'the stop line sits just clear of the through road: ' + m.stop.toFixed(1));
+  const at = (x, z) => mouthCover(m, x, z);
+  assert.equal(at(0, 0), 0, "the through road's lanes stay as they are");
+  assert.equal(at(30, A.lanes - 2), 0);
+  assert.ok(at(m.wB + 1.5, m.wA + 1.5) > 0.9, 'the corner outside both roads is paved');
+  assert.ok(at(-m.wB - 1.5, m.wA + 1.5) > 0.9, 'both corners');
+  assert.ok(at(m.wB + 4, edgeLine(H.roads.find(r => r.name === 'Through'))) > 0.95, "the through road's edge line is covered where the side road opens");
+  assert.equal(at(60, A.lanes), 0, '...but carries on away from it');
+  assert.equal(at(0, -A.lanes), 0, '...and on the far side');
+  assert.equal(at(0, m.stop + 6), 0, "the side road's own lanes and lines past the stop line stay");
+  assert.equal(at(B.half + 14, A.half + 14), 0, 'the rounding stays near the corner');
+  assert.equal(H.surfaceKey(m.wB + 1.5, m.wA + 1.5), 'asphalt', 'and you drive on asphalt there');
+});
+
+test("a divided road's line that ends on its other line at a slant curves in to join it: a smooth Y, no stop line", () => {
+  const H = makeHighways([
+    { name: 'I-8', kind: 'major', pts: [[-800, 0], [800, 0]] },
+    { name: 'I-8', kind: 'major', pts: [[-500, 420], [0, 0]] },   // meets at about 40 degrees
+  ], () => 0);
+  assert.equal(H.network.joined, 1);
+  assert.equal(H.mouths.length, 0);
+  const side = H.roads.filter(r => r.name === 'I-8').sort((a, b) => a.total - b.total)[0], end = side.pts.at(-1), near = side.pts.at(-4);
+  assert.ok(Math.abs(end.z) < 1, 'it ends on the other line');
+  assert.ok(Math.abs(end.tz) < 0.1 && end.tx > 0.9, 'heading along it');
+  for (let i = 2; i < side.pts.length; i++) {   // no kink on the way in
+    const a = side.pts[i - 2], b = side.pts[i - 1], c = side.pts[i];
+    const turn = Math.abs(Math.atan2((b.x - a.x) * (c.z - b.z) - (b.z - a.z) * (c.x - b.x), (b.x - a.x) * (c.x - b.x) + (b.z - a.z) * (c.z - b.z)));
+    assert.ok(turn < 0.12, 'a turn of ' + turn.toFixed(3) + ' rad at ' + b.x.toFixed(0) + ',' + b.z.toFixed(0));
+  }
+  void near;
+});
+
+test('no mouth where a road forks off along another, or where two roads just end on each other', () => {
+  const fork = makeHighways([
+    { name: 'Main', kind: 'major', pts: [[-600, 0], [600, 0]] },
+    { name: 'Fork', kind: 'secondary', pts: [[0, 0], [400, 120]] },
+  ], () => 0);
+  assert.equal(fork.mouths.length, 0);
+  const bend = makeHighways([
+    { name: 'East', kind: 'secondary', pts: [[0, 0], [500, 0]] },
+    { name: 'North', kind: 'secondary', pts: [[0, 0], [0, -500]] },
+  ], () => 0);
+  assert.equal(bend.mouths.length, 0);
+});
 
 /** a road's graded height under (x, z), from its nearest segment */
 function gradeAt(road, x, z) {

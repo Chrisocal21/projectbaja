@@ -39,6 +39,7 @@ import { clockHour } from '../game/clock.js';
 import { dayPhase } from './clock.js';
 import { DETAIL_RADIUS } from './drawDistance.js';
 import TerrainBackdrop from './TerrainBackdrop.jsx';
+import { mouthCover } from './roadNetwork.js';
 import WildScenery, { ValleyTrees } from './WildScenery.jsx';
 import { coverLite, valleyAt, farmGround } from './cover.js';
 import FarmScenery from './FarmScenery.jsx';
@@ -268,7 +269,7 @@ export const blacktop = (center = 'double') => () => tex(512, 1024, (g, w, h) =>
 // Junction UVs use world coordinates, so this texture must tile in both directions.
 // The ribbon texture has transparent shoulders and lengthwise wear bands; tiling it
 // across an intersection made the repeating pale stripes in the road surface.
-const junctionTex = () => tex(512, 512, (g, w, h) => {
+export const junctionTex = () => tex(512, 512, (g, w, h) => {
   const r = rnd(57);
   g.fillStyle = '#474a4d'; g.fillRect(0, 0, w, h);
   blotches(g, r, w, h, 45, 0.045, 0.08, 55);
@@ -276,6 +277,16 @@ const junctionTex = () => tex(512, 512, (g, w, h) => {
   wrapDraw(g, w, h, () => { for (let k = 0; k < 12; k++) crack(g, r, r() * w, r() * h, 8 + Math.floor(r() * 12), 0.3); });
 });
 const highwayTex = blacktop('double'), streetTex = blacktop('dashed'), rampTex = blacktop('none');
+/** asphalt that tiles both ways (world UVs) for the junction corners, in the road ribbons' own colours */
+export const mouthTex = () => tex(512, 512, (g, w, h) => {
+  const r = rnd(83), around = fn => { for (const dx of [-w, 0, w]) for (const dy of [-h, 0, h]) { g.save(); g.translate(dx, dy); fn(); g.restore(); } };
+  g.fillStyle = '#42423f'; g.fillRect(0, 0, w, h);
+  const blobs = Array.from({ length: 45 }, () => ({ x: r() * w, y: r() * h, rx: 60 * (0.5 + r()), ry: 60 * (0.4 + r() * 1.2), a: r() * 3, light: r() > 0.5, k: r() }));
+  blurred(g, 21, () => around(() => { for (const b of blobs) { g.fillStyle = b.light ? `rgba(255,255,255,${0.05 * b.k})` : `rgba(0,0,0,${0.08 * b.k})`; g.beginPath(); g.ellipse(b.x, b.y, b.rx, b.ry, b.a, 0, 6.3); g.fill(); } }));
+  dots(g, r, w, h, 22000, ['#5e5d58', '#353635', '#77736b', '#51514e'], 1, 2.4, 0.5);
+  const cracks = Array.from({ length: 8 }, () => ({ x: r() * w, y: r() * h, len: 8 + Math.floor(r() * 12), seed: 1 + Math.floor(r() * 1e6) }));
+  around(() => { for (const c of cracks) crack(g, rnd(c.seed), c.x, c.y, c.len, 0.3); });
+});
 export const shoulderTex = () => tex(256, 512, (g, w, h) => {
   const r = rnd(71);
   g.fillStyle = '#a28b67'; g.fillRect(0, 0, w, h);
@@ -399,6 +410,79 @@ function HighwayRibbons({ connections }) {
     perfEnd('road stream frame', started);
   });
   return <group ref={group} />;
+}
+
+/** a junction mouth (worlds/roadNetwork.js junctionMouths) as a grid over its square, kept where it paves, see-through at its edges */
+const MOUTH_CELL = 0.9;
+function mouthGeometry(m, H) {
+  // a grid square to the side road (its edges come out straight), over the mouth's reach; another road's lane paint stays clear
+  const n = Math.max(2, Math.ceil(2 * m.r / MOUTH_CELL)), step = 2 * m.r / n, N = n + 1, vx = -m.u.z, vz = m.u.x, except = [m.A, m.B];
+  const at2 = (i, j) => { const a = -m.r + i * step, c = -m.r + j * step; return [m.x + m.u.x * a + vx * c, m.z + m.u.z * a + vz * c]; };
+  const cover = new Float32Array(N * N);
+  for (let j = 0; j <= n; j++) for (let i = 0; i <= n; i++) { const [x, z] = at2(i, j), c = mouthCover(m, x, z); cover[j * N + i] = c > 0 && H.inLanes(x, z, except) ? 0 : c; }
+  const pos = [], col = [], uv = [], idx = [], at = new Int32Array(N * N).fill(-1);
+  const vert = k => { if (at[k] < 0) { const [x, z] = at2(k % N, Math.floor(k / N)); at[k] = pos.length / 3; pos.push(x, height(x, z) + 0.045, z); uv.push(x / 12, z / 12); col.push(1, 1, 1, cover[k]); } return at[k]; };
+  for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
+    const a = j * N + i, b = a + 1, c = a + N, d = c + 1; if (cover[a] + cover[b] + cover[c] + cover[d] < 0.01) continue;
+    idx.push(vert(a), vert(c), vert(b), vert(b), vert(c), vert(d));
+  }
+  const g = finish(pos, uv, idx, col);
+  if (g.attributes.normal && g.attributes.normal.count && g.attributes.normal.getY(0) < 0) { g.index.array.reverse(); g.index.needsUpdate = true; g.computeVertexNormals(); }   // the grid turned over: face up again
+  return g;
+}
+/** the white stop line across the side road's way in (traffic drives on the right) */
+function stopLineGeometry(m) {
+  const rx = m.u.z, rz = -m.u.x, along = m.stop - 0.9, pos = [], uv = [], idx = [], col = [], cols = 4;
+  for (let c = 0; c <= cols; c++) for (const [row, d] of [[0, along - 0.25], [1, along + 0.25]]) {
+    const off = 0.2 + (m.lane - 0.55) * c / cols, x = m.x + m.u.x * d + rx * off, z = m.z + m.u.z * d + rz * off;
+    pos.push(x, height(x, z) + 0.06, z); uv.push(c / cols, row); col.push(1, 1, 1, 0.9);
+  }
+  for (let c = 0; c < cols; c++) { const a = c * 2; idx.push(a, a + 1, a + 2, a + 2, a + 1, a + 3); }
+  return finish(pos, uv, idx, col);
+}
+function finish(pos, uv, idx, col) {
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 4));
+  g.setIndex(idx); g.computeVertexNormals(); g.computeBoundingSphere(); return g;
+}
+/** the junction mouths near you: built a couple at a time as you come within the road draw distance, dropped behind you. All of
+ *  them are drawn as two merged meshes (the asphalt, the stop lines): two draw calls however many are near */
+function JunctionMouths() {
+  const mouths = highways().mouths || [], { camera } = useThree(), built = useRef(new Map()), tick = useRef(1), dirty = useRef(false);
+  const mats = useMemo(() => ({
+    asphalt: applyGroundDetail(new THREE.MeshStandardMaterial({ map: mouthTex(), roughness: 0.93, vertexColors: true, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -5, polygonOffsetUnits: -5 }), { grain: 0.2, bump: 0.35, macro: 0.1 }),
+    paint: new THREE.MeshStandardMaterial({ color: '#e6e3d8', roughness: 0.75, vertexColors: true, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -6 }),
+  }), []);
+  const meshes = useMemo(() => {
+    const asphalt = new THREE.Mesh(new THREE.BufferGeometry(), mats.asphalt), paint = new THREE.Mesh(new THREE.BufferGeometry(), mats.paint);
+    asphalt.renderOrder = 6; paint.renderOrder = 7; asphalt.receiveShadow = paint.receiveShadow = true; asphalt.frustumCulled = paint.frustumCulled = false;
+    return { asphalt, paint };
+  }, [mats]);
+  useEffect(() => () => {
+    built.current.forEach(g => { g.asphalt.dispose(); g.paint?.dispose(); }); built.current.clear();
+    meshes.asphalt.geometry.dispose(); meshes.paint.geometry.dispose(); mats.asphalt.map?.dispose(); mats.asphalt.dispose(); mats.paint.dispose();
+  }, [mats, meshes]);
+  useFrame((_, dt) => {
+    tick.current += dt; if (tick.current < 0.25) return; tick.current = 0;
+    const started = perfStart(), p = game.onFoot ? camera.position : game.pos, view = Math.min(HW_VIEW, 600 + 700 * dayPhase(clockHour()));
+    let budget = 2;
+    mouths.forEach((m, i) => {
+      const d = Math.hypot(m.x - p.x, m.z - p.z), have = built.current.get(i);
+      if (!have && d < view && budget > 0) { budget--; built.current.set(i, { asphalt: mouthGeometry(m, highways()), paint: m.stopLine ? stopLineGeometry(m) : null }); dirty.current = true; }
+      else if (have && d > view + 150) { have.asphalt.dispose(); have.paint?.dispose(); built.current.delete(i); dirty.current = true; }
+    });
+    if (budget) {   // nothing more to build this round: put the merged meshes together again if anything came or went
+      if (dirty.current) {
+        dirty.current = false;
+        const list = [...built.current.values()], join = geos => (geos.length ? mergeGeometries(geos) : new THREE.BufferGeometry());
+        for (const [key, geos] of [['asphalt', list.map(g => g.asphalt).filter(g => g.index.count)], ['paint', list.map(g => g.paint).filter(Boolean)]]) {
+          const old = meshes[key].geometry; meshes[key].geometry = join(geos); old.dispose();
+        }
+      }
+    } else tick.current = 0.25;   // more to build: straight back next frame
+    perfEnd('junction mouths', started);
+  });
+  return <><primitive object={meshes.asphalt} /><primitive object={meshes.paint} /></>;
 }
 
 /** One continuous paved surface per node, sampled against the graded ground. */
@@ -776,6 +860,7 @@ export default function CountyScene() {
     {REAL ? <><TerrainBackdrop /><StreamTerrain /><WaterSheet bit={1} y={SEA_Y} color="#2f7fa0" /><WaterSheet bit={2} y={border().lakeY} color="#4f8f9a" /></> : <Terrain />}
     {ROADS.map((r, i) => { const look = ROAD_LOOK[r.kind], dirt = r.kind === 'dirt' || r.kind === 'gravel'; return <GRibbon key={'r' + i} path={r.path} half={ROAD_HALF[r.kind]} heightFn={height} {...look} hide={dirt ? p => pavedRoadAt(p.x, p.z, ROAD_HALF[r.kind] + 1) : null} lift={0.014 + (r.kind === 'highway' ? 0.004 : 0)} />; })}
     {REAL && <HighwayRibbons connections={roadConnections} />}
+    {REAL && <JunctionMouths />}
     {roadConnections && <HighwayJunctionSurfaces connections={roadConnections} />}
     {REAL && <HighwayFurniture />}
     {REAL && <RoadsidePlaces />}

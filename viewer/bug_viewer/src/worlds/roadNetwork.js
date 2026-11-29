@@ -110,7 +110,7 @@ export function surveyPaved(roads) {
 }
 
 /** the point of road A nearest (x, z), looking first round segment j (A may have moved a little since j was found) */
-function nearestOn(A, x, z, j = 0) {
+export function nearestOn(A, x, z, j = 0, window = 40, fallback = true) {
   let best = null;
   const scan = (from, to) => {
     for (let k = Math.max(0, from); k < Math.min(A.pts.length - 1, to); k++) {
@@ -119,8 +119,26 @@ function nearestOn(A, x, z, j = 0) {
       if (!best || d < best.d) best = { x: px, z: pz, d, j: k, t };
     }
   };
-  scan(j - 40, j + 41); if (!best || best.d > 40) scan(0, A.pts.length);
+  scan(j - window, j + window + 1); if (fallback && (!best || best.d > 40)) scan(0, A.pts.length);
   return best;
+}
+/** points every STEP m again along road r (joining it onto another bunches its points up where it slides onto the other's line);
+ *  heights and water clearance are carried over */
+const STEP = 4;
+function resample(r) {
+  const p = r.pts, out = [p[0]]; let carry = 0;
+  for (let i = 1; i < p.length; i++) {
+    const a = p[i - 1], b = p[i], L = Math.hypot(b.x - a.x, b.z - a.z); if (L < 1e-6) continue;
+    for (let d = STEP - carry; d < L; d += STEP) {
+      const t = d / L, q = { x: a.x + (b.x - a.x) * t, z: a.z + (b.z - a.z) * t, hs: a.hs + (b.hs - a.hs) * t };
+      if (a.floor != null || b.floor != null) q.floor = Math.max(a.floor ?? -Infinity, b.floor ?? -Infinity);
+      out.push(q);
+    }
+    carry = (carry + L) % STEP;
+  }
+  const last = p[p.length - 1], tail = out[out.length - 1];
+  if (Math.hypot(last.x - tail.x, last.z - tail.z) < STEP * 0.4 && out.length > 1) out[out.length - 1] = last; else out.push(last);
+  r.pts = out;
 }
 const retangent = r => r.pts.forEach((q, i, p) => { const a = p[Math.max(0, i - 2)], b = p[Math.min(p.length - 1, i + 2)], l = Math.hypot(b.x - a.x, b.z - a.z) || 1; q.tx = (b.x - a.x) / l; q.tz = (b.z - a.z) / l; });
 
@@ -130,18 +148,59 @@ const retangent = r => r.pts.forEach((q, i, p) => { const a = p[Math.max(0, i - 
  * their own lines (they already fade in from their freeway). Returns how many stretches were joined.
  */
 export function mergeOverlaps(overlaps) {
-  let merged = 0;
+  let merged = 0; const moved = new Set();
   for (const o of [...overlaps].sort((p, q) => p.b.rank - q.b.rank)) {   // a road that is itself joined onto another moves first
     const A = o.a, B = o.b; if (A.kind === 'ramp' || B.kind === 'ramp') continue;
-    const pts = B.pts, s0 = pts[o.i0].s, s1 = pts[o.i1].s, ease = Math.min(90, (s1 - s0) * 0.4);
-    const openStart = o.i0 > 0, openEnd = o.i1 < pts.length - 1;
-    o.hits.forEach(h => {
-      const q = pts[h.i], w = (openStart ? smooth(s0, s0 + ease, q.s) : 1) * (openEnd ? 1 - smooth(s1 - ease, s1, q.s) : 1);
-      const P = nearestOn(A, q.x, q.z, h.j); q.x += (P.x - q.x) * w; q.z += (P.z - q.z) * w;
-    });
-    retangent(B); measure(B); merged++;
+    // the stretch where B already lies mostly on A (its centre line within A's half-width plus half its own): that becomes one line.
+    // Either side, B eases over to it across EASE m (at least 8 m of length per metre it moves), so the join has no kink.
+    const pts = B.pts, core = A.style.half + 0.5 * B.style.half, ease = Math.max(50, 8 * core);
+    const inside = o.hits.filter(h => nearestOn(A, pts[h.i].x, pts[h.i].z, h.j).d <= core); if (!inside.length) continue;
+    const s0 = pts[inside[0].i].s, s1 = pts[inside[inside.length - 1].i].s;
+    let j = o.hits[0].j;
+    for (const q of pts) {
+      if (q.s < s0 - ease || q.s > s1 + ease) continue;
+      const w = q.s < s0 ? smooth(s0 - ease, s0, q.s) : q.s > s1 ? 1 - smooth(s1, s1 + ease, q.s) : 1; if (w <= 0) continue;
+      const P = nearestOn(A, q.x, q.z, j); j = P.j; q.x += (P.x - q.x) * w; q.z += (P.z - q.z) * w;
+    }
+    moved.add(B); merged++;
   }
+  for (const B of moved) { resample(B); retangent(B); measure(B); }   // once each, after all its joins (they point at its points)
   return merged;
+}
+
+/**
+ * Where a road ends on another line of the same road (a divided highway's two halves) or a freeway ends on another road, at a
+ * slant: its last stretch curves in to join along the other one, a smooth Y instead of a T with a stop line. Nearly square
+ * meetings stay junctions. Returns how many ends were bent in.
+ */
+const BEND_MIN = 0.2, BEND_MAX = 0.97, BEND_LEAD = 45;   // cosines of the meeting angle (about 78 and 14 degrees); m it runs on along the other
+export function bendEndsIn(nodes) {
+  let bent = 0; const done = new Set();
+  for (const node of nodes) {
+    const A = node.a, B = node.b;
+    if (!node.endsB || node.endsA || done.has(B) || B.kind === 'ramp' || B.pts.length < 8) continue;
+    if (!(B.name && B.name === A.name) && !B.style.freeway) continue;
+    const atStart = node.pins[0].s < B.total / 2, pts = B.pts, n = pts.length, sEnd = atStart ? 0 : B.total;
+    const P = pointAlong(B, sEnd), Q = pointAlong(B, atStart ? 30 : B.total - 30), wl = Math.hypot(P.x - Q.x, P.z - Q.z) || 1;
+    const w = { x: (P.x - Q.x) / wl, z: (P.z - Q.z) / wl };   // B's way of travel into the meeting
+    const PA = pointAlong(A, node.pins[1].s), sign = PA.tx * w.x + PA.tz * w.z >= 0 ? 1 : -1, d = { x: PA.tx * sign, z: PA.tz * sign };
+    const cos = w.x * d.x + w.z * d.z; if (cos < BEND_MIN || cos > BEND_MAX) continue;
+    const L = Math.min(140, B.total * 0.45), S = pointAlong(B, atStart ? L : B.total - L), E = pointAlong(A, node.pins[1].s + sign * BEND_LEAD);
+    if (!E || (sign > 0 ? node.pins[1].s + BEND_LEAD > A.total : node.pins[1].s - BEND_LEAD < 0)) continue;   // A must go on that far
+    const ts = { x: (atStart ? -S.tx : S.tx), z: (atStart ? -S.tz : S.tz) }, chord = Math.hypot(E.x - S.x, E.z - S.z);
+    const m = Math.max(2, Math.ceil(chord * 1.15 / 4)), curve = [];
+    const h0 = heightAlong(B, atStart ? L : B.total - L), h1 = heightAlong(A, node.pins[1].s + sign * BEND_LEAD);
+    for (let i = 1; i <= m; i++) {   // a cubic from where B starts to bend, leaving along B, to A's line, arriving along A
+      const u = i / m, u2 = u * u, u3 = u2 * u, a0 = 2 * u3 - 3 * u2 + 1, a1 = u3 - 2 * u2 + u, b0 = 3 * u2 - 2 * u3, b1 = u3 - u2;
+      curve.push({ x: a0 * S.x + a1 * ts.x * chord + b0 * E.x + b1 * d.x * chord, z: a0 * S.z + a1 * ts.z * chord + b0 * E.z + b1 * d.z * chord, hs: h0 + (h1 - h0) * smooth(0, 1, u) });
+    }
+    const cut = pts.findIndex(q => q.s >= L);   // first point past the bend's start, counted from the start
+    if (atStart) B.pts = [...curve.reverse(), ...pts.slice(cut)];
+    else { const keep = pts.findIndex(q => q.s > B.total - L); B.pts = [...pts.slice(0, keep), ...curve]; }
+    if (B.pts.length < 4 || (atStart && cut < 0)) { B.pts = pts; continue; }
+    resample(B); retangent(B); measure(B); done.add(B); bent++;
+  }
+  return bent;
 }
 
 /** the stretches of each road that lie wholly on a higher road (merged overlaps): r.hidden = [[from, to], ...] point indices, not drawn */
@@ -249,10 +308,13 @@ export const JOIN = 4, LINK = 300, KEEP_GRADE = 40000;
  * closer than JOIN m belong to the same spot. The spot heights are solved together: each road is moved as little as it can
  * (firmer roads less), while keeping the rise between its neighbouring spots (1 % of grade weighs like 0.5 m of height).
  * Then each road is bent through its spots. Points keep their q.floor (water clearance). The stretches that lie wholly on a
- * higher road get r.hidden. Returns { paved, nodes, clusters, overlaps, spots, merged, moved, spread, steeper, steepBefore }.
+ * higher road get r.hidden. Ends that meet their own road (or a freeway's) at a slant are bent in first (bendEndsIn).
+ * Returns { paved, nodes, clusters, overlaps, spots, joined, merged, moved, spread, steeper, steepBefore }.
  */
 export function levelPavedNetwork(roads) {
-  const merged = mergeOverlaps(surveyPaved(roads).overlaps);
+  let first = surveyPaved(roads);
+  const joined = bendEndsIn(first.nodes); if (joined) first = surveyPaved(roads);
+  const merged = mergeOverlaps(first.overlaps);
   const { paved, nodes, overlaps } = surveyPaved(roads), clusters = clusterNodes(nodes);   // again, on the joined lines
   const before = new Map(paved.map(r => [r, steepest(r)]));
   const raw = [...clusters.map(c => c.pins.map(p => ({ road: p.road, s: p.s }))), ...overlaps.flatMap(o => o.pairs.map(q => [{ road: o.a, s: q.sa }, { road: o.b, s: q.sb }]))];
@@ -291,5 +353,59 @@ export function levelPavedNetwork(roads) {
   for (const r of paved) { const b = before.get(r), a = steepest(r); if (a.g > b.g + 0.03) steeper.push({ road: r, before: b.g, after: a.g, x: a.x, z: a.z }); }
   hideCovered(overlaps);
   const steepBefore = [...before].sort((a, b) => b[1].g - a[1].g).slice(0, 8).map(([r, q]) => ({ road: r, ...q }));
-  return { paved, nodes, clusters, overlaps, spots, merged, moved, spread, steeper, steepBefore };
+  return { paved, nodes, clusters, overlaps, spots, joined, merged, moved, spread, steeper, steepBefore };
+}
+
+// ---------------- junction mouths: the paved corners where a side road meets the road it stops at (PROPOSAL look) ----------------
+const CORNER = 1.2, DUST = 1.2;   // smooth-min width per metre of the corner radius it gives; the dusty edge a ribbon has past its asphalt
+const ribbonHalf = r => r.style.half + (r.kind === 'ramp' ? 0.4 : 0.8);   // County.jsx draws each road this wide
+/** where a road's asphalt ends, and where its painted edge line runs, from its centre line (the ribbon textures in County.jsx:
+ *  blacktop's asphalt starts 0.8 of its 8.8 units in from each side and its edge line at 1.05; the freeway's 1.5 of 23.2, edge
+ *  lines 8.05 either side of the middle) */
+export const asphaltEdge = r => ribbonHalf(r) * (1 - 2 * (r.style.freeway ? 1.5 / 23.2 : 0.8 / 8.8));
+export const edgeLine = r => (r.style.freeway ? ribbonHalf(r) * 2 * 8.05 / 23.2 : ribbonHalf(r) * (1 - 2 * 1.05 / 8.8));
+/** where road r is at arc length s, and which way it runs there: { x, z, tx, tz, j (segment) } */
+function pointAlong(r, s) {
+  const p = r.pts, n = p.length; s = Math.max(0, Math.min(p[n - 1].s, s));
+  let lo = 0, hi = n - 1; while (hi - lo > 1) { const m = (lo + hi) >> 1; if (p[m].s <= s) lo = m; else hi = m; }
+  const a = p[lo], b = p[hi], t = (s - a.s) / ((b.s - a.s) || 1), dx = b.x - a.x, dz = b.z - a.z, l = Math.hypot(dx, dz) || 1;
+  return { x: a.x + dx * t, z: a.z + dz * t, tx: dx / l, tz: dz / l, j: lo };
+}
+/**
+ * One mouth for every leg of a junction where road B meets road A (A is drawn over B): B's way out of the junction unless it
+ * runs along A (a fork). Each: { x, z (centre lines meet), n (unit, across A toward the leg), u (unit, along the leg), A, B,
+ * jA, jB (segments there), wA, wB (asphalt half-widths), k (corner rounding, m), inner (A's lanes stay clear inside this),
+ * stop (m along the leg to the stop line), lane (B's lane half-width), r (reach of the mouth from x, z) }.
+ */
+export function junctionMouths(network) {
+  const out = [];
+  for (const node of network.nodes) {
+    let A = node.a, B = node.b, sA = node.pins[1].s, sB = node.pins[0].s;
+    if (node.endsA && !node.endsB) continue;   // the higher road stops on the lower one: no mouth (rare; drawn as before)
+    if (node.endsA && node.endsB) continue;    // two roads end on each other: a bend, not a junction
+    const PA = pointAlong(A, sA), PB = pointAlong(B, sB);
+    for (const dir of [1, -1]) {
+      if (dir > 0 ? sB > B.total - 25 : sB < 25) continue;   // B does not go on this way
+      const q = pointAlong(B, sB + dir * 18), ul = Math.hypot(q.x - PB.x, q.z - PB.z) || 1, u = { x: (q.x - PB.x) / ul, z: (q.z - PB.z) / ul };
+      const cos = u.x * PA.tx + u.z * PA.tz, sin = Math.sqrt(Math.max(0, 1 - cos * cos)); if (sin < 0.5) continue;   // runs along A: a fork
+      let n = { x: -PA.tz, z: PA.tx }; if (n.x * u.x + n.z * u.z < 0) n = { x: -n.x, z: -n.z };
+      const wA = asphaltEdge(A), wB = asphaltEdge(B), k = CORNER * (5 + 0.6 * B.style.half);   // curb-return radius ~8-9 m (PROPOSAL)
+      const stop = Math.min(40, (wA + 1.5 + B.style.lanes * Math.abs(cos)) / sin);   // the stop line: just clear of A's asphalt, square to B
+      out.push({ x: node.x, z: node.z, n, u, A, B, jA: PA.j, jB: PB.j, wA, wB, k, stopLine: !B.style.freeway && B.kind !== 'ramp', inner: edgeLine(A) - EDGE_CLEAR, innerB: edgeLine(B) - EDGE_CLEAR, stop, lane: B.style.lanes, r: Math.min(70, Math.max(stop, (wB + k) / sin + wA) + k + 4) });
+    }
+  }
+  return out;
+}
+/** 0..1: how much of (x, z) a mouth paves, soft over its last FEATHER m. The rounded union of the two roads, but only: on the
+ *  leg's side of A and clear of A's lanes (its edge line is covered), near the corner (within k of either road's asphalt), and
+ *  on B's lanes only up to the stop line (B's edge lines are covered round the corner) */
+export const FEATHER = 1.5, EDGE_CLEAR = FEATHER + 0.1;   // the patch is solid from just inside a road's edge line out
+export function mouthCover(m, x, z) {
+  if (Math.abs(x - m.x) > m.r || Math.abs(z - m.z) > m.r) return 0;
+  const qa = nearestOn(m.A, x, z, m.jA, 14, false), qb = nearestOn(m.B, x, z, m.jB, 14, false); if (!qa || !qb) return 0;
+  const a = qa.d - m.wA, b = qb.d - m.wB; if (a > m.k + 1 || b > m.k + 1) return 0;
+  const ad = a - DUST, bd = b - DUST, h = Math.max(m.k - Math.abs(ad - bd), 0) / m.k, union = Math.min(ad, bd) - h * h * m.k * 0.25;   // out to the ribbons' dusty edges
+  const side = (x - qa.x) * m.n.x + (z - qa.z) * m.n.z, along = (x - m.x) * m.u.x + (z - m.z) * m.u.z;
+  const f = v => smooth(0, FEATHER, v);
+  return f(-union) * f(side - m.inner) * f(m.k + 0.5 - a) * f(m.k + 0.5 - b) * f(Math.max(m.stop - along, qb.d - m.innerB));
 }

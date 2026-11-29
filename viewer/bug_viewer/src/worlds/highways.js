@@ -3,7 +3,7 @@
 // smoothed, pushed round the hand-built places, sampled every few metres and graded (a long moving average of the ground,
 // never under water), then put in a grid so "which highway is under (x, z)" is a quick lookup.
 import { makePath, smooth } from './kit.js';
-import { levelPavedNetwork } from './roadNetwork.js';
+import { levelPavedNetwork, junctionMouths, mouthCover } from './roadNetwork.js';
 
 /** half = paved half-width, lanes = asphalt half-width (gravel outside it), shoulder = how far the ground eases back, grade = smoothing length (m) */
 export const HW_STYLE = {
@@ -49,8 +49,58 @@ function soften(pts, max = 40, passes = 4) {
   for (let p = 0; p < passes; p++) out = out.map((q, i) => (i === 0 || i === out.length - 1 ? q : [(out[i - 1][0] + 2 * q[0] + out[i + 1][0]) / 4, (out[i - 1][1] + 2 * q[1] + out[i + 1][1]) / 4]));
   return out;
 }
-/** move points out of the keep-clear discs [{x, z, r}] (a bypass round a built place) */
+/** move the line out of the keep-clear discs [{x, z, r}] (a bypass round a built place). Each stretch that dips into a disc
+ *  becomes one arc round it, the short way, from where the line goes in to where it comes out; a line that ends inside stops at
+ *  the edge. Then the corners where it turns onto and off the arc are eased (smoothed, and pushed back out if that cut in). */
 function pushOut(pts, avoid) {
+  let out = pts;
+  for (const a of avoid) {
+    const R = a.r * 1.01, r2 = a.r * a.r, inside = p => (p[0] - a.x) ** 2 + (p[1] - a.z) ** 2 < r2;
+    const ang = p => Math.atan2(p[1] - a.z, p[0] - a.x), on = t => [a.x + Math.cos(t) * R, a.z + Math.sin(t) * R];
+    /** where segment pq crosses the circle: parameters in [0, 1], sorted */
+    const hits = (p, q) => {
+      const dx = q[0] - p[0], dz = q[1] - p[1], fx = p[0] - a.x, fz = p[1] - a.z, A = dx * dx + dz * dz, B = 2 * (fx * dx + fz * dz), C = fx * fx + fz * fz - r2;
+      const D = B * B - 4 * A * C; if (A < 1e-9 || D <= 0) return [];
+      const sq = Math.sqrt(D); return [(-B - sq) / (2 * A), (-B + sq) / (2 * A)].filter(t => t >= 0 && t <= 1);
+    };
+    const touches = out.some(inside) || out.some((p, i) => i && hits(out[i - 1], p).length);
+    if (!touches) continue;
+    const res = [], at = (p, q, t) => [p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t];
+    let i = 0, entry = inside(out[0]) ? on(ang(out[0])) : null;   // starting inside: from the edge
+    res.push(entry || out[0]);
+    for (i = 1; i < out.length; i++) {
+      const p = out[i - 1], q = out[i], h = hits(p, q);
+      if (!entry) {
+        if (!h.length && !inside(q)) { res.push(q); continue; }
+        if (!h.length) continue;   // numerically inside without a crossing: skip
+        entry = at(p, q, h[0]); res.push(entry);
+        if (h.length === 2) { arc(entry, at(p, q, h[1])); entry = null; res.push(q); }   // in and out in one stretch
+        else if (!inside(q)) { entry = null; res.push(q); }
+        continue;
+      }
+      if (h.length) { const exit = at(p, q, h[h.length - 1]); arc(entry, exit); entry = null; res.push(q); }
+    }
+    if (entry && res[res.length - 1] !== entry) res.push(entry);   // ends inside: stop at the edge
+    function arc(p0, p1) {
+      const t0 = ang(p0); let dt = ang(p1) - t0; while (dt > Math.PI) dt -= 2 * Math.PI; while (dt < -Math.PI) dt += 2 * Math.PI;
+      const k = Math.ceil(Math.abs(dt) * R / 15);
+      for (let s = 1; s < k; s++) res.push(on(t0 + dt * s / k));
+      res.push(p1);
+    }
+    // ease the turns onto and off the arc: a few rounds of smoothing, pulling anything that slid inside back to the edge
+    let line = res;
+    for (let round = 0; round < 6; round++) {
+      line = line.map((q, j) => (j === 0 || j === line.length - 1 || (q[0] - a.x) ** 2 + (q[1] - a.z) ** 2 > (R + 160) ** 2 ? q : [(line[j - 1][0] + 2 * q[0] + line[j + 1][0]) / 4, (line[j - 1][1] + 2 * q[1] + line[j + 1][1]) / 4]));   // only near the disc
+      line = line.map(q => (inside(q) ? on(ang(q)) : q));
+    }
+    out = line;
+  }
+  return out;
+}
+
+/** the original bypass, kept for the dirt roads and trails (their race lines and creek crossings were laid out on it): each point
+ *  inside a keep-clear disc goes straight out to its edge, and where the line still cuts across, it follows the edge round */
+function pushOutPoints(pts, avoid) {
   let out = pts;
   for (const a of avoid) {
     const R = a.r * 1.01, ang = p => Math.atan2(p[1] - a.z, p[0] - a.x), on = t => [a.x + Math.cos(t) * R, a.z + Math.sin(t) * R];
@@ -85,7 +135,7 @@ export function makeHighways(roads, ground, { avoid = [], water = () => null, le
   for (const [r] of order) {
     const st = r.kind !== 'ramp' && /^I-\d+$/.test(r.name) ? HW_STYLE.freeway : HW_STYLE[r.kind] || HW_STYLE.secondary;
     let ctrl = r.pts;
-    for (let pass = 0; pass < 2; pass++) ctrl = r.kind === 'ramp' ? soften(ctrl, 12, 1) : pushOut(soften(ctrl, 40, (pass ? 2 : 4) + (r.kind === 'dirt' && !r.course ? 2 : 0)), avoid);
+    for (let pass = 0; pass < 2; pass++) ctrl = r.kind === 'ramp' ? soften(ctrl, 12, 1) : (r.kind === 'dirt' ? pushOutPoints : pushOut)(soften(ctrl, 40, (pass ? 2 : 4) + (r.kind === 'dirt' && !r.course ? 2 : 0)), avoid);   // paved: one smooth arc per bypass
     if (ctrl.length < 2) continue;
     const path = makePath(ctrl, false, STEP), p = path.pts, n = p.length; if (n < 3) continue;
     if (r.kind === 'ramp') {   // the smoothed highways drift from the raw lines: pull each end onto the road it joins, easing the shift out over 60 m
@@ -309,6 +359,14 @@ export function makeHighways(roads, ground, { avoid = [], water = () => null, le
   const levelStart = typeof performance !== 'undefined' ? performance.now() : 0;
   const network = level ? levelPavedNetwork(list) : null;
   if (network) network.ms = typeof performance !== 'undefined' ? performance.now() - levelStart : 0;
+  // the paved corners where a side road meets the road it stops at (worlds/roadNetwork.js junctionMouths): drawn by County.jsx,
+  // and paved for the tires and the ground paint too
+  const mouths = network ? junctionMouths(network) : [], mouthCells = new Map(), MC = 64;
+  for (const m of mouths) for (let cx = Math.floor((m.x - m.r) / MC); cx <= Math.floor((m.x + m.r) / MC); cx++) for (let cz = Math.floor((m.z - m.r) / MC); cz <= Math.floor((m.z + m.r) / MC); cz++) {
+    const k = cx * 65536 + cz; let l = mouthCells.get(k); if (!l) mouthCells.set(k, l = []); l.push(m);
+  }
+  /** 0..1: how much a junction mouth paves (x, z) */
+  const mouthAt = (x, z) => { const l = mouthCells.get(Math.floor(x / MC) * 65536 + Math.floor(z / MC)); let c = 0; if (l) for (const m of l) { c = Math.max(c, mouthCover(m, x, z)); if (c >= 1) break; } return c; };
 
   // Protect sharp turns and mapped water, with 20 m transitions along the final
   // road geometry. Comparing before/after tangents catches symmetric bends too.
@@ -409,9 +467,21 @@ export function makeHighways(roads, ground, { avoid = [], water = () => null, le
       if (d <= r.style.lanes + pad) return 'asphalt';
       if (d <= r.style.half + pad) edge = 'dirt';
     }
-    return edge;
+    return mouths.length && mouthAt(x, z) > 0.5 ? 'asphalt' : edge;
   }
   const pavedAt = (x, z, pad = 0) => pavedSurfaceAt(x, z, pad) != null;
+  /** inside the lane paint of a paved road other than those in `except` (a junction mouth must not cover another road's lines) */
+  function inLanes(x, z, except = []) {
+    const c = Math.floor((x - x0) / CELL), rr = Math.floor((z - z0) / CELL);
+    if (c < 0 || rr < 0 || c >= NX || rr >= NZ) return false;
+    for (let k = start[rr * NX + c], e = start[rr * NX + c + 1]; k < e; k++) {
+      const r = list[segR[items[k]]]; if (r.kind === 'dirt' || except.includes(r)) continue;
+      const i = segI[items[k]], a = r.pts[i], b = r.pts[i + 1], dx = b.x - a.x, dz = b.z - a.z;
+      const t = Math.max(0, Math.min(1, ((x - a.x) * dx + (z - a.z) * dz) / (dx * dx + dz * dz || 1)));
+      if (Math.hypot(x - a.x - dx * t, z - a.z - dz * t) < r.style.lanes - 0.3) return true;
+    }
+    return false;
+  }
   /** True where this road meets a paved road that should carry through. */
   function higherRoadAt(x, z, road, pad = 0) {
     const c = Math.floor((x - x0) / CELL), rr = Math.floor((z - z0) / CELL);
@@ -512,6 +582,6 @@ export function makeHighways(roads, ground, { avoid = [], water = () => null, le
     return q.d <= q.road.style.lanes ? 'asphalt' : q.d <= q.road.style.half ? 'dirt' : null;
   }
   /** on (or within pad m of) a highway's paved width */
-  const isNear = (x, z, pad = 0) => { const q = near(x, z); return !!q && q.d <= q.road.style.half + pad; };
-  return { roads: list, junctions, network, kept, near, pavedAt, higherRoadAt, crossingDistance, blend, setFeatureHeight, setFeatureCutWeight, surfaceKey, isNear };
+  const isNear = (x, z, pad = 0) => { const q = near(x, z); return (!!q && q.d <= q.road.style.half + pad) || (mouths.length > 0 && mouthAt(x, z) > 0.3); };
+  return { roads: list, junctions, network, mouths, mouthAt, inLanes, kept, near, pavedAt, higherRoadAt, crossingDistance, blend, setFeatureHeight, setFeatureCutWeight, surfaceKey, isNear };
 }
