@@ -3,6 +3,12 @@
 **Standing rule (Chris, Nov 22):** whenever there is something ChatGPT should do or know (a task, a file to avoid, a finding, a decision), Claude adds it here in the same session, under "Open for ChatGPT" or "Coordination". Chris pastes this page into ChatGPT. When ChatGPT finishes a task, move it to "Done" (or delete it).
 Last updated: Nov 28, 2026 (start at "START HERE, CODEX" right below).
 
+## Note (Nov 29): Claude is reworking the farmland layout (Chris asked)
+Fields, farm tracks and canals are being rebuilt so they are laid out round the roads (`docs/WORLD_PLAN.md`, "Land layout"). Expect
+changes in `worlds/farmLayout.js`, `farmTexture.js`, `farmShader.js`, `farmSurface.js`, `farmYards.js`, `groundCover.js` and
+`cover.js`. L1 is done: in `worlds/county.js` the highways get their own keep-clear list (`bypass`, 70 m round the garage) and
+`roadsideGarage()` straightens CA-86 past the garage and joins CA-111 to it; `cover.js` has a square yard (`yardOut`).
+
 ## Note (Nov 29): Claude is reworking the paved roads (Chris asked)
 Codex's county road files now have Claude changes: `worlds/highways.js` (calls the new `worlds/roadNetwork.js` after grading; points carry `floor`; `level: false` option; paved roads bypass keep-clear discs with one smooth arc (`pushOut`), dirt roads keep the old `pushOutPoints`; junction mouths are paved in `pavedSurfaceAt`/`isNear`; `inLanes`), `worlds/County.jsx` HighwayRibbons (no crossing texture; draw order by `road.layer`; `road.hidden` stretches skipped), `worlds/county.js` (`roadStats`). Read `docs/WORLD_PLAN.md` "Roads" before touching roads.
 

@@ -14,15 +14,22 @@ import { farmDay } from '../game/farmDate.js';
 
 const VALLEY = REAL && border() ? makeValley(border().meta) : null;
 const G = SITES.garage;
+/** Walt's yard: the property and the customer lot in front of it (the garage faces +z), with a dirt margin. PROPOSAL size. */
+const YARD = { x0: G.x - 42, x1: G.x + 42, z0: G.z - 36, z1: G.z + 60 };
+/** metres from (x, z) out to the edge of Walt's yard (negative inside) */
+export function yardOut(x, z) {
+  const dx = Math.max(YARD.x0 - x, x - YARD.x1), dz = Math.max(YARD.z0 - z, z - YARD.z1);
+  return dx > 0 && dz > 0 ? Math.hypot(dx, dz) : Math.max(dx, dz);
+}
 
 /** 0..1: how much of (x, z) is farmland. Built and wild places of the home county keep their own ground, and the garage keeps a
- *  dirt yard with desert round it before the first field (PROPOSAL: fields start about 60 m out). */
+ *  square dirt yard: the fields come right up to it (PROPOSAL: a roadside garage among the fields, not a round clearing). */
 export function valleyAt(x, z) {
   if (!VALLEY) return 0;
   let v = VALLEY(x, z); if (!v) return 0;
   const m = biomeMasks(x, z);
   v *= 1 - Math.min(1, Math.max(m.town, m.pg, m.lake, m.canyon, m.dunes, m.bio) * 1.6);
-  v *= smooth(45, 80, Math.hypot(x - G.x, z - G.z));
+  v *= smooth(0, 10, yardOut(x, z));
   return v > 0.02 ? v : 0;
 }
 
@@ -53,8 +60,8 @@ function shoulderAt(x, z) {
 /** full cover at (x, z) for the grass layer. tree = 0..1 shade of a nearby tree (the caller knows the trees). */
 export function coverAt(x, z, tree = 0) {
   if (onCore(x, z) || builtAt(x, z) || claimAt(savedClaims(), x, z) || (valleyAt(x, z) > 0.5 && onShoulder(x, z, -2))) return EMPTY;
-  const dg = Math.hypot(x - G.x, z - G.z);
-  return coverFrom(x, z, { day: farmDay(), coastal: REAL ? border()?.coastalGrowth(x,z) : undefined, surface: surface(x, z).key, slope: slopeAt(x, z), valley: valleyAt(x, z), wash: washAt(x, z), shoulder: shoulderAt(x, z), tree, yard: dg < 60 ? smooth(60, 25, dg) : 0 });
+  const yo = yardOut(x, z);
+  return coverFrom(x, z, { day: farmDay(), coastal: REAL ? border()?.coastalGrowth(x,z) : undefined, surface: surface(x, z).key, slope: slopeAt(x, z), valley: valleyAt(x, z), wash: washAt(x, z), shoulder: shoulderAt(x, z), tree, yard: yo < 20 ? smooth(20, -10, yo) : 0 });
 }
 /** 0..1: how much of this spot the ground shader paints as farmland (terrain tiles: County.jsx). Slopes and built places stay as they are */
 export function farmGround(x, z, slope) {

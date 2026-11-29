@@ -217,6 +217,18 @@ function base(x, z) {
 /** ?realmap: the real ground, with the hand-built places levelled into it and dune ripples on the Algodones */
 const flatAt = b => BD.heightAt(b.x, b.z);
 const REAL_FLAT = REAL ? { town: flatAt(BIOMES.town), pg: flatAt(BIOMES.proving), lake: flatAt(BIOMES.lake), home: BD.heightAt(0, 0) } : null;
+/** PROPOSAL (Nov 29, Chris chose "C"): Walt's place is a roadside garage. Squeezed onto the map, CA-86 doubled back in a hairpin
+ *  right beside the yard where it meets CA-111. Now CA-86 runs straight past the west side of the garage, and CA-111 carries on
+ *  north past the east side and meets it at a T about 125 m behind the garage (the old hairpin's east-west stretch). */
+const nearPt = ([x, z], [a, b]) => Math.hypot(x - a, z - b) < 3;
+function roadsideGarage(roads) {
+  return roads.map(r => {
+    if (r.name === 'CA-86' && r.pts.some(p => nearPt(p, [2, -33]))) return { ...r, pts: r.pts.filter(p => !nearPt(p, [28, -126]) && !nearPt(p, [2, -33])) };
+    if (r.name === 'CA-111' && r.pts.length === 2 && nearPt(r.pts[1], [157, -129])) return { ...r, pts: [...r.pts, [28, -126], [-96, -126]] };
+    return r;
+  });
+}
+
 function realBase(x, z, grade = true) {
   const m = masks(x, z);
   let h = BD.heightAt(x, z) + (badlands?.heightAt(x, z) ?? 0);
@@ -305,7 +317,10 @@ if (REAL) {   // PROPOSAL: real highways bend round the built places (a bypass),
   }));
   badlands = makeBadlands(desertTrails, [...HWJ.roads, ...localPavement], BD, keep);
   const builtAt = typeof performance !== 'undefined' ? performance.now() : 0;
-  HW = makeHighways([...HWJ.roads, ...ramps, ...FEAT.trails.filter(t => Object.values(WATER_NAME).includes(t.name)), ...desertTrails, ...RACE.dirtRoads, ...TRAILJ.trails], realBase, { water: BD.waterAt, avoid: keep });
+  // the highways keep clear of the garage's yard and customer lot only (70 m), so they run right past it; everything else (trails,
+  // features, interchanges, roadside stops) still keeps the old room round it
+  const G0 = SITES.garage, bypass = [{ x: G0.x, z: G0.z, r: 70 }, ...keep.filter(k => Math.hypot(k.x - G0.x, k.z - G0.z) > 1)];
+  HW = makeHighways([...roadsideGarage(HWJ.roads), ...ramps, ...FEAT.trails.filter(t => Object.values(WATER_NAME).includes(t.name)), ...desertTrails, ...RACE.dirtRoads, ...TRAILJ.trails], realBase, { water: BD.waterAt, avoid: bypass });
   { const n = HW.network; Object.assign(roadStats, { ms: Math.round(performance.now() - builtAt), levelMs: Math.round(n.ms), junctions: n.clusters.length, mouths: HW.mouths.length, trimmed: n.trimmed, reached: n.reached, open: n.open, joined: n.joined, meetings: n.nodes.length, overlaps: n.overlaps.length, merged: n.merged, hidden: n.paved.filter(r => r.hidden?.length).length, moved: +n.moved.toFixed(2), steepest: n.paved.map(r => steepest(r)).reduce((m, q) => Math.max(m, q.g), 0).toFixed(3), spread: +n.spread.toFixed(3), spots: n.spots.length, steepBefore: n.steepBefore.map(q => `${q.road.name || q.road.kind} ${(q.g * 100).toFixed(0)}% at ${Math.round(q.x)},${Math.round(q.z)}`), steeper: n.steeper.map(q => `${q.road.name || q.road.kind} ${(q.before * 100).toFixed(0)}->${(q.after * 100).toFixed(0)}% at ${Math.round(q.x)},${Math.round(q.z)}`) }); }
   const roadOk = (x, z) => featOk(x, z) && !HW.pavedAt(x, z, 14);   // never on a paved road
   FEAT.items.push(...planRoadFeatures(HW.roads.filter(r => r.kind === 'dirt'), roadOk, FEAT.items.length));   // whoops and road jumps right on the dirt roads (the ribbons read the same height, so they ride over them)

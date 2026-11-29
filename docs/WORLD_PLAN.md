@@ -52,6 +52,26 @@ Order (PROPOSAL, one at a time):
 - **R3. Road ends:** no black blobs; pavement fades out properly; near misses join the road beside them. Done (below).
 - **R4. Smoother ground** beside and between roads (gentler cut and fill banks, no stretched-texture walls). Done (below).
 
+## Land layout (Chris, Nov 29): "roads, water, dirt roads take precedence; everything built off the roads"
+Chris: dirt roads run on top of the fields instead of between them; the fields should make sense round the roads (not cookie
+cutter) and leave room for the towns to grow. Asked "what is this line?": an irrigation canal from the field pattern, which ran
+straight into Walt's yard and faded out. Found in the code:
+- The fields are one fixed square grid (336 x 256 m blocks, `worlds/farmLayout.js`) that knows nothing about the roads; farm tracks
+  and canals run along every block edge, through the garage and up to highways, a few metres beside a parallel road.
+- About 7 km of dirt road crosses farmland: race-course legs (MDR Plaster City and The Flats loops) and wild trails (a forest trail
+  with pine trees, a hill climb) that were placed without knowing it is farmland.
+
+Order (PROPOSAL, one at a time):
+- **L1. Roadside garage** (Chris chose "C"): the highways pass right by Walt's place. Done (below).
+- **L2. Fields built from the roads:** roads, canals and built places come first; the land between them is cut into blocks and
+  the fields are laid out along the roads round each block. Dirt roads become field edges; farm tracks meet roads at a T; whole
+  fields at the valley's edge (no blobs); farmsteads face a road; towns can take over blocks later.
+- **L3. Dirt roads that belong:** no forest or hill-climb trails in the fields; race legs through farmland follow field edges.
+  Water crossings stay exactly as they are.
+- **L4. Water first:** canals start at a main canal or river and end at the fields they water; rivers get banks; nothing runs
+  into a yard.
+- **L5. Built off the roads:** stores and gas stations get square lots with a driveway (no round pads); buildings line the street.
+
 ## Rules
 - No invented lore; made-up names are PROPOSALs for Chris. `docs/CANON.md` is locked. No real brands.
 - Every dirt road stays drivable by Chris's car and race vehicles; nothing solid within 5 m of a road (`onShoulder` in `worlds/cover.js`). No road through a field.
@@ -86,6 +106,14 @@ Order (PROPOSAL, one at a time):
 - Paved roads that crossed another road and ran on a little way to nothing are cut back to the junction (now T-junctions with R2 corners); short loose stubs are dropped (13 in all, e.g. the Mex 1D stub at Tijuana, CA-67 past I-8, Mex 3 past Mex 1D). Two ends that stopped 75 m short of each other (AZ-587, AZ-87) now join.
 - Paved roads that really end (19, e.g. I-8 at the San Diego coast, CA-111 south-east of Walt's garage, Mex 15 in the desert) fade out over their last 30 m into packed dirt: no square end, no black blob. The ground past the tip is no longer painted as asphalt or kept at the road's grade; the last 24 m drive as packed dirt.
 - Loose paved ends: 32 before, 19 after (all real ends). Water crossings unchanged; road build 3.6 s.
+
+### L1. Roadside garage (Nov 29)
+- The highways keep clear of the yard and customer lot only (70 m from the garage, was a 260 m circle). Trails, features and
+  roadside stops keep the old room, so nothing else moved (all 16 water crossings identical).
+- CA-86 used to double back in a hairpin right beside the yard (the map squeezes Brawley's streets into 100 m). It now runs
+  straight past the west side, about 80 m from the garage. CA-111 carries on north past the east side and meets CA-86 at a T
+  125 m behind the garage, so it no longer stops in a field (free paved ends 19 -> 18).
+- The yard is a square of dirt with the fields right up to it, not a round sand clearing. The canals still run into it: L2.
 
 ### R4. Smoother ground beside and between roads (Nov 29)
 - Two paved roads side by side at different heights (e.g. Mex 1D above Mex 1 at Rosarito, 16 m apart) met in a sheer wall at the upper road's edge. Now each paved road's bank reaches as far as the drop to the other needs, and the ground between ramps evenly from one edge to the other; each road keeps its own grade on its surface. A lone paved road and the dirt roads blend exactly as before.
