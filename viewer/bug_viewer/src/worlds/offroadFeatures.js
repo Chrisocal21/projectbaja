@@ -109,8 +109,16 @@ export function footprint(it) {
 }
 
 // ---- planning: spots beside the roads ----
+/** points every `step` m along a polyline [[x, z], ...] (both ends included) */
+function alongEvery(pts, step) {
+  const out = [pts[0]];
+  for (let i = 1; i < pts.length; i++) { const [ax, az] = pts[i - 1], [bx, bz] = pts[i], n = Math.max(1, Math.ceil(Math.hypot(bx - ax, bz - az) / step)); for (let j = 1; j <= n; j++) out.push([ax + (bx - ax) * j / n, az + (bz - az) * j / n]); }
+  return out;
+}
 /** roads: [{ kind, pts: [[x, z], ...] }]; returns { items: [...], trails: [{ name, kind: 'dirt', pts }] } */
-export function planFeatures(roads, okSpot = () => true, okWild = okSpot) {   // okWild: the (looser) ground test for the trail kinds, which can climb and wind over some slope
+/** okWild: the (looser) ground test for the trail kinds, which can climb and wind over some slope. okTrail: where a trail may run (not
+ *  through the fields): a trail kind whose trail fails it is dropped, except a river, which stays as water with no trail to it. */
+export function planFeatures(roads, okSpot = () => true, okWild = okSpot, okTrail = () => true) {
   const items = [], trails = [];
   roads.forEach((road, ri) => {
     if (!road.pts || road.pts.length < 2 || road.kind === 'ramp') return;
@@ -131,8 +139,13 @@ export function planFeatures(roads, okSpot = () => true, okWild = okSpot) {   //
         else if (r >= 0.72) { wild = planWild(r < 0.78 ? 'ford' : r < 0.84 ? 'climb' : r < 0.95 ? 'forest' : 'river', px, pz, nx, nz, tx, tz, k); it = wild.item; }
         else { const far = 220 + hash(k, 8) * 260; it = { kind: 'track', x: px + nx * far, z: pz + nz * far, h: along + (hash(k, 9) - 0.5) * 1.2, S: 90 + hash(k, 5) * 50, R: 24 + hash(k, 6) * 6, B: 1.3 + hash(k, 7) * 0.5, lam: 16, A: 0.3 + hash(k, 10) * 0.18, H: 1.15 + hash(k, 11) * 0.4 }; }
         if (!it || !footprint(it).every(p => (wild && !p.creek ? okWild : okSpot)(p.x, p.z))) continue;
-        if (wild) { items.push(Object.assign(it, { id: items.length })); const entry = line.at(line.distance[i] + at - 60);
-          trails.push({ ...wild.trail, parentRoad: ri, pavedEnds: [0], pts: [[entry.x, entry.z], ...wild.trail.pts.slice(1)] }); continue; }
+        if (wild) {
+          const entry = line.at(line.distance[i] + at - 60), tpts = [[entry.x, entry.z], ...wild.trail.pts.slice(1)], trailOk = alongEvery(tpts, 20).every(q => okTrail(q[0], q[1]));
+          if (!trailOk && it.kind !== 'river') continue;
+          items.push(Object.assign(it, { id: items.length }));
+          if (trailOk) trails.push({ ...wild.trail, parentRoad: ri, pavedEnds: [0], pts: tpts });
+          continue;
+        }
         it.id = items.length;
         items.push(it);
         if (it.kind === 'track' || hash(k, 12) < 0.3) {   // a dirt trail from the road to it

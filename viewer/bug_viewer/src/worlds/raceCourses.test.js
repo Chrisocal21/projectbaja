@@ -88,3 +88,19 @@ test('named races say where they start and finish', () => {
   const b = RACE_COURSES.find(c => c.id === 'score-b1000'); assert.equal(b.from, 'Ensenada'); assert.equal(b.to, 'La Paz');
   assert.equal(RACE_COURSES.find(c => c.id === 'score-sf250').from, 'San Felipe');
 });
+
+test('a race loop keeps out of the farmland: courses clear of it are unchanged, one that lands on it slides off and is never routed through it', () => {
+  const before = buildRaceCourses({ meta, ground: flat, roads: [] });
+  const fl = before.courses.find(c => c.id === 'mdr-flats'), pc = before.courses.find(c => c.id === 'mdr-plaster-city');
+  const cx = fl.line[0][0] + 900, cz = fl.line[0][1], field = (x, z) => Math.hypot(x - cx, z - cz) < 1500;   // a round field over the Flats loop's start
+  const after = buildRaceCourses({ meta, ground: flat, roads: [], keepOut: field, fence: (x, z) => Math.hypot(x - cx, z - cz) < 1650 });
+  const fl2 = after.courses.find(c => c.id === 'mdr-flats');
+  assert.ok(fl2, 'the Flats loop still exists');
+  const inside = after.dirtRoads.filter(d => d.course === 'mdr-flats').flatMap(d => d.pts).filter(([x, z]) => field(x, z));
+  assert.equal(inside.length, 0, 'no point in the field');
+  for (let i = 1; i < fl2.line.length; i++) for (let t = 0; t <= 1; t += 0.05) assert.ok(!field(fl2.line[i - 1][0] + (fl2.line[i][0] - fl2.line[i - 1][0]) * t, fl2.line[i - 1][1] + (fl2.line[i][1] - fl2.line[i - 1][1]) * t), 'no leg crosses the field');
+  assert.ok(fl2.dirtLength > fl.dirtLength * 0.7, 'kept about its size: ' + Math.round(fl2.dirtLength));
+  const oc = after.courses.find(c => c.id === 'mdr-ocotillo'), oc0 = before.courses.find(c => c.id === 'mdr-ocotillo');
+  if (!oc0.line.some(([x, z]) => Math.hypot(x - cx, z - cz) < 2500)) assert.deepEqual(oc.line, oc0.line, 'a loop far from the field is routed exactly as before');
+  void pc;
+});

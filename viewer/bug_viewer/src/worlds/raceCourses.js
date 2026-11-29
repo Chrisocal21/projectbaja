@@ -150,37 +150,68 @@ export function routeEasy(ground, a, b, opts = {}) {
  * Returns { courses: [{ ...course, pts: [{ x, z, mode }], line: [[x, z]] (the whole route), start: { x, z, h }, finish: { x, z }, dirtLength, pavedLength }], dirtRoads: [{ name, kind: 'dirt', pts }] }
  */
 export function buildRaceCourses(env, courses = RACE_COURSES) {
-  const { meta, ground, roads = [] } = env, paved = roads.filter(r => r.kind === 'major' || r.kind === 'secondary');
+  const { meta, roads = [], keepOut, fence = keepOut, wet = () => false } = env, paved = roads.filter(r => r.kind === 'major' || r.kind === 'secondary');
+  // keepOut(x, z): ground a dirt leg may not cross (the farmland); fence(x, z): the same with a margin round it. An MDR loop is spread
+  // less (down to its real size) until no waypoint lands on it; a waypoint still on it moves to the nearest ground outside the fence.
+  // Legs that stay out of it are routed exactly as before; only a leg that would cross it is routed again round it.
+  const ground = env.ground, fenced = keepOut ? { ...ground, waterAt: (x, z) => (fence(x, z) ? 0 : ground.waterAt(x, z)) } : ground;
+  const fencedDry = { ...fenced, waterAt: (x, z) => (wet(x, z) ? 0 : fenced.waterAt(x, z)) };   // wet(x, z): rivers a moved loop keeps out of
+  const crosses = route => keepOut && route.some((p, i) => i && [0.25, 0.5, 0.75, 1].some(t => keepOut(route[i - 1][0] + (p[0] - route[i - 1][0]) * t, route[i - 1][1] + (p[1] - route[i - 1][1]) * t)));
+  const outside = q => {
+    if (!keepOut || !fence(q.x, q.z)) return q;
+    for (let r = 100; r <= 6000; r += 100) for (let k = 0; k < 24; k++) {
+      const a = k / 24 * Math.PI * 2, x = q.x + Math.sin(a) * r, z = q.z + Math.cos(a) * r;
+      if (!fence(x, z) && ground.waterAt(x, z) == null) return { ...q, x, z, moved: true };
+    }
+    return q;
+  };
   const out = [], dirtRoads = [];
   for (const c of courses) {
     const list = c.kind === 'loop' && c.series === 'MDR' ? [...c.pts, [c.pts[0][0], c.pts[0][1], 'D']] : c.pts;   // an MDR loop closes itself
-    const raw = list.map(([lat, lon, mode]) => ({ ...projectPlace(lat, lon, meta), mode: mode || null })), sp = c.spread || 1, o0 = raw[0];
-    const wp = raw.map(q => ({ ...q, x: o0.x + (q.x - o0.x) * sp, z: o0.z + (q.z - o0.z) * sp }));
-    const line = [[wp[0].x, wp[0].z]], firstDirt = dirtRoads.length; let dirt = 0, pavedLen = 0, complete = true;
-    for (let k = 0; k < wp.length - 1; k++) {
-      const a = wp[k], q = wp[k + 1], leg = q.mode;
-      if (leg === 'D') {
-        const sa = (list[k][2] === 'P' || (k === 0 && c.series === 'SCORE')) ? nearestOnRoads(a, paved, 4000) : null, sb = nearestOnRoads(q, paved, 4000);   // a dirt leg that starts or ends at a paved stretch joins the real road
-        const from = sa ? { x: sa.x, z: sa.z } : a, to = (c.series === 'SCORE' && (list[k + 2]?.[2] === 'P' || k + 1 === list.length - 1)) && sb ? { x: sb.x, z: sb.z } : q;
-        const route = routeEasy(ground, from, to);
-        if (!route || route.length < 2) { complete = false; break; }
-        dirtRoads.push({ name: `${c.name} (dirt)`, kind: 'dirt', course: c.id, pts: route });
+    const raw = list.map(([lat, lon, mode]) => ({ ...projectPlace(lat, lon, meta), mode: mode || null })), o0 = raw[0];
+    const spreadBy = sp => raw.map(q => ({ ...q, x: o0.x + (q.x - o0.x) * sp, z: o0.z + (q.z - o0.z) * sp }));
+    // A loop that lands on the farmland slides the shortest way off it at full size (it keeps its length), to the first spot where every
+    // leg can be routed round the fields and the rivers; failing that, the nearest spot with river fords allowed; then spread less.
+    const clearOf = list => list.every(q => !fence(q.x, q.z) && !wet(q.x, q.z) && ground.waterAt(q.x, q.z) == null);
+    const full = spreadBy(c.spread || 1), tries = [];
+    if (keepOut && full.some(q => fence(q.x, q.z))) {
+      for (let d = 250; d <= 4000 && tries.length < 6; d += 250) for (let k = 0; k < 16 && tries.length < 6; k++) {
+        const a = k / 16 * Math.PI * 2, slid = full.map(q => ({ ...q, x: q.x + Math.sin(a) * d, z: q.z + Math.cos(a) * d }));
+        if (clearOf(slid)) tries.push({ wp: slid, dry: true });
+      }
+      if (tries.length) tries.push({ ...tries[0], dry: false });
+      for (let sp = (c.spread || 1) - 0.25; sp >= 1; sp -= 0.25) if (clearOf(spreadBy(sp))) { tries.push({ wp: spreadBy(sp), dry: false }); break; }
+      tries.push({ wp: spreadBy(1).map(outside), dry: false });
+    } else tries.push({ wp: full, plain: true });
+    for (const { wp, dry, plain } of tries) {
+      const line = [[wp[0].x, wp[0].z]], firstDirt = dirtRoads.length; let dirt = 0, pavedLen = 0, complete = true;
+      for (let k = 0; k < wp.length - 1; k++) {
+        const a = wp[k], q = wp[k + 1], leg = q.mode;
+        if (leg === 'D') {
+          const sa = (list[k][2] === 'P' || (k === 0 && c.series === 'SCORE')) ? nearestOnRoads(a, paved, 4000) : null, sb = nearestOnRoads(q, paved, 4000);   // a dirt leg that starts or ends at a paved stretch joins the real road
+          const from = sa ? { x: sa.x, z: sa.z } : a, to = (c.series === 'SCORE' && (list[k + 2]?.[2] === 'P' || k + 1 === list.length - 1)) && sb ? { x: sb.x, z: sb.z } : q;
+          let route = plain ? routeEasy(ground, from, to) : null;   // a course clear of the farmland is routed exactly as before
+          if (!route || crosses(route)) route = routeEasy(dry ? fencedDry : fenced, from, to, { margin: 3 });
+          if (!route || route.length < 2) { complete = false; break; }
+          dirtRoads.push({ name: `${c.name} (dirt)`, kind: 'dirt', course: c.id, pts: route });
+          if (k === 0) line[0] = route[0];
+          else if (hyp(line.at(-1)[0] - route[0][0], line.at(-1)[1] - route[0][1]) > 1) line.push(route[0]);
+          line.push(...route.slice(1));
+          dirt += route.reduce((s, p, i) => (i ? s + hyp(p[0] - route[i - 1][0], p[1] - route[i - 1][1]) : 0), 0);
+          continue;
+        }
+        const route = paved.length ? pavedLeg(a, q, paved) : [[a.x, a.z], [q.x, q.z]];
+        if (!route) { complete = false; break; }
         if (k === 0) line[0] = route[0];
         else if (hyp(line.at(-1)[0] - route[0][0], line.at(-1)[1] - route[0][1]) > 1) line.push(route[0]);
         line.push(...route.slice(1));
-        dirt += route.reduce((s, p, i) => (i ? s + hyp(p[0] - route[i - 1][0], p[1] - route[i - 1][1]) : 0), 0);
-        continue;
+        pavedLen += route.reduce((s, p, i) => (i ? s + hyp(p[0] - route[i - 1][0], p[1] - route[i - 1][1]) : 0), 0);
       }
-      const route = paved.length ? pavedLeg(a, q, paved) : [[a.x, a.z], [q.x, q.z]];
-      if (!route) { complete = false; break; }
-      if (k === 0) line[0] = route[0];
-      else if (hyp(line.at(-1)[0] - route[0][0], line.at(-1)[1] - route[0][1]) > 1) line.push(route[0]);
-      line.push(...route.slice(1));
-      pavedLen += route.reduce((s, p, i) => (i ? s + hyp(p[0] - route[i - 1][0], p[1] - route[i - 1][1]) : 0), 0);
+      if (!complete) { dirtRoads.length = firstDirt; continue; }
+      const [s0, s1] = [line[0], line[Math.min(3, line.length - 1)]];
+      out.push({ ...c, pts: wp, line, start: { x: s0[0], z: s0[1], h: Math.atan2(s1[0] - s0[0], s1[1] - s0[1]) }, finish: { x: line.at(-1)[0], z: line.at(-1)[1] }, dirtLength: dirt, pavedLength: pavedLen });
+      break;
     }
-    if (!complete) { dirtRoads.length = firstDirt; continue; }
-    const [s0, s1] = [line[0], line[Math.min(3, line.length - 1)]];
-    out.push({ ...c, pts: wp, line, start: { x: s0[0], z: s0[1], h: Math.atan2(s1[0] - s0[0], s1[1] - s0[1]) }, finish: { x: line.at(-1)[0], z: line.at(-1)[1] }, dirtLength: dirt, pavedLength: pavedLen });
   }
   return { courses: out, dirtRoads };
 }

@@ -72,6 +72,22 @@ Order (PROPOSAL, one at a time):
   into a yard.
 - **L5. Built off the roads:** stores and gas stations get square lots with a driveway (no round pads); buildings line the street.
 
+## Dirt roads reset (Chris, Nov 29): "these trails, dirt roads, tracks need to be reset ... they look first thought, not finalized"
+Measured (garage to El Centro and the whole valley): about 8 km of dirt road ran through the farmland from systems that never knew
+it was farmland: forest trails with pine rows (2.5 km), MDR Plaster City and The Flats race legs spread 3x over the valley (3.8 km),
+a desert wash and shelf trail, a hill climb, a river ford trail; 42 roadside whoops and jumps sat in fields. On top of that the
+old Baja County roads are still drawn on the real map: Old Mill Rd (a wavy gravel road east-west across all the fields in front of
+the garage), Lakebed Rd (diagonal, to where the old lake was), Canyon Rd (curving south past El Centro), the Hollis farm lane and
+"Highway 9" (a made-up north-south highway at x 800).
+
+Order (PROPOSAL, one at a time):
+- **D1. Clear the fields.** Race legs, desert trails, trail features and jumps keep out of the farmland. Done (below).
+- **D2. The hand-built roads belong.** On the real map the old county roads become straight roads that run along field edges and
+  meet the real roads at a T; each built place (Walt's, Dry Wells, Hollis farm, the warehouse, the Proving Grounds) keeps a road in.
+- **D3. One dirt road look.** Farm tracks, trails and the hand-built dirt roads share one look: a packed crown with two wheel
+  tracks, a crisp edge, a weedy verge (not a pale blurred band), and a proper mouth where they meet pavement.
+- **D4. Desert trails tidy:** ends that stop at nothing, loops that double back, teardrop dead ends.
+
 ## Rules
 - No invented lore; made-up names are PROPOSALs for Chris. `docs/CANON.md` is locked. No real brands.
 - Every dirt road stays drivable by Chris's car and race vehicles; nothing solid within 5 m of a road (`onShoulder` in `worlds/cover.js`). No road through a field.
@@ -79,6 +95,23 @@ Order (PROPOSAL, one at a time):
 - Measure frame rate at the same spot before and after each piece.
 
 ## Done
+### D1. Clear the fields (Nov 29)
+- Farmland here is the valley outline (`groundCover.js` makeValley), with a margin. Nothing below changes away from the farmland.
+- **Race loops:** a loop whose waypoints land on the farmland slides the shortest way off it at full size, to the first spot where
+  every leg routes round the fields and the rivers (`raceCourses.js` keepOut / fence / wet). Plaster City now 9.4 km (was 5.9,
+  2.3 km of it in fields), The Flats 3.9 km (was 3.7, 1.6 in fields), both west of the farmland. Ocotillo and the SCORE races are
+  routed exactly as before.
+- **Trail features** (`offroadFeatures.js` planFeatures okTrail): no forest, hill-climb or creek-ford trail whose trail would cross
+  the farmland (5 forest, 1 hill climb, 1 ford gone); a river there stays as water with no trail to it. Whoops, jumps, berms and
+  mini tracks keep out too (42 gone from fields).
+- **Desert loops** (`regionalRoads.js` keepOut): a wash/shelf loop that would cross the farmland is left out but keeps its place,
+  so every other loop is exactly where it was (1 wash + 1 shelf gone).
+- Dirt road in the farmland from these: 8.1 km before, 0 after. The farm tracks are now the only dirt roads in the fields (plus
+  the old county roads: D2).
+- **Water crossings:** 16 before, 13 after. The 11 far away are identical; Ocotillo's river ford and Canyon Rd's are the same
+  crossings. Gone: two forest trails fording the river south of El Centro (1.1 and 0.9 m deep, in fields) and one creek ford at the
+  farmland's edge (0.27 m, at -120, 1506). No new crossings.
+
 ### A. Fix what looks broken (Nov 28)
 - **Black signs:** the dark backs of the "Walt's Garage" signs. Now weathered wood with two battens (`worlds/RoadSigns.jsx`).
 - **Floating boulder:** a large rock in a plowed field. Rocks and cacti are now cleared from farmland (131 and 141 removed), and rocks are bedded on the lowest ground under them (`siteData.js`, `Desert.jsx`).

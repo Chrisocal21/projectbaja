@@ -20,7 +20,7 @@ export function roadStations(pts) {
 
 // Long turnouts leave the highway at a shallow angle, traverse a wash, then
 // rejoin downstream. Each valley has a lower route and an alternate shelf trail.
-export function regionalDirtRoads(roads, border, avoid = [], { maxLoops = Infinity, spacing = 0 } = {}) {
+export function regionalDirtRoads(roads, border, avoid = [], { maxLoops = Infinity, spacing = 0, keepOut = () => false } = {}) {   // keepOut(x, z): ground no trail may cross (the farmland)
   const out = [], bounds = border.bounds;
   const clear = (x, z, pad = 0) => x > bounds.x0 + pad && x < bounds.x1 - pad && z > bounds.z0 + pad && z < bounds.z1 - pad
     && border.waterAt(x, z) == null && !avoid.some(p => Math.hypot(x - p.x, z - p.z) < p.r + 90 + pad);
@@ -70,6 +70,8 @@ export function regionalDirtRoads(roads, border, avoid = [], { maxLoops = Infini
         if (centers.some(p => Math.hypot(center[0]-p[0], center[1]-p[1]) < spacing)) continue;
         if (!passable(pts) || !passable(shelf)) continue;
         centers.push(center);
+        // a loop that would cross the farmland is left out, but keeps its place, so every other loop stays exactly where it was
+        if ([...pts, ...shelf].some(([x, z]) => keepOut(x, z))) break;
         const wash = { name: 'Desert wash trail', kind: 'dirt', pts, pavedEnds: [0, 1], parentRoad: ri };
         out.push(wash);
         out.push({ name: 'Badlands shelf trail', kind: 'dirt', pts: shelf, joins: wash });

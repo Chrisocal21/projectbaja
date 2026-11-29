@@ -25,6 +25,7 @@ import { tableHeight, planFeatures, planRoadFeatures, planHighwayFeatures, build
 const ringMetric = REAL ? () => 0 : ringMetric0;   // the real map has real mountains: no made-up rim
 export { DRIVE as DRIVE_BOUNDS };
 import { softKind } from './softGround.js';
+import { makeValley } from './groundCover.js';
 import { SURFACES, SID, smooth, clamp, makePath, createRaster, toWorld, offsetPts, boxBlur } from './kit.js';
 export { SURFACES, toWorld };
 
@@ -306,12 +307,18 @@ if (REAL) {   // PROPOSAL: real highways bend round the built places (a bypass),
   const visualJunctions = showRamps ? jn : buildJunctions(HWJ.roads, BD.bounds, { atGrade: true });
   const ramps = jn.ramps.filter(r => (showRamps || r.tag === 'interstate') && clear({ x: r.pts[0][0], z: r.pts[0][1] }) && clear({ x: r.pts[r.pts.length - 1][0], z: r.pts[r.pts.length - 1][1] }));
   JN = { ...visualJunctions, ramps, furniture: visualJunctions.furniture.filter(f => clear(f)) };
-  RACE = buildRaceCourses({ meta: BD.meta, ground: BD, roads: HWJ.roads });   // their dirt legs become real roads, graded and drawn like any other
-  const featOk = (x, z) => BD.waterAt(x, z) == null && !keep.some(k => Math.hypot(x - k.x, z - k.z) < k.r + 60) && Math.abs(BD.heightAt(x + 8, z) - BD.heightAt(x - 8, z)) < 0.9 && Math.abs(BD.heightAt(x, z + 8) - BD.heightAt(x, z - 8)) < 0.9;   // dry, off the built places, on near-flat ground (under 3.5 degrees)
+  // The farmland (the valley outline, worlds/groundCover.js) is laid out from the roads already there (worlds/landLayout.js): its own
+  // dirt roads are the farm tracks along the field edges. Race legs, desert trails and off-road features keep out of it, with a margin.
+  const VAL = makeValley(BD.meta), farmland = (x, z, pad = 0) => VAL(x, z) > 0 || (pad > 0 && [[1, 0], [-1, 0], [0, 1], [0, -1], [0.7, 0.7], [-0.7, 0.7], [0.7, -0.7], [-0.7, -0.7]].some(([dx, dz]) => VAL(x + dx * pad, z + dz * pad) > 0));
+  const featOk = (x, z) => BD.waterAt(x, z) == null && !farmland(x, z, 30) && !keep.some(k => Math.hypot(x - k.x, z - k.z) < k.r + 60) && Math.abs(BD.heightAt(x + 8, z) - BD.heightAt(x - 8, z)) < 0.9 && Math.abs(BD.heightAt(x, z + 8) - BD.heightAt(x, z - 8)) < 0.9;   // dry, off the built places, on near-flat ground (under 3.5 degrees)
   const wildOk = (x, z) => BD.waterAt(x, z) == null && !keep.some(k => Math.hypot(x - k.x, z - k.z) < k.r + 60) && Math.abs(BD.heightAt(x + 8, z) - BD.heightAt(x - 8, z)) < 2.2 && Math.abs(BD.heightAt(x, z + 8) - BD.heightAt(x, z - 8)) < 2.2;   // trails, rivers and forests may wind over gentle slopes (under about 8 degrees)
-  FEAT = planFeatures(HWJ.roads, featOk, wildOk);
+  FEAT = planFeatures(HWJ.roads, featOk, wildOk, (x, z) => !farmland(x, z, 30));
+  // a race loop moved off the farmland also keeps out of the planned rivers (it would otherwise ford one that is over a metre deep)
+  const rivers = FEAT.items.filter(it => it.kind === 'river').flatMap(it => it.creeks.flatMap(c => c.pts.slice(1).map((q, i) => ({ ax: c.pts[i][0], az: c.pts[i][1], bx: q[0], bz: q[1], r: c.hw * 2.6 + 130 }))));
+  const nearRiver = (x, z) => rivers.some(g => { const dx = g.bx - g.ax, dz = g.bz - g.az, t = Math.max(0, Math.min(1, ((x - g.ax) * dx + (z - g.az) * dz) / (dx * dx + dz * dz || 1))); return Math.hypot(g.ax + dx * t - x, g.az + dz * t - z) < g.r; });
+  RACE = buildRaceCourses({ meta: BD.meta, ground: BD, roads: HWJ.roads, keepOut: (x, z) => farmland(x, z), fence: (x, z) => farmland(x, z, 150), wet: nearRiver });   // their dirt legs become real roads, graded and drawn like any other
   { const side = planHighwayFeatures(HWJ.roads, featOk, FEAT.items.length); FEAT.items.push(...side.items); }   // jumps and whoop strips right beside the paved highways (their little dirt loops are gone: the long trails below are the dirt roads)
-  const desertTrails = regionalDirtRoads(HWJ.roads, BD, keep, { maxLoops: 36, spacing: 3400 });
+  const desertTrails = regionalDirtRoads(HWJ.roads, BD, keep, { maxLoops: 36, spacing: 3400, keepOut: (x, z) => farmland(x, z, 60) });
   const localPavement = ROADS.filter(r => r.kind === 'street' || r.kind === 'highway').map(r => ({
     kind: r.kind, pts: r.path.pts.filter((_, i, pts) => i % 16 === 0 || i === pts.length - 1).map(p => [p.x, p.z]),
   }));

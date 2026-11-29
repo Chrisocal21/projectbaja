@@ -112,3 +112,12 @@ test('a creek crossing reserves the whole landing even when the jump is planned 
     assert.equal(field.heightAt(deck.x, deck.z), 0);
   }
 });
+
+test('okTrail: no trail kind is planned whose trail would cross it, except a river, which stays as water with no trail', () => {
+  const roads = [road, { kind: 'major', pts: [[0, 3000], [6000, 3000]] }];
+  const all = planFeatures(roads), none = planFeatures(roads, () => true, () => true, () => false);
+  assert.ok(all.items.some(i => i.kind === 'forest') && all.trails.length > 3);
+  assert.deepEqual(new Set(none.items.filter(i => ['ford', 'climb', 'forest', 'river'].includes(i.kind)).map(i => i.kind)), new Set(['river']));
+  assert.equal(none.trails.filter(t => t.pts && ['Creek crossing trail', 'Hill climb trail', 'Forest trail', 'River ford trail'].includes(t.name)).length, 0);
+  assert.equal(none.items.filter(i => i.kind === 'river').length, all.items.filter(i => i.kind === 'river').length, 'every river kept');
+});
