@@ -10,6 +10,8 @@ import { BLOCK, blockAt, parcelRect, farmAt } from './farmLayout.js';
 import { cropState } from './farmCrops.js';
 import { yardItems, footprint } from './farmYards.js';
 import { farmDay } from '../game/farmDate.js';
+import { savedClaims, claimsVersion } from '../game/claims.js';
+import { claimAt } from './landClaims.js';
 import { TRUNKS } from './biomes/trunks.js';
 
 const SITE_CLEAR = 130;   // m: no farm buildings or orchards this close to the edge of one of the game's own places
@@ -62,7 +64,7 @@ function shapes() {
 const CAP = { house: 60, barn: 60, hayshed: 90, bins: 60, tank: 60, tractor: 60, trailer: 60, stack: 120, culvert: 60, shade: 120, bale: 700, citrus: 2600, palm: 1400 };
 
 /** open farm ground: inside the valley, clear of roads and of the game's own places */
-const open = (x, z, r = 0) => valleyAt(x, z) > 0.7 && !builtAt(x, z) && !Object.values(SITES).some(s => Math.hypot(x - s.x, z - s.z) < s.r + SITE_CLEAR) && [[0, 0], [r, 0], [-r, 0], [0, r], [0, -r]].every(([dx, dz]) => !onCore(x + dx, z + dz));
+const open = (x, z, r = 0) => valleyAt(x, z) > 0.7 && !builtAt(x, z) && !claimAt(savedClaims(), x, z, r + 2) && !Object.values(SITES).some(s => Math.hypot(x - s.x, z - s.z) < s.r + SITE_CLEAR) && [[0, 0], [r, 0], [-r, 0], [0, r], [0, -r]].every(([dx, dz]) => !onCore(x + dx, z + dz));
 
 /** everything standing in one block, worked out once: buildings and shades never change, orchard trees neither */
 function blockScenery(bx, bz) {
@@ -101,7 +103,7 @@ function balesNear(px, pz, day) {
 }
 
 export default function FarmScenery() {
-  const { camera } = useThree(), group = useRef(), last = useRef(null), cache = useRef(new Map());
+  const { camera } = useThree(), group = useRef(), last = useRef(null), cache = useRef(new Map()), claimed = useRef(claimsVersion());
   const sets = useMemo(() => {
     const material = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, flatShading: true });
     return Object.fromEntries(Object.entries(shapes()).map(([k, g]) => {
@@ -115,7 +117,9 @@ export default function FarmScenery() {
   const dummy = useMemo(() => new THREE.Object3D(), []);
   useFrame(() => {
     const px = camera.position.x, pz = camera.position.z, day = farmDay(), l = last.current;
-    if (l && l.day === day && Math.hypot(px - l.x, pz - l.z) < MOVE) return;
+    const claims = claimsVersion();
+    if (claims !== claimed.current) { claimed.current = claims; cache.current.clear(); }   // newly saved land: farm things move off it
+    else if (l && l.day === day && Math.hypot(px - l.x, pz - l.z) < MOVE) return;
     const blocks = [], reach = FAR + BLOCK.w;
     for (let bx = Math.floor((px - reach) / BLOCK.w); bx <= Math.floor((px + reach) / BLOCK.w); bx++) for (let bz = Math.floor((pz - reach) / BLOCK.d); bz <= Math.floor((pz + reach) / BLOCK.d); bz++) {
       const dist = Math.hypot((bx + 0.5) * BLOCK.w - px, (bz + 0.5) * BLOCK.d - pz); if (dist < reach) blocks.push({ bx, bz, dist });

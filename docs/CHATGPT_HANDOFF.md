@@ -9,6 +9,9 @@ Claude reviewed and committed your controller rumble and grip-aware steering lim
 ## Valley farms (Nov 28): DONE by Claude after Codex ran out of tokens. Do not redo
 Chris's request for believable El Centro fields, farm buildings and year-round growth is built and in the game. Files: `worlds/farmLayout.js` (blocks, parcels, tracks, canals), `farmCrops.js` (crop calendar), `farmShader.js` + `farmTexture.js` + `FarmGroundUpdater.jsx` (ground drawing), `farmYards.js` + `FarmScenery.jsx` (buildings, orchards, bales), `game/farmDate.js`. Look at another month with `?month=1..12` or Admin > Farm season. **Art you could improve later:** the farm buildings, tractor, trees and bales are simple shapes made in code; GLB replacements in the same sizes as `BUILDINGS` in `farmYards.js` would drop in. Ask before editing these files.
 
+## Land claims (Nov 28): where new buildings go
+Chris marks land for future buildings in the game: fly, press **J** to show claims, **Enter** stakes one (H type, comma / period size, Backspace removes, **O** copies the list). Colours: yellow = saved by Chris, orange = roadside barn / junkyard / off-road store still wearing a stand-in building (your art job), blue = place in use, green = Walt's yard. **When Chris pastes you a claim list** (`name | width x depth m | x, z`), that is the footprint to design for; don't build outside it. Chris's staked claims live only in his browser until someone adds them to `SAVED_CLAIMS` in `worlds/landClaims.js` (Claude does that when Chris pastes the list). Farm buildings, orchards and bales stay off claimed land by themselves.
+
 ## START HERE (morning of Nov 28)
 **All your Nov 26-27 jobs passed Claude's review and are pushed:** logos removed, separate wheels on 13 vehicles, the 3 bug kit parts, shop sounds, and the dark Classic front arches (your second fix). Thank you. Claude has wired the four pickups into the Classifieds and will add the kit parts to the shops.
 

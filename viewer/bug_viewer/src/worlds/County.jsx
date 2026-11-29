@@ -41,6 +41,7 @@ import { DETAIL_RADIUS } from './drawDistance.js';
 import WildScenery, { ValleyTrees } from './WildScenery.jsx';
 import { coverLite, valleyAt, farmGround } from './cover.js';
 import FarmScenery from './FarmScenery.jsx';
+import LandClaims from './LandClaims.jsx';
 import FarmGroundUpdater from './FarmGroundUpdater.jsx';
 
 // ---------------- terrain: 20 x 20 tiles; every tile has a coarse mesh, tiles near you get a fine one ----------------
@@ -810,6 +811,7 @@ export default function CountyScene() {
     {REAL && <React.Suspense fallback={null}><RealScenery heightAt={height} surfaceAt={surface} regionAt={border().regionAt} roadAt={(x, z) => highways().near(x, z)} avoid={(x, z) => onCore(x, z) || isRoad(x, z) || highways().isNear(x, z, 14) || valleyAt(x, z) > 0.35} /></React.Suspense>}
     {REAL && <ValleyTrees />}
     {REAL && <FarmGroundUpdater />}
+    <LandClaims />
     {REAL && <React.Suspense fallback={null}><FarmScenery /></React.Suspense>}
     {TOWN.map((b, i) => <Storefront key={i} b={b} />)}
     <Proving />
