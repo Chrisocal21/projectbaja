@@ -3,6 +3,7 @@
 // smoothed, pushed round the hand-built places, sampled every few metres and graded (a long moving average of the ground,
 // never under water), then put in a grid so "which highway is under (x, z)" is a quick lookup.
 import { makePath, smooth } from './kit.js';
+import { levelPavedNetwork } from './roadNetwork.js';
 
 /** half = paved half-width, lanes = asphalt half-width (gravel outside it), shoulder = how far the ground eases back, grade = smoothing length (m) */
 export const HW_STYLE = {
@@ -76,9 +77,9 @@ function pushOut(pts, avoid) {
 
 /**
  * roads: [{ name, kind, pts: [[x, z], ...] }]; ground(x, z): the land without highways; water(x, z): water surface or null.
- * avoid: keep-clear discs. Returns { roads, near, blend, surfaceKey, isNear }.
+ * avoid: keep-clear discs; level: false skips the junction levelling (tests compare with it). Returns { roads, network, near, blend, surfaceKey, isNear, ... }.
  */
-export function makeHighways(roads, ground, { avoid = [], water = () => null } = {}) {
+export function makeHighways(roads, ground, { avoid = [], water = () => null, level = true } = {}) {
   const list = [], kept = new Set(), built = new Map();   // kept: ids of ramps that survived grading
   const order = roads.map((r, i) => [r, i]).sort((a, b) => (a[0].kind === b[0].kind ? 0 : a[0].kind === 'major' ? -1 : 1));
   for (const [r] of order) {
@@ -173,6 +174,7 @@ export function makeHighways(roads, ground, { avoid = [], water = () => null } =
       // Keep the trail close to the local hillside even when a long grade spans a valley.
       const delta = h[i] - g0[i];
       q.hs = r.kind === 'dirt' ? Math.max(floor[i], g0[i] + Math.max(-1.5, Math.min(1.5, delta))) : h[i];
+      if (r.kind !== 'dirt' && floor[i] > -Infinity) q.floor = floor[i];   // the levelling below keeps bridges over water
     });
     list.push({ name: r.name, kind: r.kind, course: r.course, style: st, fadeEnd: r.pavedEnds?.length === 1, pts: p, total: path.total, index: list.length });
     built.set(r, list.at(-1));
@@ -301,6 +303,12 @@ export function makeHighways(roads, ground, { avoid = [], water = () => null } =
     });
     road.total = length;
   }
+
+  // Graded one by one, two paved roads could cross metres apart in height and the ground between them became a staircase.
+  // Now that every line is where it will be drawn, level each meeting to one height (worlds/roadNetwork.js).
+  const levelStart = typeof performance !== 'undefined' ? performance.now() : 0;
+  const network = level ? levelPavedNetwork(list) : null;
+  if (network) network.ms = typeof performance !== 'undefined' ? performance.now() - levelStart : 0;
 
   // Protect sharp turns and mapped water, with 20 m transitions along the final
   // road geometry. Comparing before/after tangents catches symmetric bends too.
@@ -505,5 +513,5 @@ export function makeHighways(roads, ground, { avoid = [], water = () => null } =
   }
   /** on (or within pad m of) a highway's paved width */
   const isNear = (x, z, pad = 0) => { const q = near(x, z); return !!q && q.d <= q.road.style.half + pad; };
-  return { roads: list, junctions, kept, near, pavedAt, higherRoadAt, crossingDistance, blend, setFeatureHeight, setFeatureCutWeight, surfaceKey, isNear };
+  return { roads: list, junctions, network, kept, near, pavedAt, higherRoadAt, crossingDistance, blend, setFeatureHeight, setFeatureCutWeight, surfaceKey, isNear };
 }

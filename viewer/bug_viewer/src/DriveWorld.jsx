@@ -464,7 +464,7 @@ function Vehicle({ children, hud, dims, race, sun }) {
         camera.position.y = Math.max(camera.position.y + 12, world.height(camera.position.x, camera.position.z) + 15);
         f.active = true; acc.current = 0; s.current.drop = null;
       }
-      if (game.dev && game.flyTo) { const a = game.flyTo; game.flyTo = null; camera.position.set(a.x - Math.sin(f.yaw) * a.back, world.height(a.x, a.z) + a.alt, a.z - Math.cos(f.yaw) * a.back); f.pitch = -Math.atan2(a.alt, a.back); }   // testing: look at a spot from above
+      if (game.dev && game.flyTo) { const a = game.flyTo; game.flyTo = null; if (a.yaw != null) f.yaw = a.yaw; camera.position.set(a.x - Math.sin(f.yaw) * a.back, world.height(a.x, a.z) + a.alt, a.z - Math.cos(f.yaw) * a.back); f.pitch = -Math.atan2(a.alt, a.back); }   // testing: look at a spot from above
       const k = keys.current, forward = (k.KeyW || k.ArrowUp ? 1 : 0) - (k.KeyS || k.ArrowDown ? 1 : 0);
       const side = (k.KeyD || k.ArrowRight ? 1 : 0) - (k.KeyA || k.ArrowLeft ? 1 : 0);
       const rise = (k.Space || k.KeyE ? 1 : 0) - (k.KeyQ ? 1 : 0);

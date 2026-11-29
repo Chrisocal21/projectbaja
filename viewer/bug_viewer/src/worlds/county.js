@@ -12,6 +12,7 @@ import { createBiomes } from './biomes/index.js';
 import { WORLD_SIZE, HM_SIZE, DRIVE_LIMIT, SURFACE_CELL, DRIVE, ringMetric as ringMetric0, REAL } from './world.js';
 import { loadBorder } from './border.js';
 import { makeHighways } from './highways.js';
+import { steepest } from './roadNetwork.js';
 import { makeBadlands } from './badlands.js';
 import { makePavedCover } from './roadCover.js';
 import { buildJunctions } from './junctions.js';
@@ -47,6 +48,8 @@ const TRAILJ = REAL ? await fetch('/terrain/trails.json').then(r => r.json()).ca
 let badlands = null;
 let HW = null, JN = null, RACE = null, FEAT = null, FIELD = null;   // FEAT/FIELD: whoops, jumps, berms and mini tracks beside the roads (offroadFeatures.js)
 export const highways = () => HW;
+/** ?realmap: how the highways were built (time, junctions found, how far the levelling moved them, the largest height gap left) */
+export const roadStats = {};
 /** ?realmap: the race courses (worlds/raceCourses.js): SCORE routes that mix dirt with the highways, and MDR dirt loops. [{ id, series, name, kind, start, finish, line, dirtLength, ... }] */
 export const raceCourses = () => RACE?.courses || [];
 /** The baked desert connectors and long dirt routes after their ends are joined to pavement. */
@@ -301,7 +304,9 @@ if (REAL) {   // PROPOSAL: real highways bend round the built places (a bypass),
     kind: r.kind, pts: r.path.pts.filter((_, i, pts) => i % 16 === 0 || i === pts.length - 1).map(p => [p.x, p.z]),
   }));
   badlands = makeBadlands(desertTrails, [...HWJ.roads, ...localPavement], BD, keep);
+  const builtAt = typeof performance !== 'undefined' ? performance.now() : 0;
   HW = makeHighways([...HWJ.roads, ...ramps, ...FEAT.trails.filter(t => Object.values(WATER_NAME).includes(t.name)), ...desertTrails, ...RACE.dirtRoads, ...TRAILJ.trails], realBase, { water: BD.waterAt, avoid: keep });
+  { const n = HW.network; Object.assign(roadStats, { ms: Math.round(performance.now() - builtAt), levelMs: Math.round(n.ms), junctions: n.clusters.length, meetings: n.nodes.length, overlaps: n.overlaps.length, merged: n.merged, hidden: n.paved.filter(r => r.hidden?.length).length, moved: +n.moved.toFixed(2), steepest: n.paved.map(r => steepest(r)).reduce((m, q) => Math.max(m, q.g), 0).toFixed(3), spread: +n.spread.toFixed(3), spots: n.spots.length, steepBefore: n.steepBefore.map(q => `${q.road.name || q.road.kind} ${(q.g * 100).toFixed(0)}% at ${Math.round(q.x)},${Math.round(q.z)}`), steeper: n.steeper.map(q => `${q.road.name || q.road.kind} ${(q.before * 100).toFixed(0)}->${(q.after * 100).toFixed(0)}% at ${Math.round(q.x)},${Math.round(q.z)}`) }); }
   const roadOk = (x, z) => featOk(x, z) && !HW.pavedAt(x, z, 14);   // never on a paved road
   FEAT.items.push(...planRoadFeatures(HW.roads.filter(r => r.kind === 'dirt'), roadOk, FEAT.items.length));   // whoops and road jumps right on the dirt roads (the ribbons read the same height, so they ride over them)
   const wildRoadOk = (x, z) => wildOk(x, z) && !HW.pavedAt(x, z, 14);

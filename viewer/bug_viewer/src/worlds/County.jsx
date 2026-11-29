@@ -307,9 +307,8 @@ function ribbonWidthAt(road, point) {
   if (road.kind === 'ramp') return THREE.MathUtils.smoothstep(Math.min(point.s, road.total - point.s), 0, 65);
   return 1;
 }
-function hwPieceGeometry({ r, a, b }, H, clearCrossings = true, lod = 0) {
+function hwPieceGeometry({ r, a, b }, H, lod = 0) {
   const segs = lod ? 2 : 6, half = r.style.half + (r.kind === 'ramp' ? 0.4 : 0.8), pos = [], uv = [], idx = [];
-  const crossings = [];
   const ks = hwRows(a, b, lod);
   for (let row = 0; row < ks.length; row++) {
     const k = ks[row], prev = r.pts[ks[row - 1]];
@@ -318,21 +317,15 @@ function hwPieceGeometry({ r, a, b }, H, clearCrossings = true, lod = 0) {
     const merge = ribbonWidthAt(r, p);
     for (let j = 0; j <= segs; j++) {
       const d = (j / segs * 2 - 1) * half * merge, x = p.x + nx * d, z = p.z + nz * d;
-      pos.push(x, height(x, z) + (r.kind === 'major' ? 0.034 : r.kind === 'secondary' ? 0.028 : 0.020) + (1 - r.index / H.roads.length) * 0.004, z); uv.push(j / segs, p.s / 30);
-      // Paved junction patches are disabled below. Keep both asphalt ribbons
-      // continuous; the road draw order resolves their overlap at crossings.
+      pos.push(x, height(x, z) + (r.kind === 'dirt' ? 0.020 : 0.028 + (r.layer ?? 0) * 0.006), z); uv.push(j / segs, p.s / 30);
+      // Both ribbons run on through a junction: the road ranked higher (worlds/roadNetwork.js rankRoads) is drawn over the
+      // other, so its lines carry through and the other road meets its edge. No separate crossing patch.
       if (row && j && !dirtHidden) { const i0 = (row - 1) * (segs + 1) + j - 1, i1 = i0 + 1, i2 = row * (segs + 1) + j - 1, i3 = i2 + 1; idx.push(i0, i2, i1, i1, i2, i3); }
     }
-    if (row) crossings.push(clearCrossings && (H.crossingDistance(p.x, p.z, r) < 13 || H.crossingDistance(prev.x, prev.z, r) < 13));
   }
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
   g.setIndex(idx);
-  if (r.kind === 'dirt') g.addGroup(0, idx.length, 0);
-  for (let i = 0; r.kind !== 'dirt' && i < crossings.length;) {
-    let j = i + 1; while (j < crossings.length && crossings[j] === crossings[i]) j++;
-    g.addGroup(i * segs * 6, (j - i) * segs * 6, crossings[i] ? 1 : 0); i = j;
-  }
   g.computeVertexNormals(); g.computeBoundingSphere(); return g;
 }
 function hwShoulderGeometry({ r, a, b }, H) {
@@ -365,14 +358,14 @@ function HighwayRibbons({ connections }) {
   const H = highways(), group = useRef(), { camera } = useThree(), pieces = useRef(new Map()), tick = useRef(1);
   const mats = useMemo(() => {
     const mk = makeTexture => applyGroundDetail(new THREE.MeshStandardMaterial({ map: makeTexture(), roughness: 0.93, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 }), { grain: 0.2, bump: 0.35, macro: 0.1 });
-    return { crossing: mk(junctionTex), freeway: mk(blacktop('freeway')), major: mk(highwayTex), secondary: mk(highwayTex), ramp: mk(rampTex), dirt: mk(dirtTex), shoulder: applyGroundDetail(new THREE.MeshStandardMaterial({ map: shoulderTex(), roughness: 1, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }), { grain: 0.45, bump: 0.7, macro: 0.15 }) };
+    return { freeway: mk(blacktop('freeway')), major: mk(highwayTex), secondary: mk(highwayTex), ramp: mk(rampTex), dirt: mk(dirtTex), shoulder: applyGroundDetail(new THREE.MeshStandardMaterial({ map: shoulderTex(), roughness: 1, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }), { grain: 0.45, bump: 0.7, macro: 0.15 }) };
   }, []);
   const list = useMemo(() => {
     const out = [];
     H.roads.forEach((r, ri) => { for (let a = 0; a < r.pts.length - 1; a += HW_PIECE) {
       const b = Math.min(r.pts.length - 1, a + HW_PIECE);
       let spans = [[a, b]];
-      for (const [lo, hi] of connections?.hidden.get(r) || []) {
+      for (const [lo, hi] of [...(r.hidden || []), ...(connections?.hidden.get(r) || [])]) {   // r.hidden: wholly under a higher road (worlds/roadNetwork.js)
         spans = spans.flatMap(([from, to]) => hi < from || lo > to ? [[from, to]] : [[from, Math.min(to, lo - 1)], [Math.max(from, hi + 1), to]]);
       }
       spans.forEach(([from, to], part) => {
@@ -396,9 +389,8 @@ function HighwayRibbons({ connections }) {
         const piece = new THREE.Group(); piece.userData.lod = lod;
         if (!lod) { const shoulder = new THREE.Mesh(hwShoulderGeometry(s, H), mats.shoulder); shoulder.receiveShadow = true; shoulder.renderOrder = -1; piece.add(shoulder); }
         const pavement = mats[s.r.style.freeway ? 'freeway' : s.r.kind] || mats.secondary;
-        const clearLines = s.r.kind !== 'dirt' && s.r.kind !== 'ramp';
-        const road = new THREE.Mesh(hwPieceGeometry(s, H, clearLines, lod), clearLines ? [pavement, mats.crossing] : pavement);
-        road.receiveShadow = true; road.renderOrder = (s.r.kind === 'major' ? 4 : s.r.kind === 'secondary' ? 3 : s.r.kind === 'ramp' ? 2 : 1) + (1 - s.r.index / H.roads.length); piece.add(road);
+        const road = new THREE.Mesh(hwPieceGeometry(s, H, lod), pavement);
+        road.receiveShadow = true; road.renderOrder = s.r.kind === 'dirt' ? 1 + 0.5 * (1 - s.r.index / H.roads.length) : 2 + 3 * (s.r.layer ?? 0); piece.add(road);   // paved: the higher-ranked road on top
         g.add(piece); map.set(s.key, piece); built++;
       }
       else if (d > view + 150 && have) { g.remove(have); have.children.forEach(m => m.geometry.dispose()); map.delete(s.key); }

@@ -39,6 +39,19 @@ Seen in screenshots from the garage to El Centro. Causes are not yet investigate
 - **F. Landmarks:** check the southern skyline against real references; border fence, rail line, packing sheds, hay yards.
 - **G. Better building and tree models.**
 
+## Roads (Chris, Nov 29): "smooth transitions, connections, endings, gradual height gain, terrain smoothing, road intersections"
+Seen in Chris's screenshots (Ocotillo I-8, Tijuana Mex 1D / Mex 2D, San Diego I-8) and measured over the whole map:
+- 562 places where paved roads cross; 68 met more than 1 m apart in height (worst 25 m): the staircase of tilted slabs at Tijuana.
+- Every crossing was drawn as a dark square of plain asphalt over both roads (the "crossing" texture).
+- 77 stretches where one road lies on top of another (I-8's two lines near Ocotillo, Mex 2 under Mex 2D, ramps on freeways).
+- 29 paved roads stop dead, with a black blob at the end (I-8 at the San Diego coast, a Mex 1D stub at Tijuana).
+
+Order (PROPOSAL, one at a time):
+- **R1. Junctions meet at one height; no dark squares.** Done (below).
+- **R2. Intersections look real:** rounded corners, the main road's edge line opens at the side road, stop lines.
+- **R3. Road ends:** no black blobs; pavement fades out properly; near misses join the road beside them.
+- **R4. Smoother ground** beside and between roads (gentler cut and fill banks, no stretched-texture walls).
+
 ## Rules
 - No invented lore; made-up names are PROPOSALs for Chris. `docs/CANON.md` is locked. No real brands.
 - Every dirt road stays drivable by Chris's car and race vehicles; nothing solid within 5 m of a road (`onShoulder` in `worlds/cover.js`). No road through a field.
@@ -53,3 +66,10 @@ Seen in screenshots from the garage to El Centro. Causes are not yet investigate
 - **White edge:** the far ground takes about a minute to load. New `worlds/TerrainBackdrop.jsx`: a rough sheet just under the real ground. Sampled at three places, none of it pokes above the real ground.
 - **Frame rate** at the driveway, fully loaded: about 50 FPS before, 48 after. Loading: about 29 both. The stand-in ground on or off made no difference; the rest of the gap is not pinned down (29 more small meshes, mostly sign battens).
 - **Noticed, not fixed:** pale grey-green domes sitting in the crop fields.
+
+### R1. Junctions meet at one height (Nov 29)
+- New `worlds/roadNetwork.js` (+ tests): finds every place two paved roads touch (446 meetings, 256 junctions, 116 overlaps), solves one height per spot (firmer roads move less, each road keeps its rise between spots), bends each road through its spots, easing in over a longer stretch where the road already climbs.
+- Overlapping stretches (80) join the upper road's centre line and leave it again in an easy S; the part on top of the other road is not drawn twice.
+- Crossing gaps over 1 m: 68 before, 0 after (largest left 0.28 m). Steepest paved grade unchanged (21 % at La Rumorosa, as mapped).
+- The higher road (wider, then firmer, then longer) is drawn on top with its lines: no dark crossing squares.
+- Trail warnings and all 16 water crossings unchanged (checked). Road build +0.1 s at load (3.3 s total).
