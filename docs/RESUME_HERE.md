@@ -2,6 +2,8 @@
 
 ## CURRENT TOPIC (Nov 28): the world, lovable / livable / recognizable
 Plan and progress: [WORLD_PLAN.md](./WORLD_PLAN.md). Stay on this topic. Codex is out for the week.
+- **Done:** A (broken-looking things), and the roads R1 to R4 Chris asked for on Nov 29 (junctions at one height, real-looking intersections, road ends, smoother banks). New code: `worlds/roadNetwork.js`.
+- **Open for Chris:** how the highways should pass Walt's garage (CA-86 now passes west; CA-111 stops south-east of it). Next in the plan: B (sky and light).
 
 ## Nov 28: fly mode, valley farms, land claims
 - **Fly mode:** minimap stays on, M opens the big map, stopping drops you (or your car) where you are. No fall damage (PROPOSAL).
