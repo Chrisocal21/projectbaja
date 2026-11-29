@@ -548,11 +548,27 @@ export function makeHighways(roads, ground, { avoid = [], water = () => null, le
     }
     const dirtWeight = smooth(0, 12, edge);
     let wmax = 0, sw = 0, sh = 0;
+    // Paved roads near each other at different heights (two highways side by side, one in a cut) used to meet in a wall: the
+    // one level with the ground has a narrow bank, the other a wide one, and where the narrow one gave out the other took over
+    // at once. Now each paved bank reaches at least as far as the drop to the other road needs, and the paved roads blend by
+    // distance from their edges, so the ground ramps evenly between them and each road keeps its own grade on its surface.
+    let drop = 0;
+    for (let j = 0; j < n; j++) if (list[nR[j]].kind !== 'dirt') for (let k = j + 1; k < n; k++) if (list[nR[k]].kind !== 'dirt') drop = Math.max(drop, Math.abs(nH[j] - nH[k]));
+    let pw = 0, ph = 0, pw4 = 0;
     for (let j = 0; j < n; j++) {
-      const road = list[nR[j]];
+      const road = list[nR[j]]; if (road.kind === 'dirt') continue;
+      const st = road.style, ease = Math.min(REACH - st.half, Math.max(st.shoulder, Math.abs(nH[j] - h) * CUT, drop * CUT));
+      const w = nD[j] <= st.half ? 1 : 1 - smooth(st.half, st.half + ease, nD[j]); if (w <= 0) continue;
+      const weight = nP[j] > 0 ? w * (1 - smooth(0, END_TAPER, nP[j])) : w;   // past an open tip the ground eases off the grade
+      const w4 = weight ** 4, W = w4 / Math.max(0.05, nD[j] - st.half);   // by distance from the edge: a straight ramp between two roads' edges, each surface at its own grade
+      wmax = Math.max(wmax, weight); pw4 = Math.max(pw4, w4); pw += W; ph += W * nH[j];
+    }
+    if (pw) { sw += pw4; sh += pw4 * (ph / pw); }   // the paved roads together, as one (a lone paved road: exactly as before)
+    for (let j = 0; j < n; j++) {
+      const road = list[nR[j]]; if (road.kind !== 'dirt') continue;
       const st = road.style, ease = Math.min(REACH - st.half, Math.max(st.shoulder, Math.abs(nH[j] - h) * CUT));   // deep cuts and tall fills get gentler banks
       const w = nD[j] <= st.half ? 1 : 1 - smooth(st.half, st.half + ease, nD[j]); if (w <= 0) continue;
-      const weight = road.kind === 'dirt' ? w * dirtWeight : nP[j] > 0 ? w * (1 - smooth(0, END_TAPER, nP[j])) : w;   // past an open tip the ground eases off the grade
+      const weight = w * dirtWeight;
       const w4 = weight ** 4; wmax = Math.max(wmax, weight); sw += w4;
       let grade = nH[j];
       if (road.kind === 'dirt') {

@@ -45,14 +45,15 @@ export function terrainMaterial({ size, half }) {
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', `#include <common>
         attribute vec4 aW0; attribute vec4 aW1; attribute vec3 aMisc;
-        varying vec4 vW0; varying vec4 vW1; varying vec3 vMisc; varying vec2 vGXZ;`)
+        varying vec4 vW0; varying vec4 vW1; varying vec3 vMisc; varying vec2 vGXZ; varying float vGY; varying vec3 vWN;`)
       .replace('#include <begin_vertex>', `#include <begin_vertex>
-        vW0 = aW0; vW1 = aW1; vMisc = aMisc; vGXZ = (modelMatrix * vec4(position, 1.0)).xz;`);
+        vW0 = aW0; vW1 = aW1; vMisc = aMisc; vec4 gWorld = modelMatrix * vec4(position, 1.0); vGXZ = gWorld.xz; vGY = gWorld.y;
+        vWN = normalize(mat3(modelMatrix) * objectNormal);`);
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', `#include <common>
         uniform highp sampler2DArray tAlb; uniform highp sampler2DArray tNor; uniform sampler2D tMacro; uniform sampler2D tDetail;
         uniform float uRep[${L}]; uniform vec3 uMean[${L}]; uniform float uSize; uniform float uHalf; uniform float uMacroOn; uniform float uNor;
-        varying vec4 vW0; varying vec4 vW1; varying vec3 vMisc; varying vec2 vGXZ;
+        varying vec4 vW0; varying vec4 vW1; varying vec3 vMisc; varying vec2 vGXZ; varying float vGY; varying vec3 vWN;
         ${FARM_PARS}
         ${SITE_PARS}`)
       .replace('#include <color_fragment>', `#include <color_fragment>
@@ -63,6 +64,13 @@ export function terrainMaterial({ size, half }) {
           vec2 off = vec2(0.37, 0.71) + nz.rg * 0.15;
           vec3 acc = vec3(0.0); float wt = 0.0;
           vec2 gx = dFdx(vGXZ), gy = dFdy(vGXZ);                                      // derivatives outside the loop: layers are skipped per pixel
+          // steep faces (road cuts, banks, ridges) also take the texture from the side, blended by which way they face, so it is
+          // not stretched into streaks down the slope (triplanar, only where it is steep: flat ground costs nothing extra)
+          vec3 wN = normalize(vWN);
+          float steep = 1.0 - smoothstep(0.78, 0.9, wN.y);
+          vec3 tw = pow(abs(wN), vec3(4.0)); tw /= max(tw.x + tw.y + tw.z, 1e-4);
+          vec2 pX = vec2(vGXZ.y, -vGY), pZ = vec2(vGXZ.x, -vGY);
+          vec2 gxX = dFdx(pX), gyX = dFdy(pX), gxZ = dFdx(pZ), gyZ = dFdy(pZ);
           ${FARM_GLSL}
           ${SITE_GLSL}
           for (int i = 0; i < ${L}; i++) {
@@ -70,12 +78,17 @@ export function terrainMaterial({ size, half }) {
             float k = 1.0 / uRep[i]; vec2 uv = vGXZ * k;
             vec3 a = textureGrad(tAlb, vec3(uv, float(i)), gx * k, gy * k).rgb;
             vec3 b = textureGrad(tAlb, vec3(uv * 0.27 + off, float(i)), gx * k * 0.27, gy * k * 0.27).rgb;   // a second, bigger repeat breaks up the tiling
-            a = mix(a, b, 0.3 + 0.35 * nz.b);
+            a = mix(a, b, (0.3 + 0.35 * nz.b) * (1.0 - steep));
+            if (steep > 0.0) {
+              vec3 ax = textureGrad(tAlb, vec3(pX * k, float(i)), gxX * k, gyX * k).rgb;
+              vec3 az = textureGrad(tAlb, vec3(pZ * k, float(i)), gxZ * k, gyZ * k).rgb;
+              a = mix(a, ax * tw.x + a * tw.y + az * tw.z, steep);
+            }
             acc += a / uMean[i] * w;
             gNor += (textureGrad(tNor, vec3(uv, float(i)), gx * k, gy * k).xy * 2.0 - 1.0) * w;
             wt += w;
           }
-          acc /= max(wt, 1e-3); gNor /= max(wt, 1e-3);
+          acc /= max(wt, 1e-3); gNor /= max(wt, 1e-3); gNor *= 1.0 - steep;   // (the top-down detail normal would streak too)
           diffuseColor.rgb *= clamp(acc, 0.0, 2.5);
           // dry lakebed / mud: polygon cracks from the noise's ridged channel
           vec4 d2 = texture2D(tDetail, vGXZ * 0.21);
@@ -91,7 +104,7 @@ export function terrainMaterial({ size, half }) {
           normal = normalize(mat3(viewMatrix) * wn);
         }`);
   };
-  mat.customProgramCacheKey = () => 'county-terrain-v3-farms-roads-sites';
+  mat.customProgramCacheKey = () => 'county-terrain-v4-triplanar';
 
   const mgr = THREE.DefaultLoadingManager, img = new THREE.ImageLoader(mgr);
   new THREE.FileLoader(mgr).load('/textures/ground/ground.json', txt => {

@@ -50,7 +50,7 @@ Order (PROPOSAL, one at a time):
 - **R1. Junctions meet at one height; no dark squares.** Done (below).
 - **R2. Intersections look real:** rounded corners, the main road's edge line opens at the side road, stop lines. Done (below).
 - **R3. Road ends:** no black blobs; pavement fades out properly; near misses join the road beside them. Done (below).
-- **R4. Smoother ground** beside and between roads (gentler cut and fill banks, no stretched-texture walls).
+- **R4. Smoother ground** beside and between roads (gentler cut and fill banks, no stretched-texture walls). Done (below).
 
 ## Rules
 - No invented lore; made-up names are PROPOSALs for Chris. `docs/CANON.md` is locked. No real brands.
@@ -86,3 +86,9 @@ Order (PROPOSAL, one at a time):
 - Paved roads that crossed another road and ran on a little way to nothing are cut back to the junction (now T-junctions with R2 corners); short loose stubs are dropped (13 in all, e.g. the Mex 1D stub at Tijuana, CA-67 past I-8, Mex 3 past Mex 1D). Two ends that stopped 75 m short of each other (AZ-587, AZ-87) now join.
 - Paved roads that really end (19, e.g. I-8 at the San Diego coast, CA-111 south-east of Walt's garage, Mex 15 in the desert) fade out over their last 30 m into packed dirt: no square end, no black blob. The ground past the tip is no longer painted as asphalt or kept at the road's grade; the last 24 m drive as packed dirt.
 - Loose paved ends: 32 before, 19 after (all real ends). Water crossings unchanged; road build 3.6 s.
+
+### R4. Smoother ground beside and between roads (Nov 29)
+- Two paved roads side by side at different heights (e.g. Mex 1D above Mex 1 at Rosarito, 16 m apart) met in a sheer wall at the upper road's edge. Now each paved road's bank reaches as far as the drop to the other needs, and the ground between ramps evenly from one edge to the other; each road keeps its own grade on its surface. A lone paved road and the dirt roads blend exactly as before.
+- Banks beside paved roads steeper than 60 degrees: 41 before, 26 after (not counting the map's own edge); steeper than 45: 120 to 100. Most left are natural cliffs.
+- The ground texture on steep faces (road cuts, banks, ridges) is now also taken from the side (triplanar), so it is no longer stretched into vertical streaks. Frame rate on steep ground: 65.0 to 64.7.
+- Water crossings unchanged.
