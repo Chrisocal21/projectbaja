@@ -203,6 +203,85 @@ export function bendEndsIn(nodes) {
   return bent;
 }
 
+/** the places along each paved road where it meets another: Map road -> [{ s, other }] (junction pins and overlap pins) */
+function meetings(nodes, overlaps = []) {
+  const out = new Map(), add = (road, s, other) => { let l = out.get(road); if (!l) out.set(road, l = []); l.push({ s, other }); };
+  for (const n of nodes) { add(n.b, n.pins[0].s, n.a); add(n.a, n.pins[1].s, n.b); }
+  for (const o of overlaps) for (const q of o.pairs) { add(o.b, q.sb, o.a); add(o.a, q.sa, o.b); }
+  return out;
+}
+const attachedAt = (r, list, s) => (list || []).some(q => Math.abs(q.s - s) < r.style.half + q.other.style.half + 2);
+/** cut road r to keep only [from, to] of its length (the cut ends land exactly there) */
+function cut(r, from, to) {
+  const out = [];
+  for (const s of [from]) { const q = pointAlong(r, s); out.push({ x: q.x, z: q.z, hs: heightAlong(r, s) }); }
+  for (const q of r.pts) if (q.s > from + 0.5 && q.s < to - 0.5) out.push(q);
+  { const q = pointAlong(r, to); out.push({ x: q.x, z: q.z, hs: heightAlong(r, to) }); }
+  r.pts = out; retangent(r); measure(r);
+}
+export const TRIM = 130, STUB = 160;
+/**
+ * A paved road that crosses another and runs on a little way to nothing (the mapped line overshoots the junction) is cut back
+ * to the junction: it ends there, a T. A short road with a loose end (a mapped stub) is dropped (r.dropped). Returns how many.
+ */
+export function trimStubs(nodes, paved = [], overlaps = []) {
+  const meet = meetings(nodes, overlaps); let trimmed = 0;   // an end that runs onto another road (an overlap) is attached too
+  for (const [r, list] of meet) {
+    if (r.kind === 'ramp' || r.dropped) continue;
+    for (const atEnd of [true, false]) {
+      const sEnd = atEnd ? r.total : 0;
+      if (attachedAt(r, list, sEnd)) continue;
+      const near = list.filter(q => Math.abs(q.s - sEnd) <= TRIM).sort((p, q) => Math.abs(p.s - sEnd) - Math.abs(q.s - sEnd))[0];   // the meeting nearest the loose end
+      if (!near) continue;
+      if (atEnd) cut(r, 0, near.s); else cut(r, near.s, r.total);
+      for (const q of list) q.s = atEnd ? q.s : q.s - near.s;   // keep the pins in step for the other end
+      trimmed++;
+    }
+  }
+  for (const r of paved) {
+    const list = meet.get(r);
+    if (r.kind !== 'ramp' && r.total < STUB && (!attachedAt(r, list, 0) || !attachedAt(r, list, r.total))) { r.dropped = true; trimmed++; }
+  }
+  return trimmed;
+}
+export const REACH_OVER = 90;
+/** a loose end that stops just short of another paved road ahead of it (within REACH_OVER m) runs on to it in a smooth curve */
+export function reachOver(nodes, paved, overlaps = []) {
+  const meet = meetings(nodes, overlaps); let reached = 0;
+  for (const r of paved) {
+    if (r.kind === 'ramp' || r.pts.length < 6) continue;
+    const list = meet.get(r);
+    for (const atEnd of [true, false]) {
+      const sEnd = atEnd ? r.total : 0; if (attachedAt(r, list, sEnd)) continue;
+      const E = pointAlong(r, sEnd), I = pointAlong(r, atEnd ? r.total - 20 : 20), el = Math.hypot(E.x - I.x, E.z - I.z) || 1, out = { x: (E.x - I.x) / el, z: (E.z - I.z) / el };
+      let best = null;
+      for (const o of paved) {
+        if (o === r) continue;
+        const b = o.box || (o.box = o.pts.reduce((m, p) => [Math.min(m[0], p.x), Math.min(m[1], p.z), Math.max(m[2], p.x), Math.max(m[3], p.z)], [Infinity, Infinity, -Infinity, -Infinity]));
+        if (E.x < b[0] - REACH_OVER || E.x > b[2] + REACH_OVER || E.z < b[1] - REACH_OVER || E.z > b[3] + REACH_OVER) continue;
+        const q = nearestOn(o, E.x, E.z, 0, o.pts.length, false); if (!q || q.d > REACH_OVER || q.d < 1) continue;
+        const ahead = ((q.x - E.x) * out.x + (q.z - E.z) * out.z) / q.d; if (ahead < 0.5) continue;
+        if (!best || q.d < best.d) best = q;
+      }
+      if (!best) continue;
+      const L = best.d, m = Math.max(2, Math.ceil(L * 1.1 / 4)), h0 = heightAlong(r, sEnd), arrive = { x: (best.x - E.x) / L, z: (best.z - E.z) / L }, add = [];
+      for (let i = 1; i <= m; i++) {   // leaves along the road, arrives heading straight at the other one
+        const u = i / m, u2 = u * u, u3 = u2 * u, a0 = 2 * u3 - 3 * u2 + 1, a1 = u3 - 2 * u2 + u, b0 = 3 * u2 - 2 * u3, b1 = u3 - u2;
+        add.push({ x: a0 * E.x + a1 * out.x * L + b0 * best.x + b1 * arrive.x * L, z: a0 * E.z + a1 * out.z * L + b0 * best.z + b1 * arrive.z * L, hs: h0 });
+      }
+      r.pts = atEnd ? [...r.pts, ...add] : [...add.reverse(), ...r.pts];
+      retangent(r); measure(r); r.box = null; reached++;
+    }
+  }
+  return reached;
+}
+
+/** which ends of each paved road meet nothing: r.openEnds = [start, end] (true = open: the pavement fades out there) */
+function markOpenEnds(paved, nodes, overlaps) {
+  const meet = meetings(nodes, overlaps);
+  for (const r of paved) { const list = meet.get(r); r.openEnds = [!attachedAt(r, list, 0), !attachedAt(r, list, r.total)]; }
+}
+
 /** the stretches of each road that lie wholly on a higher road (merged overlaps): r.hidden = [[from, to], ...] point indices, not drawn */
 function hideCovered(overlaps) {
   const marks = new Map();
@@ -308,11 +387,15 @@ export const JOIN = 4, LINK = 300, KEEP_GRADE = 40000;
  * closer than JOIN m belong to the same spot. The spot heights are solved together: each road is moved as little as it can
  * (firmer roads less), while keeping the rise between its neighbouring spots (1 % of grade weighs like 0.5 m of height).
  * Then each road is bent through its spots. Points keep their q.floor (water clearance). The stretches that lie wholly on a
- * higher road get r.hidden. Ends that meet their own road (or a freeway's) at a slant are bent in first (bendEndsIn).
+ * higher road get r.hidden. First, overshooting ends are cut back to their junction and loose stubs dropped (trimStubs), and
+ * ends that meet their own road (or a freeway's) at a slant are bent in (bendEndsIn). Last, r.openEnds marks the ends that meet
+ * nothing (the pavement fades out there).
  * Returns { paved, nodes, clusters, overlaps, spots, joined, merged, moved, spread, steeper, steepBefore }.
  */
 export function levelPavedNetwork(roads) {
   let first = surveyPaved(roads);
+  const trimmed = trimStubs(first.nodes, first.paved, first.overlaps); if (trimmed) { for (let i = roads.length - 1; i >= 0; i--) if (roads[i].dropped) roads.splice(i, 1); first = surveyPaved(roads); }
+  const reached = reachOver(first.nodes, first.paved, first.overlaps); if (reached) first = surveyPaved(roads);
   const joined = bendEndsIn(first.nodes); if (joined) first = surveyPaved(roads);
   const merged = mergeOverlaps(first.overlaps);
   const { paved, nodes, overlaps } = surveyPaved(roads), clusters = clusterNodes(nodes);   // again, on the joined lines
@@ -352,8 +435,9 @@ export function levelPavedNetwork(roads) {
   const steeper = [];
   for (const r of paved) { const b = before.get(r), a = steepest(r); if (a.g > b.g + 0.03) steeper.push({ road: r, before: b.g, after: a.g, x: a.x, z: a.z }); }
   hideCovered(overlaps);
+  markOpenEnds(paved, nodes, overlaps);
   const steepBefore = [...before].sort((a, b) => b[1].g - a[1].g).slice(0, 8).map(([r, q]) => ({ road: r, ...q }));
-  return { paved, nodes, clusters, overlaps, spots, joined, merged, moved, spread, steeper, steepBefore };
+  return { paved, nodes, clusters, overlaps, spots, trimmed, reached, joined, merged, moved, spread, steeper, steepBefore, open: paved.reduce((n, r) => n + r.openEnds[0] + r.openEnds[1], 0) };
 }
 
 // ---------------- junction mouths: the paved corners where a side road meets the road it stops at (PROPOSAL look) ----------------

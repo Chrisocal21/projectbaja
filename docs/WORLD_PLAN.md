@@ -49,7 +49,7 @@ Seen in Chris's screenshots (Ocotillo I-8, Tijuana Mex 1D / Mex 2D, San Diego I-
 Order (PROPOSAL, one at a time):
 - **R1. Junctions meet at one height; no dark squares.** Done (below).
 - **R2. Intersections look real:** rounded corners, the main road's edge line opens at the side road, stop lines. Done (below).
-- **R3. Road ends:** no black blobs; pavement fades out properly; near misses join the road beside them.
+- **R3. Road ends:** no black blobs; pavement fades out properly; near misses join the road beside them. Done (below).
 - **R4. Smoother ground** beside and between roads (gentler cut and fill banks, no stretched-texture walls).
 
 ## Rules
@@ -81,3 +81,8 @@ Order (PROPOSAL, one at a time):
 - **Walt's garage:** the paved roads used to be pushed round a 260 m keep-clear circle point by point. CA-86 ran east along it, back west and round, and CA-111 hooked on with a spike: a ring of highway round the garage. Now each paved road takes one smooth arc the short way round: CA-86 passes west of the garage; CA-111 now stops at the circle south-east of it (it ended inside it in the map data). Dirt roads keep the old way (their race lines and creek crossings were laid out on it). **Chris to choose** how the highways should pass the garage (see the report).
 - Checks: water crossings unchanged; 4 steep-section warnings near the Ocotillo I-8 Y moved by 1 to 3 % of grade. Frame rate at the busiest Tijuana junction from above: 54.8 to 52.4 (the corners cover a lot of screen there; 2 draw calls).
 - Seen in testing, not caused by this: an 11 s freeze when a new shader first compiles in the headless test browser (software rendering); Chris's screenshots show no such hitch.
+
+### R3. Road ends (Nov 29)
+- Paved roads that crossed another road and ran on a little way to nothing are cut back to the junction (now T-junctions with R2 corners); short loose stubs are dropped (13 in all, e.g. the Mex 1D stub at Tijuana, CA-67 past I-8, Mex 3 past Mex 1D). Two ends that stopped 75 m short of each other (AZ-587, AZ-87) now join.
+- Paved roads that really end (19, e.g. I-8 at the San Diego coast, CA-111 south-east of Walt's garage, Mex 15 in the desert) fade out over their last 30 m into packed dirt: no square end, no black blob. The ground past the tip is no longer painted as asphalt or kept at the road's grade; the last 24 m drive as packed dirt.
+- Loose paved ends: 32 before, 19 after (all real ends). Water crossings unchanged; road build 3.6 s.

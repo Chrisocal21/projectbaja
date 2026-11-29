@@ -14,6 +14,11 @@ export const HW_STYLE = {
   dirt:      { half: 3.6, lanes: 2.8, shoulder: 10, grade: 90 },
 };
 const STEP = 4, CELL = 100, CUT = 7, REACH = 130, DEEP = 30, MAXG = 0.10;
+const PAVE_END = 24, END_TAPER = 25;   // where a paved road just ends (worlds/roadNetwork.js openEnds): dirt for the last 24 m (under the fading ribbon, County.jsx FADE); the ground leaves its grade over 25 m past the tip
+/** how far past an open end of road r the point at raw parameter t on segment i lies (0: not past one) */
+const pastEnd = (r, i, t, len) => (r.openEnds ? (i === 0 && t < 0 && r.openEnds[0] ? -t * len : i === r.pts.length - 2 && t > 1 && r.openEnds[1] ? (t - 1) * len : 0) : 0);
+/** how far along road r from its nearest open end the point at parameter t of segment i is (Infinity: no open end) */
+const fromOpenEnd = (r, i, t) => { if (!r.openEnds) return Infinity; const a = r.pts[i], b = r.pts[i + 1], s = a.s + (b.s - a.s) * Math.max(0, Math.min(1, t)); return Math.min(r.openEnds[0] ? s : Infinity, r.openEnds[1] ? r.total - s : Infinity); };
 const MAX_EARTHWORK = { major: 12, secondary: 12, ramp: 18, dirt: 5 };
 function terrainGrade(profile, ground, floor, points, minBudget, maxBudget, maxSlope) {
   const n = profile.length, low = new Float64Array(n), high = new Float64Array(n);
@@ -448,9 +453,9 @@ export function makeHighways(roads, ground, { avoid = [], water = () => null, le
     for (let k = start[rr * NX + c], e = start[rr * NX + c + 1]; k < e; k++) {
       const s = items[k], r = list[segR[s]], i = segI[s], a = r.pts[i], b = r.pts[i + 1];
       const dx = b.x - a.x, dz = b.z - a.z, l2 = dx * dx + dz * dz || 1;
-      let t = ((x - a.x) * dx + (z - a.z) * dz) / l2; t = t < 0 ? 0 : t > 1 ? 1 : t;
+      const raw = ((x - a.x) * dx + (z - a.z) * dz) / l2, t = raw < 0 ? 0 : raw > 1 ? 1 : raw;
       const d = Math.hypot(a.x + dx * t - x, a.z + dz * t - z);
-      if (d < best && d <= REACH) { best = d; hit.d = d; hit.h = a.hs + (b.hs - a.hs) * t; hit.road = r; hit.i = i; hit.t = t; }
+      if (d < best && d <= REACH) { best = d; hit.d = d; hit.h = a.hs + (b.hs - a.hs) * t; hit.road = r; hit.i = i; hit.t = t; hit.past = pastEnd(r, i, raw, Math.sqrt(l2)); }
     }
     return best < Infinity ? hit : null;
   }
@@ -461,11 +466,12 @@ export function makeHighways(roads, ground, { avoid = [], water = () => null, le
     let edge = null;
     for (let k = start[rr * NX + c], e = start[rr * NX + c + 1]; k < e; k++) {
       const r = list[segR[items[k]]]; if (r.kind === 'dirt') continue;
-      const i = segI[items[k]], a = r.pts[i], b = r.pts[i + 1], dx = b.x - a.x, dz = b.z - a.z;
-      const t = Math.max(0, Math.min(1, ((x - a.x) * dx + (z - a.z) * dz) / (dx * dx + dz * dz || 1)));
+      const i = segI[items[k]], a = r.pts[i], b = r.pts[i + 1], dx = b.x - a.x, dz = b.z - a.z, l2 = dx * dx + dz * dz || 1;
+      const raw = ((x - a.x) * dx + (z - a.z) * dz) / l2, t = Math.max(0, Math.min(1, raw));
+      if (pastEnd(r, i, raw, Math.sqrt(l2)) > 0) continue;   // past the tip of a road that just ends: not paved
       const d = Math.hypot(x - a.x - dx * t, z - a.z - dz * t);
-      if (d <= r.style.lanes + pad) return 'asphalt';
-      if (d <= r.style.half + pad) edge = 'dirt';
+      if (d <= r.style.lanes + pad && fromOpenEnd(r, i, t) > PAVE_END) return 'asphalt';
+      if (d <= r.style.half + pad) edge = 'dirt';   // (the last PAVE_END m before an open end: packed dirt)
     }
     return mouths.length && mouthAt(x, z) > 0.5 ? 'asphalt' : edge;
   }
@@ -510,7 +516,7 @@ export function makeHighways(roads, ground, { avoid = [], water = () => null, le
     return best;
   }
   // every highway within REACH, each at its own closest point (roads that run side by side must blend, not jump where "closest" switches)
-  const MAXN = 8, nR = new Int32Array(MAXN), nD = new Float64Array(MAXN), nH = new Float64Array(MAXN), nI = new Int32Array(MAXN), nT = new Float64Array(MAXN);
+  const MAXN = 8, nR = new Int32Array(MAXN), nD = new Float64Array(MAXN), nH = new Float64Array(MAXN), nI = new Int32Array(MAXN), nT = new Float64Array(MAXN), nP = new Float64Array(MAXN);
   let featureHeight = () => 0;
   let featureCutWeight = () => 1;
   function nearAll(x, z) {
@@ -520,11 +526,11 @@ export function makeHighways(roads, ground, { avoid = [], water = () => null, le
     for (let k = start[rr * NX + c], e = start[rr * NX + c + 1]; k < e; k++) {
       const s = items[k], ri = segR[s], r = list[ri], i = segI[s], a = r.pts[i], b = r.pts[i + 1];
       const dx = b.x - a.x, dz = b.z - a.z, l2 = dx * dx + dz * dz || 1;
-      let t = ((x - a.x) * dx + (z - a.z) * dz) / l2; t = t < 0 ? 0 : t > 1 ? 1 : t;
+      const raw = ((x - a.x) * dx + (z - a.z) * dz) / l2, t = raw < 0 ? 0 : raw > 1 ? 1 : raw;
       const d = Math.hypot(a.x + dx * t - x, a.z + dz * t - z); if (d > REACH) continue;
       let j = 0; while (j < n && nR[j] !== ri) j++;
       if (j === n) { if (n === MAXN) continue; n++; nR[j] = ri; nD[j] = Infinity; }
-      if (d < nD[j]) { nD[j] = d; nH[j] = a.hs + (b.hs - a.hs) * t; nI[j] = i; nT[j] = t; }
+      if (d < nD[j]) { nD[j] = d; nH[j] = a.hs + (b.hs - a.hs) * t; nI[j] = i; nT[j] = t; nP[j] = r.openEnds ? pastEnd(r, i, raw, Math.sqrt(l2)) : 0; }
     }
     return n;
   }
@@ -546,7 +552,7 @@ export function makeHighways(roads, ground, { avoid = [], water = () => null, le
       const road = list[nR[j]];
       const st = road.style, ease = Math.min(REACH - st.half, Math.max(st.shoulder, Math.abs(nH[j] - h) * CUT));   // deep cuts and tall fills get gentler banks
       const w = nD[j] <= st.half ? 1 : 1 - smooth(st.half, st.half + ease, nD[j]); if (w <= 0) continue;
-      const weight = road.kind === 'dirt' ? w * dirtWeight : w;
+      const weight = road.kind === 'dirt' ? w * dirtWeight : nP[j] > 0 ? w * (1 - smooth(0, END_TAPER, nP[j])) : w;   // past an open tip the ground eases off the grade
       const w4 = weight ** 4; wmax = Math.max(wmax, weight); sw += w4;
       let grade = nH[j];
       if (road.kind === 'dirt') {
@@ -579,9 +585,10 @@ export function makeHighways(roads, ground, { avoid = [], water = () => null, le
     const paved = pavedSurfaceAt(x, z); if (paved) return paved;
     const q = near(x, z); if (!q) return null;
     if (q.road.kind === 'dirt') return q.d <= q.road.style.lanes ? 'dirt' : q.d <= q.road.style.half ? 'looseDirt' : null;
-    return q.d <= q.road.style.lanes ? 'asphalt' : q.d <= q.road.style.half ? 'dirt' : null;
+    if (q.past > 0) return null;
+    return q.d <= q.road.style.lanes && fromOpenEnd(q.road, q.i, q.t) > PAVE_END ? 'asphalt' : q.d <= q.road.style.half ? 'dirt' : null;
   }
   /** on (or within pad m of) a highway's paved width */
-  const isNear = (x, z, pad = 0) => { const q = near(x, z); return (!!q && q.d <= q.road.style.half + pad) || (mouths.length > 0 && mouthAt(x, z) > 0.3); };
+  const isNear = (x, z, pad = 0) => { const q = near(x, z); return (!!q && q.d <= q.road.style.half + pad && !(q.past > 2)) || (mouths.length > 0 && mouthAt(x, z) > 0.3); };
   return { roads: list, junctions, network, mouths, mouthAt, inLanes, kept, near, pavedAt, higherRoadAt, crossingDistance, blend, setFeatureHeight, setFeatureCutWeight, surfaceKey, isNear };
 }
