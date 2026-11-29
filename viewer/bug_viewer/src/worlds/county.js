@@ -1,3 +1,4 @@
+import { WATER_NAME } from './wildFeatures.js';
 // Baja County - the official open-world map (pure JS, no three.js). 6 x 6 km.
 // The land itself is a real eroded desert heightmap (ridges, washes, alluvial fans: public/terrain/height.bin, baked by
 // assets/pipeline/build_world_assets.py). Low hills fill the open desert, a range of real mountains walls the county in, and the
@@ -296,7 +297,7 @@ if (REAL) {   // PROPOSAL: real highways bend round the built places (a bypass),
     kind: r.kind, pts: r.path.pts.filter((_, i, pts) => i % 16 === 0 || i === pts.length - 1).map(p => [p.x, p.z]),
   }));
   badlands = makeBadlands(desertTrails, [...HWJ.roads, ...localPavement], BD, keep);
-  HW = makeHighways([...HWJ.roads, ...ramps, ...desertTrails, ...RACE.dirtRoads, ...TRAILJ.trails], realBase, { water: BD.waterAt, avoid: keep });
+  HW = makeHighways([...HWJ.roads, ...ramps, ...FEAT.trails.filter(t => Object.values(WATER_NAME).includes(t.name)), ...desertTrails, ...RACE.dirtRoads, ...TRAILJ.trails], realBase, { water: BD.waterAt, avoid: keep });
   const roadOk = (x, z) => featOk(x, z) && !HW.pavedAt(x, z, 14);   // never on a paved road
   FEAT.items.push(...planRoadFeatures(HW.roads.filter(r => r.kind === 'dirt'), roadOk, FEAT.items.length));   // whoops and road jumps right on the dirt roads (the ribbons read the same height, so they ride over them)
   const wildRoadOk = (x, z) => wildOk(x, z) && !HW.pavedAt(x, z, 14);

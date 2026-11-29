@@ -40,11 +40,11 @@ export function planWild(kind, px, pz, nx, nz, tx, tz, k) {
   let path, creeks = [], hill = null, shallow = null;
   if (kind === 'ford') {
     path = windingPath(px, pz, out, 150 + hash(k, 1) * 110, 14, k);
-    creeks = [{ pts: creekAcross(path, pathLen(path) * 0.55, 46, k), hw: 3.2 + hash(k, 2) * 2, D: 0.6 + hash(k, 3) * 0.35, shallow: null, deck: hash(k, 31) < 0.4 ? deckAt(path, pathLen(path) * 0.55) : null }];
+    creeks = [{ pts: creekAcross(path, pathLen(path) * 0.55, 46, k), hw: 3.2 + hash(k, 2) * 2, D: 0.31 + hash(k, 3) * 0.035, shallow: null, deck: hash(k, 31) < 0.4 ? deckAt(path, pathLen(path) * 0.55) : null }];
   } else if (kind === 'forest') {
     path = windingPath(px, pz, out, 340 + hash(k, 1) * 190, 22, k);
     const L = pathLen(path), at = hash(k, 4) < 0.5 ? [0.38] : [0.3, 0.7];
-    creeks = at.map((f, i) => ({ pts: creekAcross(path, L * f, 40, k + i), hw: 2.6 + hash(k, 5 + i) * 1.6, D: 0.5 + hash(k, 7 + i) * 0.3, shallow: null, deck: hash(k, 32 + i) < 0.55 ? deckAt(path, L * f) : null }));
+    creeks = at.map((f, i) => ({ pts: creekAcross(path, L * f, 40, k + i), hw: 2.6 + hash(k, 5 + i) * 1.6, D: 0.30 + hash(k, 7 + i) * 0.04, shallow: null, deck: hash(k, 32 + i) < 0.55 ? deckAt(path, L * f) : null }));
   } else if (kind === 'climb') {
     const R = 62 + hash(k, 1) * 26, H = 9 + hash(k, 2) * 7, off = 90 + R * 0.5;
     hill = { x: px + nx * off, z: pz + nz * off, H, R };
@@ -76,7 +76,7 @@ export function wildFootprint(it) {
 // ---- primitives: creek segments and hills (the field indexes them) ----
 /** creek segments carry their own water level (a little below the bank at their ends), so the water follows a slope */
 /** the depth factor along a creek (1 = full): shallower through a ford, smoothly */
-const depthFactor = c => sAlong => (c.shallow ? 1 - 0.58 * smooth(c.shallow[0] - 30, c.shallow[0], sAlong) * (1 - smooth(c.shallow[1], c.shallow[1] + 30, sAlong)) : 1);
+const depthFactor = c => sAlong => (c.shallow ? 1 - (1 - Math.min(1, 0.32 / c.D)) * smooth(c.shallow[0] - 30, c.shallow[0], sAlong) * (1 - smooth(c.shallow[1], c.shallow[1] + 30, sAlong)) : 1);
 export function wildPrimitives(it, baseH) {
   const out = [];
   it.creeks.forEach(c => {

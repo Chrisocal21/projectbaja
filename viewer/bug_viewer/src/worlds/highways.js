@@ -101,7 +101,10 @@ export function makeHighways(roads, ground, { avoid = [], water = () => null } =
     // Sample the full paved deck, not just its centre. A narrow creek can pass
     // under one wheel track while missing the centre sample entirely.
     const floor = p.map(q => {
-      if (r.kind === 'dirt') return -Infinity;
+      if (r.kind === 'dirt') {
+        const level = water(q.x, q.z);
+        return level == null ? -Infinity : level - 0.22;
+      }
       const nx = q.tz, nz = -q.tx;
       const levels = [0, -st.half, st.half].map(d => water(q.x + nx * d, q.z + nz * d)).filter(v => v != null);
       return levels.length ? Math.max(...levels) + 1.2 : -Infinity;
@@ -166,7 +169,11 @@ export function makeHighways(roads, ground, { avoid = [], water = () => null } =
     const maxSlope = r.kind === 'dirt' ? 0.18 : 0.09;
     h = terrainGrade(h, g0, floor, p, earthwork, r.kind === 'dirt' ? 12 : 35, maxSlope)
       || terrainGrade(h, g0, floor, p, earthwork, 10000, maxSlope);
-    p.forEach((q, i) => (q.hs = h[i]));
+    p.forEach((q, i) => {
+      // Keep the trail close to the local hillside even when a long grade spans a valley.
+      const delta = h[i] - g0[i];
+      q.hs = r.kind === 'dirt' ? Math.max(floor[i], g0[i] + Math.max(-1.5, Math.min(1.5, delta))) : h[i];
+    });
     list.push({ name: r.name, kind: r.kind, course: r.course, style: st, fadeEnd: r.pavedEnds?.length === 1, pts: p, total: path.total, index: list.length });
     built.set(r, list.at(-1));
     if (r.id != null) kept.add(r.id);

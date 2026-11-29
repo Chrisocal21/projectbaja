@@ -362,7 +362,7 @@ function HighwayRibbons({ connections }) {
   const H = highways(), group = useRef(), { camera } = useThree(), pieces = useRef(new Map()), tick = useRef(1);
   const mats = useMemo(() => {
     const mk = makeTexture => applyGroundDetail(new THREE.MeshStandardMaterial({ map: makeTexture(), roughness: 0.93, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 }), { grain: 0.2, bump: 0.35, macro: 0.1 });
-    return { freeway: mk(blacktop('freeway')), major: mk(highwayTex), secondary: mk(highwayTex), ramp: mk(rampTex), dirt: mk(dirtTex), shoulder: applyGroundDetail(new THREE.MeshStandardMaterial({ map: shoulderTex(), roughness: 1, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }), { grain: 0.45, bump: 0.7, macro: 0.15 }) };
+    return { crossing: mk(junctionTex), freeway: mk(blacktop('freeway')), major: mk(highwayTex), secondary: mk(highwayTex), ramp: mk(rampTex), dirt: mk(dirtTex), shoulder: applyGroundDetail(new THREE.MeshStandardMaterial({ map: shoulderTex(), roughness: 1, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }), { grain: 0.45, bump: 0.7, macro: 0.15 }) };
   }, []);
   const list = useMemo(() => {
     const out = [];
@@ -392,7 +392,9 @@ function HighwayRibbons({ connections }) {
       if (d < view && !map.has(s.key) && built < 6) {
         const piece = new THREE.Group(); piece.userData.lod = lod;
         if (!lod) { const shoulder = new THREE.Mesh(hwShoulderGeometry(s, H), mats.shoulder); shoulder.receiveShadow = true; shoulder.renderOrder = -1; piece.add(shoulder); }
-        const road = new THREE.Mesh(hwPieceGeometry(s, H, false, lod), mats[s.r.style.freeway ? 'freeway' : s.r.kind] || mats.secondary);
+        const pavement = mats[s.r.style.freeway ? 'freeway' : s.r.kind] || mats.secondary;
+        const clearLines = s.r.kind !== 'dirt' && s.r.kind !== 'ramp';
+        const road = new THREE.Mesh(hwPieceGeometry(s, H, clearLines, lod), clearLines ? [pavement, mats.crossing] : pavement);
         road.receiveShadow = true; road.renderOrder = (s.r.kind === 'major' ? 4 : s.r.kind === 'secondary' ? 3 : s.r.kind === 'ramp' ? 2 : 1) + (1 - s.r.index / H.roads.length); piece.add(road);
         g.add(piece); map.set(s.key, piece); built++;
       }
