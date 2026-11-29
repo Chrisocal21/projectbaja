@@ -12,6 +12,9 @@ Chris's request for believable El Centro fields, farm buildings and year-round g
 ## Land claims (Nov 28): where new buildings go
 Chris marks land for future buildings in the game: fly, press **J** to show claims, **Enter** stakes one (H type, comma / period size, Backspace removes, **O** copies the list). Colours: yellow = saved by Chris, orange = roadside barn / junkyard / off-road store still wearing a stand-in building (your art job), blue = place in use, green = Walt's yard. **When Chris pastes you a claim list** (`name | width x depth m | x, z`), that is the footprint to design for; don't build outside it. Chris's staked claims live only in his browser until someone adds them to `SAVED_CLAIMS` in `worlds/landClaims.js` (Claude does that when Chris pastes the list). Farm buildings, orchards and bales stay off claimed land by themselves.
 
+## Roads, farm driving and build sites (Nov 28, Claude)
+Rules from Chris: **no field has a road through it, and every dirt road must be drivable by his car and by race vehicles.** If you add anything solid, keep it off every road and 5 m of shoulder (`onShoulder` in `worlds/cover.js`; the road list is `worlds/roadLines.js`). Saved land now looks like a build site (`siteShader.js`, `BuildSites.jsx`): excavator, piles, lumber and sign are simple code shapes you could replace with GLB models later (ask first).
+
 ## START HERE (morning of Nov 28)
 **All your Nov 26-27 jobs passed Claude's review and are pushed:** logos removed, separate wheels on 13 vehicles, the 3 bug kit parts, shop sounds, and the dark Classic front arches (your second fix). Thank you. Claude has wired the four pickups into the Classifieds and will add the kit parts to the shops.
 

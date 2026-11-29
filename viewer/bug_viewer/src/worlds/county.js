@@ -229,9 +229,13 @@ export const washAt = (x, z) => clamp((hmAt(HMB, x, z) - hmAt(HM, x, z)) * 28, 0
 /** 0..1: how much real relief shows here (drives the far ground's erosion shading) */
 export const badlandReliefAt = (x, z) => badlands?.heightAt(x, z) ?? 0;
 export const reliefAt = (x, z) => { if (REAL) return 0; const m = masks(x, z); return clamp(reliefAmp(x, z, m) / 70, 0, 1) * (1 - Math.max(m.town, m.pg, m.lake, m.home * 0.7, m.bio)); };
+/** worlds/cover.js knows the farmland and the build sites; it tells us what they drive like: (x, z) => SURFACES key or null */
+let groundOverride = null;
+export function setGroundOverride(fn) { groundOverride = fn; }
 function baseSurface(x, z) {
   const m = masks(x, z), h = base(x, z), slope = Math.abs(base(x + 1, z) - h) + Math.abs(base(x, z + 1) - h);
   if (REAL) { const hk = HW && HW.surfaceKey(x, z); if (hk) return hk === 'dirt' ? SURFACES.hardpack : SURFACES[hk]; const w = BD.waterAt(x, z); if (w != null && h < w - 0.4) return SURFACES.water; if (w != null) return SURFACES.sand; }
+  const own = groundOverride?.(x, z); if (own) return SURFACES[own];
   else if (x < -3800 && h < 0.05) return SURFACES.water;   // below sea level on the coast (the ocean plane is drawn in biomes/Biomes.jsx)
   if (m.bio > 0.3) { const bs = BIO.surface(x, z, slope, 1 - m.lake); if (bs) return SURFACES[bs]; }
   if (slope < 0.42) { const built = m.town > 0.2 || m.pg > 0.3 || m.farm > 0.3 || m.home > 0.3, sk = softKind({ x, z, wash: built ? 0 : washAt(x, z), dunes: m.dunes, lake: m.lake, built, home: Math.hypot(x, z) }); if (sk) return SURFACES[sk]; }   // silt beds and soft sand: they bog a slow car down (worlds/softGround.js, bogDown.js)

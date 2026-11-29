@@ -4,7 +4,8 @@
 - **Fly mode:** minimap stays on, M opens the big map, stopping drops you (or your car) where you are. No fall damage (PROPOSAL).
 - **Valley farms (took over from Codex):** mixed field shapes, round pivot fields, orchards, pens, tracks, canals, farmsteads, bales. Crop calendar: starts March 1, one game day = one farm week (both PROPOSAL). Other months: Admin > Farm season, or `?month=1..12`.
 - **Land claims:** J shows them; stake new ones while flying (see CHATGPT_HANDOFF).
-- **Next (rec):** make the farm ground DRIVE like it looks. The old surface rules are still underneath, so green fields can be Loose sand or Silt (a car got bogged in a green field).
+- **Roads and build sites (done):** fields stop at a dirt shoulder along every road; a field a road cuts is two fields; no round field is crossed by a road; farm ground drives like it looks (no silt in crops). Saved land is a gravel build site.
+- **Next:** trail difficulty by vehicle: warning signs and map warnings (Chris, Nov 28).
 - **Play-test:** fly over El Centro in a few months; drive a farm track; stake a claim and drive through its tape.
 
 ## START HERE (morning of Nov 28)

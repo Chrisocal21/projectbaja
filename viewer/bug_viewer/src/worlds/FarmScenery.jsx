@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { useFrame, useThree } from '@react-three/fiber';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { height, onCore, SITES } from './county.js';
-import { valleyAt, builtAt } from './cover.js';
+import { valleyAt, builtAt, onShoulder } from './cover.js';
 import { BLOCK, blockAt, parcelRect, farmAt } from './farmLayout.js';
 import { cropState } from './farmCrops.js';
 import { yardItems, footprint } from './farmYards.js';
@@ -64,10 +64,10 @@ function shapes() {
 const CAP = { house: 60, barn: 60, hayshed: 90, bins: 60, tank: 60, tractor: 60, trailer: 60, stack: 120, culvert: 60, shade: 120, bale: 700, citrus: 2600, palm: 1400 };
 
 /** open farm ground: inside the valley, clear of roads and of the game's own places */
-const open = (x, z, r = 0) => valleyAt(x, z) > 0.7 && !builtAt(x, z) && !claimAt(savedClaims(), x, z, r + 2) && !Object.values(SITES).some(s => Math.hypot(x - s.x, z - s.z) < s.r + SITE_CLEAR) && [[0, 0], [r, 0], [-r, 0], [0, r], [0, -r]].every(([dx, dz]) => !onCore(x + dx, z + dz));
+const open = (x, z, r = 0) => valleyAt(x, z) > 0.7 && !builtAt(x, z) && !claimAt(savedClaims(), x, z, r + 2) && !onShoulder(x, z, r) && !Object.values(SITES).some(s => Math.hypot(x - s.x, z - s.z) < s.r + SITE_CLEAR) && [[0, 0], [r, 0], [-r, 0], [0, r], [0, -r]].every(([dx, dz]) => !onCore(x + dx, z + dz));
 
 /** everything standing in one block, worked out once: buildings and shades never change, orchard trees neither */
-function blockScenery(bx, bz) {
+export function blockScenery(bx, bz) {
   const block = blockAt(bx, bz), out = { built: [], trees: [], colliders: [] };
   for (const it of yardItems(bx, bz)) {
     if (!open(it.x, it.z, it.kind === 'culvert' ? 0 : 9)) continue;

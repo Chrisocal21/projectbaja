@@ -1,5 +1,7 @@
+import { claimAt } from './landClaims.js';
+import { savedClaims, claimsVersion } from '../game/claims.js';
 import { bridgeGeometry, bridgeTimberMaterial } from './sceneryGeometry.js';
-import React, { useEffect, useMemo, useRef } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { useFrame, useThree } from '@react-three/fiber';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
@@ -131,8 +133,11 @@ function Bridges() {
 
 /** windbreak rows along the valley's field edges (worlds/cover.js); their trunks join the shared collider grid */
 export function ValleyTrees() {
-  useEffect(() => { TRUNKS.set('valley-windbreaks', valleyTrees().map(([x, z, s]) => [x, z, 0.32 * s, 99])); return () => TRUNKS.remove('valley-windbreaks'); }, []);
-  return <Trees list={valleyTrees} />;
+  const [claims, setClaims] = useState(claimsVersion);
+  useFrame(() => { if (claimsVersion() !== claims) setClaims(claimsVersion()); });
+  const list = useMemo(() => { const trees = valleyTrees().filter(([x, z]) => !claimAt(savedClaims(), x, z, 2)); return () => trees; }, [claims]);
+  useEffect(() => { TRUNKS.set('valley-windbreaks', list().map(([x, z, s]) => [x, z, 0.32 * s, 99])); return () => TRUNKS.remove('valley-windbreaks'); }, [list]);
+  return <Trees key={claims} list={list} />;
 }
 
 export default function WildScenery() { return <><Water /><Trees /><Bridges /></>; }

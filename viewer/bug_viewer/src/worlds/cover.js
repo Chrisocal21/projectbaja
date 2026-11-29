@@ -2,7 +2,13 @@
 // Used by the terrain colours (County.jsx), the grass layer and windbreak trees (Flora.jsx) and the desert scatter (it stays out of the fields).
 import { REAL } from './world.js';
 import { border } from './border.js';
-import { height, surface, onCore, SITES, biomeMasks, washAt } from './county.js';
+import { height, surface, onCore, SITES, biomeMasks, washAt, setGroundOverride } from './county.js';
+import { setPivotBlocker } from './farmLayout.js';
+import { farmSurfaceKey, siteSurfaceKey } from './farmSurface.js';
+import { roadIndex } from './roadLines.js';
+import { SHOULDER } from './farmRoads.js';
+import { claimAt } from './landClaims.js';
+import { savedClaims } from '../game/claims.js';
 import { makeValley, coverFrom, windbreaks, EMPTY, smooth } from './groundCover.js';
 import { farmDay } from '../game/farmDate.js';
 
@@ -26,6 +32,17 @@ export function builtAt(x, z) {
   const dx = x - G.x, dz = z - G.z; return Math.abs(dx) < 19 && dz > -8 && dz < 46;   // the customer lot stays bare (garage faces +z)
 }
 
+if (VALLEY) {
+  setPivotBlocker(c => roadIndex().edgeDistance(c.x, c.z, c.r + 12) < c.r + 10);
+}
+/** is (x, z) on a road or its dirt shoulder? */
+export const onShoulder = (x, z, extra = 0) => roadIndex().edgeDistance(x, z, SHOULDER + extra + 1) < SHOULDER + extra;
+setGroundOverride((x, z) => {
+  const claim = claimAt(savedClaims(), x, z); if (claim) return siteSurfaceKey(claim, x, z);
+  if (valleyAt(x, z) < 0.6 || builtAt(x, z)) return null;
+  return onShoulder(x, z) ? 'dirt' : farmSurfaceKey(x, z, farmDay());
+});
+
 const slopeAt = (x, z) => (Math.abs(height(x + 2, z) - height(x - 2, z)) + Math.abs(height(x, z + 2) - height(x, z - 2))) / 4;
 /** 0..1: beside a road (its ditch), from a few samples either side */
 function shoulderAt(x, z) {
@@ -35,7 +52,7 @@ function shoulderAt(x, z) {
 
 /** full cover at (x, z) for the grass layer. tree = 0..1 shade of a nearby tree (the caller knows the trees). */
 export function coverAt(x, z, tree = 0) {
-  if (onCore(x, z) || builtAt(x, z)) return EMPTY;
+  if (onCore(x, z) || builtAt(x, z) || claimAt(savedClaims(), x, z) || (valleyAt(x, z) > 0.5 && onShoulder(x, z, -2))) return EMPTY;
   const dg = Math.hypot(x - G.x, z - G.z);
   return coverFrom(x, z, { day: farmDay(), coastal: REAL ? border()?.coastalGrowth(x,z) : undefined, surface: surface(x, z).key, slope: slopeAt(x, z), valley: valleyAt(x, z), wash: washAt(x, z), shoulder: shoulderAt(x, z), tree, yard: dg < 60 ? smooth(60, 25, dg) : 0 });
 }
@@ -50,7 +67,7 @@ export function coverLite(x, z, sfKey, slope, core) {
   return coverFrom(x, z, { coastal: REAL ? border()?.coastalGrowth(x,z) : undefined, surface: sfKey, slope, valley: valleyAt(x, z), wash: sfKey === 'scrub' || sfKey === 'dirt' ? washAt(x, z) : 0 });
 }
 
-const clearForTree = (x, z) => !onCore(x, z) && !onCore(x + 4, z) && !onCore(x - 4, z) && !onCore(x, z + 4) && !onCore(x, z - 4) && !builtAt(x, z) && !Object.values(SITES).some(s => Math.hypot(x - s.x, z - s.z) < s.r + 8);
+const clearForTree = (x, z) => !onShoulder(x, z, 2) && !onCore(x, z) && !onCore(x + 4, z) && !onCore(x - 4, z) && !onCore(x, z + 4) && !onCore(x, z - 4) && !builtAt(x, z) && !Object.values(SITES).some(s => Math.hypot(x - s.x, z - s.z) < s.r + 8);
 let WB = null;
 /** windbreak trees along field edges: [[x, z, scale, ry, type], ...] (worked out once) */
 export const valleyTrees = () => (WB ??= VALLEY ? windbreaks(Object.assign((x, z) => valleyAt(x, z), { bounds: VALLEY.bounds }), clearForTree).map(t => (t.push(height(t[0], t[1])), t)) : []);

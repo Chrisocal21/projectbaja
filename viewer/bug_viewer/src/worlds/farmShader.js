@@ -8,7 +8,8 @@ import { FARM_TEX } from './farmTexture.js';
 const f = n => n.toFixed(1);
 
 export const FARM_PARS = `
-  uniform sampler2D tFarmA; uniform sampler2D tFarmB; uniform sampler2D tFarmC; uniform float uFarmOn;
+  uniform sampler2D tFarmA; uniform sampler2D tFarmB; uniform sampler2D tFarmC; uniform sampler2D tFarmD; uniform float uFarmOn;
+  uniform sampler2D tFarmRoad; uniform vec3 uFarmRoad;
   vec3 farmRGB(float r, float g, float b) { return pow(vec3(r, g, b) / 255.0, vec3(2.2)); }
   // how much of a pattern with this spacing can still be drawn when one pixel covers px metres
   float farmFine(float px, float spacing) { return 1.0 - smoothstep(0.22, 0.5, px / spacing); }
@@ -27,9 +28,13 @@ export const FARM_GLSL = `
     float px = clamp(max(length(gx), length(gy)), 0.04, 60.0);
     vec2 lo = (cell - vec2(B.xy)) * CELLS, sz = max(vec2(B.zw), vec2(1.0)) * CELLS, loc = p - lo;
     float edge = min(min(loc.x, sz.x - loc.x), min(loc.y, sz.y - loc.y));
-    int shape = C.r, flags = C.g, style = C.b;
-    float tone = float(C.a) / 255.0, cover = A.a;
+    int shape = C.r, flags = C.g, style = C.b % 4;
+    // roads (farmRoadTexture.js): shoulder, ditch bank, and which side of a field cut in two this is
+    vec2 ruv = (p - uFarmRoad.xy) * uFarmRoad.z;
+    vec3 road = uFarmRoad.z > 0.0 && ruv == clamp(ruv, 0.0, 1.0) ? textureLod(tFarmRoad, ruv, 0.0).rgb : vec3(0.0);
     bool alongX = (flags & 1) == 1;
+    if (shape == 0 && road.b > 0.5) { A = texelFetch(tFarmD, tc, 0); style = C.b / 4; alongX = !alongX; }   // the far side of a road is its own field
+    float tone = float(C.a) / 255.0, cover = A.a;
     float across = alongX ? p.y : p.x, along = alongX ? p.x : p.y;
     vec4 n1 = textureGrad(tDetail, p * 0.019, gx * 0.019, gy * 0.019), n2 = textureGrad(tDetail, p * 0.11, gx * 0.11, gy * 0.11);
     vec3 soil = farmRGB(104.0, 76.0, 52.0), sand = farmRGB(184.0, 153.0, 112.0), weeds = farmRGB(142.0, 138.0, 82.0);
@@ -111,6 +116,11 @@ export const FARM_GLSL = `
     float ruts = max(farmBand(min(bl.x, bl.y), 1.0, 1.7, px), farmBand(min(bl.x, bl.y), 2.9, 3.6, px)) * farmFine(px, 2.4);
     col = mix(col, track * (1.0 - 0.17 * ruts), lane);
     farmGreen *= (1.0 - lane) * (1.0 - canal);
+    // along every road: a ditch bank, then a dirt shoulder (no crop, canal or fence line runs up to the road)
+    float rbank = smoothstep(0.3, 0.7, road.g), rshoulder = smoothstep(0.3, 0.7, road.r);
+    col = mix(col, weeds * (0.74 + 0.52 * n2.g), rbank);
+    col = mix(col, track * (0.94 + 0.12 * n1.r), rshoulder);
+    farmGreen = mix(farmGreen, 0.3, rbank) * (1.0 - rshoulder);
 
     diffuseColor.rgb = mix(diffuseColor.rgb, col, farmW);
     // which ground photo adds the close-up grain: grass on the green parts, bare dirt on the rest

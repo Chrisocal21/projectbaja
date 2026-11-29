@@ -39,7 +39,8 @@ function makeBlock(bx, bz) {
   };
   const roll = hash(bx, bz, 48);
   let kind;
-  if (roll < 0.075) { kind = 'pivot'; add(0, 0, 8, 8, 'pivot', ['alfalfa', 'wheat', 'bermuda', 'sudan', 'alfalfa'][Math.floor(rand() * 5)]); }
+  const circle = { x: (bx + 0.5) * BLOCK.w, z: (bz + 0.5) * BLOCK.d, r: Math.min(BLOCK.w, BLOCK.d) / 2 - 6 };
+  if (roll < 0.075 && !noPivot?.(circle)) { kind = 'pivot'; add(0, 0, 8, 8, 'pivot', ['alfalfa', 'wheat', 'bermuda', 'sudan', 'alfalfa'][Math.floor(rand() * 5)]); }
   else if (roll < 0.19) { kind = 'farmstead'; add(0, 0, 3, 2, 'yard'); split(3, 0, 5, 2); split(0, 2, 8, 6); }
   else if (roll < 0.215) { kind = 'pens'; add(0, 0, 8, 3, 'pens'); split(0, 3, 8, 5); }
   else if (roll < 0.47) {   // border-strip flood irrigation: long narrow fields side by side
@@ -51,6 +52,8 @@ function makeBlock(bx, bz) {
 }
 
 const CACHE = new Map();
+let noPivot = null;   // (circle) => true where a round field must not go (a road would cross it). Set by worlds/cover.js, which knows the roads
+export function setPivotBlocker(fn) { noPivot = fn; CACHE.clear(); }
 export function blockAt(bx, bz) {
   const k = bx * 65536 + bz; let b = CACHE.get(k);
   if (!b) { if (CACHE.size > 6000) CACHE.clear(); b = makeBlock(bx, bz); CACHE.set(k, b); }
