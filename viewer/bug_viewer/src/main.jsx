@@ -311,6 +311,7 @@ function App() {
       }
       if (e.code === 'KeyY' && !e.repeat && p === null && !game.buildMode) { unstuck(); return; }
       if (e.code === 'KeyL' && !e.repeat && p === null && !game.buildMode) { toggleLights(); return; }
+      if (e.code === 'KeyZ' && !e.repeat && !e.ctrlKey && p === null && !game.onFoot) { game.gpsPage = game.gpsPage === 'car' ? 'map' : 'car'; return; }   // the dash GPS unit: map / car page (game/Minimap.jsx)
       if (e.code === 'KeyM' && !e.repeat && play.world === 'county' && (p === null || p === 'map')) { if (p === 'map') resume(); else setPanel('map'); return; }
       if (e.code === 'Escape' && p === 'settings') { setPanel('pause'); return; }
       if (e.code === 'Escape') { if (p === 'pause' || p === 'shop' || p === 'garage' || p === 'map' || p === 'dealer' || p === 'letter' || p === 'fab' || p === 'pc' || p === 'job' || p === 'trailer' || p === 'inv' || p === 'workshop' || p === 'store' || p?.startsWith('shell:') || p?.startsWith('box:')) resume(); }

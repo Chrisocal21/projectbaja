@@ -634,3 +634,45 @@
 .veh-corners { display: grid; grid-template-columns: repeat(2, 34px); gap: 3px; margin-top: 6px; }
 .veh-corners span { text-align: center; font: 700 10px/18px var(--hud-cond, system-ui); border-radius: 4px; background: #7ad2b02a; color: #bfeee0; }
 .veh-corners span.warn { background: #ffbb5f33; color: #ffcc70; } .veh-corners span.bad { background: #ff827640; color: #ffb3a6; }
+
+/* the condition icons sit under the speedo, tucked into the gauge's open bottom (Chris, Nov 29) */
+.full .hud .speed { flex-direction: column; align-items: center; gap: 0; }
+.full .hud .speed .dg-side { margin-top: -30px; padding: 0 0 10px; width: 170px; max-width: 170px; position: relative; z-index: 1; }
+.dg-chips, .dg-foot { justify-content: center; text-align: center; }
+
+/* the dash GPS unit (game/Minimap.jsx): in a vehicle the minimap sits in a rugged bezel with page buttons down the right side. No brand. */
+.gps-screen { position: relative; }
+.gps-keys, .gps-car { display: none; }
+.minimap.gps { width: auto; display: flex; align-items: stretch; gap: 9px; padding: 11px 10px 15px 11px; border: 1px solid #5b6064; border-radius: 15px;
+  background: linear-gradient(#3c4044, #222528 60%, #1b1d20); box-shadow: 0 16px 34px #000b, inset 0 1px #ffffff30, inset 0 -3px #0007; }
+.minimap.gps::after { display: none; }
+.minimap.gps .gps-screen { border: 3px solid #0a0c0d; border-radius: 5px; overflow: hidden; background: #0b1317; box-shadow: inset 0 0 0 1px #ffffff14; }
+.full .minimap.gps canvas { width: 300px; height: 197px; border-radius: 0; }
+.minimap.gps .gps-keys { display: flex; flex-direction: column; gap: 6px; pointer-events: auto; }
+.gps-keys span { flex: 1; }
+.gps-keys button { width: 44px; height: 30px; padding: 0; border: 1px solid #08090a; border-radius: 6px; background: linear-gradient(#2e3235, #17191b); color: #b9c3c6; font: 800 11px/1 var(--hud-cond); letter-spacing: .08em; box-shadow: inset 0 1px #ffffff22, 0 2px 3px #0008; cursor: pointer; position: relative; }
+.gps-keys button:active { transform: translateY(1px); box-shadow: inset 0 1px #0008; }
+.gps-keys button.on { color: #8ff0cf; text-shadow: 0 0 6px #4fe0b088; }
+.gps-keys button i { position: absolute; right: 4px; top: 4px; width: 6px; height: 6px; border-radius: 50%; background: transparent; }
+.gps-keys button[data-lv="warn"] i { background: #ffbb5f; box-shadow: 0 0 6px #ffbb5f; }
+.gps-keys button[data-lv="bad"] i { background: #ff6a5a; box-shadow: 0 0 8px #ff6a5a; animation: dg-pulse 1s ease-in-out infinite; }
+.minimap.car-page .gps-car { display: flex; flex-direction: column; gap: 5px; position: absolute; inset: 0; padding: 8px 10px; background: linear-gradient(#0e1a20, #0a1216); color: #cfe3df; font: 600 11px/1.2 var(--hud-font); overflow: hidden; }
+.minimap.car-page .mm-cap, .minimap.car-page .mm-region, .minimap.car-page .mm-route { display: none; }
+.gc-head { display: flex; justify-content: space-between; align-items: center; padding-bottom: 4px; border-bottom: 1px solid #ffffff1c; }
+.gc-head b { font: 800 13px/1 var(--hud-cond); letter-spacing: .06em; color: #fff; }
+.gc-head span { font: 800 10px/1 var(--hud-cond); letter-spacing: .14em; color: #7ad2b0; } .gc-head span.warn { color: #ffcc70; } .gc-head span.bad { color: #ff8276; }
+.gc-rows { display: flex; flex-direction: column; gap: 3px; }
+.gc-row { display: grid; grid-template-columns: 15px 92px 1fr 70px; gap: 6px; align-items: center; color: #cfe3df; }
+.gc-row svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+.gc-row small { font: 700 10.5px/1 var(--hud-cond); letter-spacing: .04em; color: #b9cfcc; white-space: nowrap; }
+.gc-row i { height: 4px; border-radius: 2px; background: #ffffff1a; overflow: hidden; } .gc-row i em { display: block; height: 100%; background: #7ad2b0; }
+.gc-row b { font: 800 11px/1 var(--hud-cond); color: #fff; text-align: right; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.gc-row.warn { color: #ffcc70; } .gc-row.warn i em { background: #ffbb5f; } .gc-row.bad { color: #ff8276; } .gc-row.bad i em { background: #ff8276; }
+.gc-notes { margin-top: auto; padding-top: 4px; border-top: 1px solid #ffffff1c; } .gc-notes p { margin: 1px 0; font-size: 10.5px; line-height: 1.25; color: #e3ecea; }
+.veh-car { display: flex; flex-direction: column; gap: 5px; }
+.veh-head { display: flex; align-items: center; gap: 8px; width: 100%; padding: 9px 10px; border: 1px solid #c2d4d330; border-radius: 10px; background: #ffffff10; color: #f3f8f6; cursor: pointer; text-align: left; font: inherit; }
+.veh-head small { opacity: .6; font-size: 11px; }
+.veh-dots { margin-left: auto; display: flex; gap: 4px; }
+.veh-dots svg { width: 16px; height: 16px; fill: none; stroke: #7ad2b0; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+.veh-dots svg.warn { stroke: #ffbb5f; } .veh-dots svg.bad { stroke: #ff8276; }
+.veh-car.bad > .veh-head { border-color: #ff827677; } .veh-car.warn > .veh-head { border-color: #e8aa4866; }

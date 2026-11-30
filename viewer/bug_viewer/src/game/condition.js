@@ -19,8 +19,10 @@ export function condRows({ temp = 70, damage = 0, wear, psi = 30, tempUnit = 'C'
 
 /** the phone's Vehicle app (Chris, Nov 29: the HUD shows icons only, the phone says what each one means). The same numbers as the HUD
  *  tiles, with the mechanic's words from wear.js inspect() under each, and the four corners for tires and dampers.
- *  o: condRows' input plus { fuel, tank, fuelWord }. -> [{ key, name, value, level, frac, lines: [..], corners?: { FL: ''|'warn'|'bad', .. } }] */
+ *  o: condRows' input plus { fuel, tank, fuelWord }; temp null = not running (a parked car: no temperature row).
+ *  -> [{ key, name, value, level, frac, lines: [..], corners?: { FL: ''|'warn'|'bad', .. } }] */
 export function vehicleReport(o) {
+  if (o.temp === null) return vehicleReport({ ...o, temp: 70 }).slice(1);
   const w = o.wear || {}, psi = o.psi ?? 30, rows = condRows(o), said = inspect(w, psi), by = p => said.filter(l => l.startsWith(p));
   const [temp, eng, tire, sus, ali] = rows, cap = s => s.charAt(0).toUpperCase() + s.slice(1), ok = l => (l.length ? l.map(cap) : ['Good.']);
   const fuelFrac = o.tank > 0 ? clamp((o.fuel || 0) / o.tank) : 0;

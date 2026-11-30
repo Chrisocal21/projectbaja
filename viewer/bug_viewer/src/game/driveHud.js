@@ -16,6 +16,16 @@ export const HUD_ICON = ICON;
 const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 /** icon tiles, no words: the colour says ok / worn / bad and a thin bar shows how much is left (TEMP: how hot). The phone's Vehicle app explains each one. */
 const conditions = rows => rows.map(r => `<div class="dg-hi ${r.level || ''}" title="${esc(`${r.label}: ${r.note}`)}" aria-label="${esc(`${r.label}: ${r.note}`)}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${ICON[r.label] || ICON.ENGINE}"/></svg><i><em style="width:${Math.round(Math.max(0, Math.min(1, r.frac)) * 100)}%"></em></i></div>`).join('');
+const LEVEL_RANK = { '': 0, warn: 1, bad: 2 };
+/** the worst level in a vehicleReport ('' | 'warn' | 'bad'): the GPS unit's CAR button lights up with it */
+export const worstLevel = rows => rows.reduce((w, r) => (LEVEL_RANK[r.level || ''] > LEVEL_RANK[w] ? r.level : w), '');
+/** the in-car GPS unit's CAR page (game/Minimap.jsx): every reading with its bar, and what is wrong in the mechanic's words. rows: condition.js vehicleReport */
+export function gpsCarHtml(rows, name = '') {
+  const issues = rows.filter(r => r.level).flatMap(r => r.lines.filter(l => !/^(Good|Normal|Fine).$/.test(l)).slice(0, 2));
+  return `<div class="gc-head"><b>${esc(name)}</b><span class="${worstLevel(rows)}">${issues.length ? 'CHECK' : 'ALL GOOD'}</span></div>`
+    + `<div class="gc-rows">${rows.map(r => `<div class="gc-row ${r.level || ''}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${ICON[r.key] || ICON.ENGINE}"/></svg><small>${esc(r.name)}</small><i><em style="width:${Math.round(Math.max(0, Math.min(1, r.frac)) * 100)}%"></em></i><b>${esc(r.value)}</b></div>`).join('')}</div>`
+    + (issues.length ? `<div class="gc-notes">${issues.slice(0, 3).map(l => `<p>${esc(l)}</p>`).join('')}</div>` : '');
+}
 /** o: { mph, topMph, gear, rpm, redline, fuel, tank, fuelWord, surface, flags: [[text, 'warn'|'bad'|''], ...], foot } */
 export function driveHudHtml(o) {
   const sp = o.topMph > 0 ? o.mph / o.topMph : 0, rv = o.gear && o.redline ? o.rpm / o.redline : 0, hot = rv > 0.92;

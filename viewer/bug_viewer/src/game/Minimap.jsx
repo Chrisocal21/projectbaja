@@ -1,6 +1,8 @@
 // HUD minimap, bottom left (GTA / Forza style): a rounded-square map that turns with where you face (up = ahead), on foot and driving.
 // Light by day, dark at night. Shows paved roads, dirt tracks, discovered places (labelled, and pinned to the edge when off the map),
 // parked vehicles and you. Drawn straight to a canvas on its own timer (not React state) so it never forces a 60 fps re-render.
+// In a vehicle it becomes the dash GPS unit (Chris, Nov 29): a bezel with page buttons down the side (Z flips the page): MAP, and CAR
+// (the car's condition in full, game/driveHud.js gpsCarHtml); the CAR button lights up when something is wrong. PROPOSAL look, no brand.
 import { VERDICTS, verdict } from '../worlds/trailHazards.js';
 import { hazards, currentRide } from './trailWarnings.js';
 import React, { useEffect, useRef } from 'react';
@@ -13,6 +15,17 @@ import { clockHour } from './clock.js';
 import { routeNow } from './navigation.js';
 import { regionAt, unproject } from './region.js';
 import { border } from '../worlds/border.js';
+import { vehicleReport } from './condition.js';
+import { gpsCarHtml, worstLevel } from './driveHud.js';
+import { FRESH } from '../wear.js';
+import { tankOf, startFuel, gaugeWord } from '../rules/fuel.js';
+import { VEHICLE_TYPES } from './fleet.js';
+
+/** the car you are in, read for the GPS unit's CAR page (heat and fuel from the last drive frame: DriveWorld sets game.carLive) */
+export function carReport() {
+  const id = game.active, L = game.carLive?.id === id ? game.carLive : {}, fuel = L.fuel ?? game.home?.fuel?.[id] ?? startFuel(id), tank = tankOf(id);
+  return vehicleReport({ temp: L.temp ?? 70, damage: L.damage || 0, wear: game.home?.wear?.[id] || FRESH(), psi: game.home?.tirePsi ?? 30, tempUnit: game.settings.tempUnit, fuel, tank, fuelWord: gaugeWord(fuel, tank) });
+}
 
 const PW = 640, PH = 420, CX = PW / 2, CY = PH / 2, IX = CX - 28, IY = CY - 28, RAD = 34;   // a wide rounded rectangle like the GTA 6 minimap (320 x 210 on screen)
 const edgeness = (a, b) => Math.max(Math.abs(a - CX) / IX, Math.abs(b - CY) / IY);   // < 1 = inside the map, 1 = on its inner edge
@@ -27,9 +40,9 @@ const regionText = (x, z) => { try { const meta = border()?.meta; if (!meta) ret
 const dist = m => (m >= 1000 ? (m / 1000).toFixed(1) + ' km' : Math.max(10, Math.round(m / 10) * 10) + ' m');
 
 export default function Minimap() {
-  const cv = useRef(null), box = useRef(null), cap = useRef(null), reg = useRef(null), rte = useRef(null), left = useRef(0), zoomR = useRef(240);
+  const cv = useRef(null), carPg = useRef(null), carBtn = useRef(null), mapBtn = useRef(null), box = useRef(null), cap = useRef(null), reg = useRef(null), rte = useRef(null), left = useRef(0), zoomR = useRef(240);
   useEffect(() => {
-    let raf, last = 0, capAt = 0;
+    let raf, last = 0, capAt = 0, carAt = 0;
     const terrain = document.createElement('canvas'); terrain.width = 80; terrain.height = 53;
     const tg = terrain.getContext('2d');
     const loop = t => {
@@ -37,12 +50,15 @@ export default function Minimap() {
       if (t - last < 50) return; last = t;
       const el = cv.current, wrap = box.current; if (!el || !wrap) return;
       const hide = game.paused; wrap.style.display = hide ? 'none' : ''; if (hide) return;
-      draw(el.getContext('2d'));
+      const gps = !game.onFoot && !game.flyMode, carPage = gps && game.gpsPage === 'car';
+      wrap.classList.toggle('gps', gps); wrap.classList.toggle('car-page', carPage); mapBtn.current?.classList.toggle('on', !carPage); carBtn.current?.classList.toggle('on', carPage);
+      if (!carPage) draw(el.getContext('2d'));
+      if (gps && t - carAt > 300) { carAt = t; const rows = carReport(), w = worstLevel(rows); if (carBtn.current) carBtn.current.dataset.lv = w; if (carPage && carPg.current) { const h = gpsCarHtml(rows, VEHICLE_TYPES[game.active]?.name || ''); if (carPg.current.__h !== h) { carPg.current.__h = h; carPg.current.innerHTML = h; } } }
       if (t - capAt > 300 && cap.current) { capAt = t; cap.current.textContent = nearestText(); if (reg.current) reg.current.textContent = regionText(game.pos.x, game.pos.z); if (rte.current) { rte.current.textContent = left.current > 0 ? miles(left.current) : ''; rte.current.style.display = left.current > 0 ? '' : 'none'; } }
     };
     const draw = g => {
       const px = game.pos.x, pz = game.pos.z, driving = !game.onFoot;
-      const target = game.flyMode ? Math.max(400, Math.min(2400, (game.flyAlt || 0) * 4)) : driving ? Math.min(800, 320 + Math.abs(game.speed || 0) * 12) : 240;   // metres from the centre to the edge: wider the faster you go, or the higher you fly
+      const target = game.flyMode ? Math.max(400, Math.min(2400, (game.flyAlt || 0) * 4)) : driving ? Math.min(800, 320 + Math.abs(game.speed || 0) * 12) * (game.gpsZoom || 1) : 240;   // metres from the centre to the edge: wider the faster you go, or the higher you fly
       zoomR.current += (target - zoomR.current) * 0.08;
       const R = zoomR.current, s = IY / R, th = -headingForMode(game) * Math.PI / 180, cs = Math.cos(th), sn = Math.sin(th);
       const toScreen = (x, z) => { const dx = x - px, dz = z - pz; return [CX + (dx * cs - dz * sn) * s, CY + (dx * sn + dz * cs) * s]; };
@@ -128,5 +144,8 @@ export default function Minimap() {
     };
     raf = requestAnimationFrame(loop); return () => cancelAnimationFrame(raf);
   }, []);
-  return <div ref={box} className="minimap"><canvas ref={cv} width={PW} height={PH} /><div ref={cap} className="mm-cap" /><div ref={reg} className="mm-region" /><div ref={rte} className="mm-route" /></div>;
+  const page = p => e => { e.stopPropagation(); game.gpsPage = p; };
+  const zoom = k => e => { e.stopPropagation(); game.gpsPage = 'map'; game.gpsZoom = Math.max(0.5, Math.min(2.5, (game.gpsZoom || 1) * k)); };
+  return <div ref={box} className="minimap"><div className="gps-screen"><canvas ref={cv} width={PW} height={PH} /><div ref={cap} className="mm-cap" /><div ref={reg} className="mm-region" /><div ref={rte} className="mm-route" /><div ref={carPg} className="gps-car" /></div>
+    <div className="gps-keys"><button ref={mapBtn} onClick={page('map')}>MAP</button><button ref={carBtn} onClick={page('car')}>CAR<i /></button><span /><button onClick={zoom(0.7)}>+</button><button onClick={zoom(1 / 0.7)}>−</button></div></div>;
 }

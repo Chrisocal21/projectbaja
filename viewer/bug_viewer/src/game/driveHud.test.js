@@ -18,3 +18,15 @@ test('the instrument cluster shows real wear readings and warning states', () =>
   assert.doesNotMatch(h.replace(/<[^>]*>/g, ' '), /TEMP|TIRES|FUEL|PSI/);
   assert.match(h, /TIRES: 1 FLAT · 22 PSI/);
 });
+
+import { gpsCarHtml, worstLevel } from './driveHud.js';
+import { vehicleReport } from './condition.js';
+import { FRESH } from '../wear.js';
+test("the GPS unit's CAR page: every reading, the worst level on the header, what is wrong in words", () => {
+  const ok = vehicleReport({ temp: 80, wear: FRESH(), psi: 22, fuel: 20, tank: 40 });
+  assert.equal(worstLevel(ok), ''); assert.match(gpsCarHtml(ok, "'71 Bug"), /ALL GOOD/); assert.doesNotMatch(gpsCarHtml(ok), /gc-notes/);
+  const bad = vehicleReport({ temp: 80, wear: { ...FRESH(), flat: { RL: true } }, psi: 22, fuel: 20, tank: 40 });
+  const h = gpsCarHtml(bad, "'71 Bug");
+  assert.equal(worstLevel(bad), 'bad'); assert.match(h, /class="bad">CHECK/); assert.match(h, /rear-left tire has a hole/); assert.equal((h.match(/class="gc-row /g) || []).length, 6);
+  assert.equal(vehicleReport({ temp: null, wear: FRESH(), fuel: 5, tank: 40 })[0].key, 'ENGINE', 'a parked car has no temperature');
+});

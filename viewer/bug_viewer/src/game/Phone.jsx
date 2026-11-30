@@ -26,7 +26,7 @@ import { compassPoint } from './compass.js';
 import { InventoryBody } from './ui.jsx';
 import { callTow, towNow } from './tow.js';
 import { vehicleReport } from './condition.js';
-import { HUD_ICON } from './driveHud.js';
+import { HUD_ICON, worstLevel } from './driveHud.js';
 import { FRESH, CORNERS } from '../wear.js';
 import { tankOf, startFuel, gaugeWord } from '../rules/fuel.js';
 
@@ -52,7 +52,7 @@ export function PhonePanel({ start, onResume, onSettings, onWiki, onUpgrades, on
     real('web', 'Internet', () => setNetView(true)), real('bank', `$${game.cash}`, () => setBankView(true)),
     real('save', 'Save', () => setSaveView(true)), real('settings', 'Settings', onSettings), real('admin', 'Admin', () => setAdminView(true), 'test tool'), real('index', 'Index', onWiki, 'I'), real('explorer', 'Explorer', () => setExplorerView(true)),
     ...(game.onFoot ? [real('upgrades', 'Upgrades', onUpgrades, 'U')] : []),
-    { key: 'texts', label: 'Texts', soon: true }, real('jobs', 'Jobs', () => setJobsView(true)), real('orders', 'Orders', () => setOrdersView(true)), real('cars', 'Car sales', () => setCarsView(true)), real('vehicle', 'Vehicle', () => setCarView(true), 'condition'),
+    { key: 'texts', label: 'Texts', soon: true }, real('jobs', 'Jobs', () => setJobsView(true)), real('orders', 'Orders', () => setOrdersView(true)), real('cars', 'Car sales', () => setCarsView(true)), real('vehicle', 'Vehicles', () => setCarView(true), 'condition'),
     real('contacts', 'Contacts', () => setContactsView(true)), real('story', 'Story log', () => setStory('list')), real('camera', 'Camera', () => setCamView(true)), { key: 'music', label: 'Radio', soon: true }, real('weather', 'Weather', () => setWxView(true)),
     real('fly', game.flyMode ? 'Stop flying' : 'Fly', onFly),
     real('full', fullscreen ? 'Exit full' : 'Fullscreen', onFullscreen), real('power', 'Exit', onExit, 'to title'),
@@ -84,17 +84,23 @@ export function PhonePanel({ start, onResume, onSettings, onWiki, onUpgrades, on
   </div></div>;
 }
 
-/** the Vehicle app (Chris, Nov 29): what the HUD's icon tiles mean, in words: each reading, the mechanic's notes from wear.js, which corner is hurt.
- *  Reads the car you drive (or last drove): wear and tire pressure from the save, heat and fuel from the last drive frame (DriveWorld sets game.carLive). */
+/** the Vehicles app (Chris, Nov 29): the phone is the book of every vehicle you own and what is wrong with each; the car you are in has
+ *  the same readout on its dash GPS unit (game/Minimap.jsx). Wear and fuel come from the save; heat only for the car you are driving. */
 function VehicleApp({ onBack }) {
-  const id = game.active, L = game.carLive?.id === id ? game.carLive : {}, fuel = L.fuel ?? game.home?.fuel?.[id] ?? startFuel(id), tank = tankOf(id);
-  const rows = vehicleReport({ temp: L.temp ?? 70, damage: L.damage || 0, wear: game.home?.wear?.[id] || FRESH(), psi: game.home?.tirePsi ?? 30, tempUnit: game.settings.tempUnit, fuel, tank, fuelWord: gaugeWord(fuel, tank) });
-  return <div className="phone-soon veh-app"><h3>{VEHICLE_TYPES[id]?.name || 'Vehicle'}</h3>
-    <div className="veh-list">{rows.map(r => <div key={r.key} className={`veh-row ${r.level}`}>
-      <svg viewBox="0 0 24 24" aria-hidden="true"><path d={HUD_ICON[r.key]} /></svg>
-      <div className="veh-main"><div className="veh-top"><b>{r.name}</b><span>{r.value}</span></div><i><em style={{ width: `${Math.round(r.frac * 100)}%` }} /></i>
-        {r.lines.map((l, k) => <p key={k}>{l}</p>)}
-        {r.corners && <div className="veh-corners">{CORNERS.map(c => <span key={c} className={r.corners[c]}>{c}</span>)}</div>}</div></div>)}</div>
+  const ids = Object.keys(game.fleet || {}).filter(id => VEHICLE_TYPES[id]), [open, setOpen] = useState(game.active);
+  const report = id => { const live = id === game.active && !game.onFoot && game.carLive?.id === id, L = live ? game.carLive : {}, fuel = L.fuel ?? game.home?.fuel?.[id] ?? startFuel(id), tank = tankOf(id);
+    return vehicleReport({ temp: live ? L.temp : null, damage: L.damage || 0, wear: game.home?.wear?.[id] || FRESH(), psi: game.home?.tirePsi ?? 30, tempUnit: game.settings.tempUnit, fuel, tank, fuelWord: gaugeWord(fuel, tank) }); };
+  return <div className="phone-soon veh-app"><h3>Vehicles</h3>
+    <div className="veh-list">{ids.map(id => { const rows = report(id), w = worstLevel(rows), here = id === game.active;
+      return <div key={id} className={`veh-car ${w}`}>
+        <button className="ph-entry veh-head" onClick={() => setOpen(open === id ? null : id)}><b>{VEHICLE_TYPES[id].name}</b>{here && <small>{game.onFoot ? 'last driven' : 'driving'}</small>}
+          <span className="veh-dots">{rows.map(r => <svg key={r.key} className={r.level} viewBox="0 0 24 24" aria-label={r.name}><path d={HUD_ICON[r.key]} /></svg>)}</span></button>
+        {open === id && rows.map(r => <div key={r.key} className={`veh-row ${r.level}`}>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d={HUD_ICON[r.key]} /></svg>
+          <div className="veh-main"><div className="veh-top"><b>{r.name}</b><span>{r.value}</span></div><i><em style={{ width: `${Math.round(r.frac * 100)}%` }} /></i>
+            {r.lines.map((l, k) => <p key={k}>{l}</p>)}
+            {r.corners && <div className="veh-corners">{CORNERS.map(c => <span key={c} className={r.corners[c]}>{c}</span>)}</div>}</div></div>)}
+      </div>; })}</div>
     <button onClick={onBack}>Back</button></div>;
 }
 
