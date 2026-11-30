@@ -12,6 +12,8 @@ import { claimAt } from './landClaims.js';
 import { savedClaims } from '../game/claims.js';
 import { makeValley, coverFrom, windbreaks, EMPTY, smooth } from './groundCover.js';
 import { farmDay } from '../game/farmDate.js';
+import { townPlan, inTown, TOWN_BOX, WATER_TOWER } from './elCentro.js';
+import { EC_SPINE } from './county.js';
 
 const VALLEY = REAL && border() ? makeValley(border().meta) : null;
 const G = SITES.garage;
@@ -47,7 +49,7 @@ if (VALLEY) setLandMaker(() => {
   const b = VALLEY.bounds, inside = l => l.pts.some(q => q.x > b.x0 - 50 && q.x < b.x1 + 50 && q.z > b.z0 - 50 && q.z < b.z1 + 50);
   const roads = roadIndex().lines.filter(inside).map(l => ({ pts: l.pts, half: l.half }));
   const wet = wildCreeks().map(c => ({ pts: c.pts.map(q => ({ x: q[0], z: q[1] })), half: c.hw * 2.4 + 4 })).filter(inside);
-  const sites = [YARD, ...Object.values(SITES).filter(s => s.id !== 'garage').map(s => ({ x: s.x, z: s.z, r: s.r + 10 })), ...(junctions()?.roadside?.sites || []).map(s => ({ x: s.x, z: s.z, r: 34 }))];
+  const sites = [YARD, TOWN_BOX, { x: WATER_TOWER.x, z: WATER_TOWER.z, r: 14 }, ...Object.values(SITES).filter(s => s.id !== 'garage').map(s => ({ x: s.x, z: s.z, r: s.r + 10 })), ...(junctions()?.roadside?.sites || []).map(s => ({ x: s.x, z: s.z, r: 34 }))];
   const quiet = Object.values(SITES).map(s => ({ x: s.x, z: s.z, r: s.r + 130 + 70 }));   // FarmScenery.jsx keeps farm buildings 130 m off them
   const L = buildLand({ bounds: b, valley: valleyAt, roads, wet, sites, quiet, water: (x, z) => border().waterAt(x, z) != null || (border().lakeAt?.(x, z) || 0) > 0.15 });   // fields stop ~25 m short of the Salton Sea: a beach
   Object.assign(landStats, { ms: L.ms, cells: L.nx * L.nz, blocks: L.blocks.length, pieces: L.pieces.length, fields: L.parcels.length, turned: L.blocks.filter(B => B.deg).length });
@@ -55,8 +57,11 @@ if (VALLEY) setLandMaker(() => {
 });
 /** is (x, z) on a road or its dirt shoulder? */
 export const onShoulder = (x, z, extra = 0) => roadIndex().edgeDistance(x, z, SHOULDER + extra + 1) < SHOULDER + extra;
+/** ?realmap: El Centro's own ground (sidewalks, shop lots, driveways, lawns: worlds/elCentro.js), or null outside it */
+const townGround = REAL ? (x, z) => (inTown(x, z) ? townPlan(EC_SPINE).ground(x, z) : null) : () => null;
 setGroundOverride((x, z) => {
   const claim = claimAt(savedClaims(), x, z); if (claim) return siteSurfaceKey(claim, x, z);
+  const tg = townGround(x, z); if (tg) return tg;
   if (builtAt(x, z)) return null;
   return farmSurfaceKey(x, z, farmDay());   // null off the farmland
 });
@@ -71,7 +76,7 @@ function shoulderAt(x, z) {
 /** full cover at (x, z) for the grass layer. tree = 0..1 shade of a nearby tree (the caller knows the trees). */
 export function coverAt(x, z, tree = 0) {
   const farm = farmAt(x, z);
-  if (onCore(x, z) || builtAt(x, z) || claimAt(savedClaims(), x, z) || (farm && onShoulder(x, z, -2))) return EMPTY;
+  if ((REAL && inTown(x, z)) || onCore(x, z) || builtAt(x, z) || claimAt(savedClaims(), x, z) || (farm && onShoulder(x, z, -2))) return EMPTY;
   const yo = yardOut(x, z);
   return coverFrom(x, z, { day: farmDay(), coastal: REAL ? border()?.coastalGrowth(x,z) : undefined, surface: surface(x, z).key, slope: slopeAt(x, z), valley: farm ? 1 : 0, wash: washAt(x, z), shoulder: shoulderAt(x, z), tree, yard: yo < 20 ? smooth(20, -10, yo) : 0 });
 }

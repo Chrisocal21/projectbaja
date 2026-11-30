@@ -18,6 +18,7 @@ import { Ribbon, tex, rnd, blotches, dots, crack, wrapDraw, blurred, circuitTex,
 import Sites, { Mesas } from './Sites.jsx';
 import { TOWN } from './siteData.js';
 import { signTex } from '../lot/CarLot.jsx';
+import ElCentro from './ElCentro.jsx';
 import { GAS_BRANDS } from './brands.js';
 import { stationLayout } from './stationLayout.js';
 import { shopName, isShop } from './shopSites.js';
@@ -450,7 +451,8 @@ function HighwayRibbons({ connections }) {
       if (have && have.userData.lod && d < 300 && built < 6) { g.remove(have); have.children.forEach(m => m.geometry.dispose()); map.delete(s.key); built++; }
       if (d < view && !map.has(s.key) && built < 6) {
         const piece = new THREE.Group(); piece.userData.lod = lod;
-        if (!lod && !(REAL && s.r.kind === 'dirt')) { const shoulder = new THREE.Mesh(hwShoulderGeometry(s, H), mats.shoulder); shoulder.receiveShadow = true; shoulder.renderOrder = -1; piece.add(shoulder); }
+        if (!lod && !(REAL && s.r.kind === 'dirt') && !s.r.town) {   // town streets have sidewalks instead (ElCentro.jsx)
+ const shoulder = new THREE.Mesh(hwShoulderGeometry(s, H), mats.shoulder); shoulder.receiveShadow = true; shoulder.renderOrder = -1; piece.add(shoulder); }
         const pavement = mats[s.r.style.freeway ? 'freeway' : s.r.kind] || mats.secondary;
         const road = new THREE.Mesh(hwPieceGeometry(s, H, lod), pavement);
         road.receiveShadow = true; road.renderOrder = s.r.kind === 'dirt' ? 1 + 0.5 * (1 - s.r.index / H.roads.length) : 2 + 3 * (s.r.layer ?? 0); piece.add(road);   // paved: the higher-ranked road on top
@@ -598,7 +600,7 @@ function HighwayJunctionSurfaces({ connections }) {
           z: node.center.z + (leg.p.z - node.center.z) * t + leg.outward.z * overlap * t + leg.normal.z * lateral,
           u, v: ((leg.p.s ?? 0) + leg.dir * (overlap + (t - 1) * length)) / 18 };
       };
-      for (const side of [-1, 1]) for (let row = 0; row < rows; row++) for (let col = 0; col < 3; col++) {
+      if (!leg.road.town) for (const side of [-1, 1]) for (let row = 0; row < rows; row++) for (let col = 0; col < 3; col++) {
         const a = edgeAt(row / rows, side, col / 3), b = edgeAt((row + 1) / rows, side, col / 3);
         const c = edgeAt(row / rows, side, (col + 1) / 3), d = edgeAt((row + 1) / rows, side, (col + 1) / 3);
         if (side > 0) { mouthShoulder.emit(a, b, c); mouthShoulder.emit(c, b, d); }
@@ -947,6 +949,7 @@ export default function CountyScene() {
     <BuildSites />
     {REAL && <TrailSigns />}
     {REAL && <React.Suspense fallback={null}><FarmScenery /></React.Suspense>}
+    {REAL && <ElCentro />}
     {TOWN.map((b, i) => <Storefront key={i} b={b} />)}
     <Proving />
     <Sites />

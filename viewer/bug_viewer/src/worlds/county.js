@@ -21,6 +21,7 @@ import { buildRoadside } from './roadside.js';
 import { buildShops } from './shopSites.js';
 import { REAL_PLACES, projectPlace } from '../game/realPlaces.js';
 import { buildRaceCourses } from './raceCourses.js';
+import { townStreets, MAIN_Z as MAIN_Z_EC } from './elCentro.js';
 import { tableHeight, planFeatures, planRoadFeatures, planHighwayFeatures, buildField } from './offroadFeatures.js';
 const ringMetric = REAL ? () => 0 : ringMetric0;   // the real map has real mountains: no made-up rim
 export { DRIVE as DRIVE_BOUNDS };
@@ -45,6 +46,14 @@ const BD = REAL ? await loadBorder() : null;
 /** ?realmap: the real highways (worlds/highways.js), built once the sites are placed (they bend round them) */
 const HWJ = REAL ? await (await fetch('/terrain/highways.json')).json() : null;
 /** ?realmap: long dirt trails that follow washes and mountain grades, baked by tools/build_trails.mjs (public/terrain/trails.json) */
+/** ?realmap: CA-86's x where it runs north-south through El Centro (worlds/elCentro.js lays the blocks either side of it) */
+export const EC_SPINE = REAL ? (() => {
+  for (const r of HWJ.roads) if (r.name === 'CA-86') for (let i = 1; i < r.pts.length; i++) {
+    const [ax, az] = r.pts[i - 1], [bx, bz] = r.pts[i];
+    if ((az - MAIN_Z_EC) * (bz - MAIN_Z_EC) <= 0 && az !== bz && Math.abs(ax + 49) < 120) return ax + (bx - ax) * (MAIN_Z_EC - az) / (bz - az);
+  }
+  return -72;
+})() : null;
 const TRAILJ = REAL ? await fetch('/terrain/trails.json').then(r => r.json()).catch(() => ({ trails: [] })) : { trails: [] };
 let badlands = null;
 let HW = null, JN = null, RACE = null, FEAT = null, FIELD = null;   // FEAT/FIELD: whoops, jumps, berms and mini tracks beside the roads (offroadFeatures.js)
@@ -358,7 +367,7 @@ if (REAL) {   // PROPOSAL: real highways bend round the built places (a bypass),
   // the highways keep clear of the garage's yard and customer lot only (70 m), so they run right past it; everything else (trails,
   // features, interchanges, roadside stops) still keeps the old room round it
   const G0 = SITES.garage, bypass = [{ x: G0.x, z: G0.z, r: 70 }, ...keep.filter(k => Math.hypot(k.x - G0.x, k.z - G0.z) > 1)];
-  HW = makeHighways([...roadsideGarage(HWJ.roads), ...ramps, ...FEAT.trails.filter(t => Object.values(WATER_NAME).includes(t.name)), ...desertTrails, ...RACE.dirtRoads, ...TRAILJ.trails], realBase, { water: BD.waterAt, avoid: bypass });
+  HW = makeHighways([...roadsideGarage(HWJ.roads), ...townStreets(), ...ramps, ...FEAT.trails.filter(t => Object.values(WATER_NAME).includes(t.name)), ...desertTrails, ...RACE.dirtRoads, ...TRAILJ.trails], realBase, { water: BD.waterAt, avoid: bypass });
   { const n = HW.network; Object.assign(roadStats, { ms: Math.round(performance.now() - builtAt), levelMs: Math.round(n.ms), junctions: n.clusters.length, mouths: HW.mouths.length, trimmed: n.trimmed, reached: n.reached, open: n.open, joined: n.joined, meetings: n.nodes.length, overlaps: n.overlaps.length, merged: n.merged, hidden: n.paved.filter(r => r.hidden?.length).length, moved: +n.moved.toFixed(2), steepest: n.paved.map(r => steepest(r)).reduce((m, q) => Math.max(m, q.g), 0).toFixed(3), spread: +n.spread.toFixed(3), spots: n.spots.length, steepBefore: n.steepBefore.map(q => `${q.road.name || q.road.kind} ${(q.g * 100).toFixed(0)}% at ${Math.round(q.x)},${Math.round(q.z)}`), steeper: n.steeper.map(q => `${q.road.name || q.road.kind} ${(q.before * 100).toFixed(0)}->${(q.after * 100).toFixed(0)}% at ${Math.round(q.x)},${Math.round(q.z)}`) }); }
   const roadOk = (x, z) => featOk(x, z) && !HW.pavedAt(x, z, 14);   // never on a paved road
   FEAT.items.push(...planRoadFeatures(HW.roads.filter(r => r.kind === 'dirt'), roadOk, FEAT.items.length));   // whoops and road jumps right on the dirt roads (the ribbons read the same height, so they ride over them)

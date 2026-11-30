@@ -33,7 +33,7 @@ Seen in screenshots from the garage to El Centro. Causes are not yet investigate
 ## Build order (PROPOSAL; one at a time, screenshot each, then Chris says go)
 - **A. Fix what looks broken** (1-4).
 - **B. Sky and light:** colour in the day sky, soft clouds, haze toward the mountains, warm mornings and evenings.
-- **C. El Centro, first version:** a main street with storefronts, blocks of homes with yards, a water tower with the town name, street lights where people are. Check real references first. No real business names.
+- **C. El Centro, first version:** a main street with storefronts, blocks of homes with yards, a water tower with the town name, street lights where people are. Check real references first. No real business names. First version done (below).
 - **D. Walt's place:** replace the stamped circle with a real yard: edges, driveway, fence line, trees.
 - **E. Signs of life:** parked vehicles, mailboxes, fences, irrigation gates, lit windows at night, birds, ambient sound.
 - **F. Landmarks:** check the southern skyline against real references; border fence, rail line, packing sheds, hay yards.
@@ -116,6 +116,26 @@ next to them and turn it into a vehicle storage or a new garage ... expansion af
 - Measure frame rate at the same spot before and after each piece.
 
 ## Done
+### C. El Centro, first version (Nov 29)
+Real references checked first: downtown El Centro is about four blocks of Main Street with one- and two-storey storefronts from
+the 1910s-1950s that reach out over the sidewalk; the town's water tower stands on farmland on the south-east side, its name seen
+from I-8. The game squeezes distances 25x but not buildings, so this is a small town at game scale on the real centre (x -49,
+z 699), just north of I-8 with CA-86 running through it. All PROPOSAL (layout, sizes, colours, shop words).
+- **Streets** (`worlds/elCentro.js`): Main St (z 690) and two more east-west streets across CA-86, and four north-south side
+  streets: paved roads in the real road network, so they get junctions, stop lines, street lights and asphalt that drives like it.
+  They have concrete sidewalks with a curb instead of the dirt shoulder strip.
+- **Main St:** 42 storefronts both sides, wall to wall in the middle two blocks, a few parking lots further out; one and two
+  storeys, parapets and cornices, overhangs over the sidewalk, display windows, and a sign with a generic word (HARDWARE, CAFE,
+  BARBER, PANADERIA ...; no business names). Fan palms along the sidewalks.
+- **Homes:** 46 single-storey houses facing the side streets: lawns (some green, some dry), driveways, carports, gable, hip or flat
+  roofs, some with a low yard wall or a chain-link fence, shade trees and palms.
+- **Water tower** on the farmland south-east of town by I-8, "EL CENTRO" on the tank facing I-8 and facing town.
+- After dark most shop windows and about half the homes' windows are lit.
+- The fields, crop clumps and farm buildings keep out of the town; walls, fences, trees and the tower legs are solid.
+- Unchanged: every road and race course outside the town (I-8 and CA-86 moved by millimetres where the new streets meet them).
+  Frame rate driving through town 43 FPS (44 before), same median frame time.
+- Not yet: people, parked cars and moving traffic (E), the backs of the shops along I-8 are plain walls, no store you can enter.
+
 ### Lake shore, field lanes, fewer clumps (Nov 29)
 - **Salton Sea shore:** a smooth beach instead of the data's 20 m staircase (`border.js` lake field); no chequerboard ripples;
   Lakebed Rd ends on the beach (it ran 600 m on under the water); the shack there moved 60 m up the shore onto dry ground.

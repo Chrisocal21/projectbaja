@@ -231,7 +231,7 @@ export function makeHighways(roads, ground, { avoid = [], water = () => null, le
       q.hs = r.kind === 'dirt' ? Math.max(floor[i], g0[i] + Math.max(-1.5, Math.min(1.5, delta))) : h[i];
       if (r.kind !== 'dirt' && floor[i] > -Infinity) q.floor = floor[i];   // the levelling below keeps bridges over water
     });
-    list.push({ name: r.name, kind: r.kind, course: r.course, style: st, fadeEnd: r.pavedEnds?.length === 1, pts: p, total: path.total, index: list.length });
+    list.push({ name: r.name, kind: r.kind, course: r.course, ...(r.town ? { town: true } : {}), style: st, fadeEnd: r.pavedEnds?.length === 1, pts: p, total: path.total, index: list.length });
     built.set(r, list.at(-1));
     if (r.id != null) kept.add(r.id);
   }

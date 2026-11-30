@@ -1,0 +1,175 @@
+// El Centro, first version (docs/WORLD_PLAN.md step C). Pure JS: no three.js and no game state, so it is tested in node.
+// Real references (Nov 29): downtown is about four blocks of Main Street, one- and two-storey storefronts from the 1910s-1950s whose
+// fronts reach out over the sidewalk; homes are single-storey on a street grid; the town's water tower stands on farmland on the
+// south-east side, its painted name seen from I-8. The game squeezes distances (the map is 25x narrower than the real land) but not
+// buildings, so this is a small town at game scale. Its centre is the real one (game/realPlaces.js: x -49, z 699), just north of
+// I-8, with CA-86 running north-south through it. PROPOSAL: the layout, sizes, colours and the generic shop words (no business names).
+
+export const STREET_HALF = 4.4;   // the town streets are 'secondary' roads (worlds/highways.js HW_STYLE: paved half-width 4.4 m)
+export const WALK = 3;            // sidewalk
+export const MAIN_Z = 690;        // Main Street, east-west
+const ROWS = [550, 620, MAIN_Z];  // east-west streets (z)
+const COLS = [-232, -152, 18, 98];// north-south streets (x); CA-86 runs between the second and third
+/** everything the town owns, with its edge (the farmland, desert scatter and farm buildings keep out of it) */
+export const TOWN_BOX = { x0: COLS[0] - 22, x1: COLS[3] + 22, z0: ROWS[0] - 42, z1: MAIN_Z + 44 };
+/** the water tower: on the farmland south-east of town, by I-8 (real: on farmland in the south-east quadrant, seen from I-8) */
+export const WATER_TOWER = { x: 128, z: 742, h: 30, r: 5.2 };
+
+export const inTown = (x, z, pad = 0) => x > TOWN_BOX.x0 - pad && x < TOWN_BOX.x1 + pad && z > TOWN_BOX.z0 - pad && z < TOWN_BOX.z1 + pad;
+
+const hash = (a, b, s = 0) => { let h = Math.imul(Math.round(a * 10), 374761393) ^ Math.imul(Math.round(b * 10), 668265263) ^ Math.imul(s + 1, 2246822519); h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
+const pick = (list, r) => list[Math.floor(r * list.length) % list.length];
+
+/** the town streets, as roads for worlds/highways.js: [{ name, kind, pts: [[x, z], ...] }]. The east-west ones cross CA-86. */
+export function townStreets() {
+  const out = [];
+  for (const z of ROWS) out.push({ name: z === MAIN_Z ? 'Main St' : 'side street', kind: 'secondary', town: true, pts: [[COLS[0], z], [COLS[3], z]] });
+  for (const x of COLS) out.push({ name: 'side street', kind: 'secondary', town: true, pts: [[x, ROWS[0]], [x, MAIN_Z]] });
+  return out;
+}
+
+// PROPOSAL: generic shop words only (what the shop sells, never a name)
+const SHOP_WORDS = ['HARDWARE', 'CAFE', 'BARBER', 'DRUGS', 'TIRES', 'FURNITURE', 'BAKERY', 'JEWELRY', 'SHOES', 'BANK', 'LAUNDRY', 'TACOS',
+  'PANADERIA', 'MUEBLES', 'INSURANCE', 'DENTIST', 'THRIFT', 'AUTO PARTS', 'RADIO · TV', 'BOOTS', 'DRY GOODS', 'FLOWERS', 'BOOKS', 'MARKET'];
+const STORE_COLORS = ['#c9a77c', '#d8c6a2', '#b9826a', '#e1d5bb', '#a8957a', '#c7b08a', '#d2b48c', '#9e7c62', '#cdbfa6'];
+const TRIM_COLORS = ['#7a2f26', '#2f4a63', '#3f6b3a', '#5b3a22', '#2c3234', '#6e3a24', '#8a6a2a'];
+const HOUSE_COLORS = ['#e4d8c2', '#dcc7a6', '#e8dccb', '#cfd8c8', '#e3c9b0', '#d6cfc0', '#efe6d6', '#c9b79c'];
+const ROOF_COLORS = ['#8a6a58', '#6f6a64', '#9a7d62', '#7a5748', '#8d8577'];
+
+/**
+ * The lots along the streets: [{ kind: 'store' | 'house', x, z, w, d, h, ry, ... }]. A lot's local +z (sin ry, cos ry) faces its
+ * street; x, z is the building's centre. spine: CA-86's x through town (the blocks either side stop short of it).
+ */
+export function townLots(spine = -72) {
+  const out = [], cols = [COLS[0], COLS[1], spine, COLS[2], COLS[3]];
+  const spans = [];   // [a, b] along x between the cross streets, kept clear of the street, its sidewalk and the corner
+  for (let i = 0; i < cols.length - 1; i++) {
+    const ea = cols[i] === spine ? 3 : 0, eb = cols[i + 1] === spine ? 3 : 0;   // a little more room beside CA-86 (its graded line wanders a few metres)
+    spans.push([cols[i] + STREET_HALF + WALK + 1 + ea, cols[i + 1] - STREET_HALF - WALK - 1 - eb]);
+  }
+  // Main Street: storefronts both sides, wall to wall downtown (the middle two blocks), with the odd gap (a parking lot) further out
+  for (const side of [-1, 1]) {
+    const front = MAIN_Z + side * (STREET_HALF + WALK), ry = side < 0 ? 0 : Math.PI;
+    spans.forEach(([a, b], bi) => {
+      const downtown = bi === 1 || bi === 2;
+      for (let x = a; x < b - 6;) {
+        const w = Math.min(b - x, pick([8, 10, 10, 12, 14], hash(x, front, 1))), ww = b - x - w < 6 ? b - x : w;   // the last one fills to the corner
+        if (!downtown && hash(x, front, 2) < 0.22) { out.push({ kind: 'lot', x: x + ww / 2, z: front + side * 9, w: ww, d: 18, ry }); x += ww; continue; }
+        const two = hash(x, front, 3) < (downtown ? 0.45 : 0.15), d = 14 + Math.floor(hash(x, front, 4) * 3) * 2;
+        const word = SHOP_WORDS[Math.floor(hash(x, front, 5) * SHOP_WORDS.length)];
+        out.push({ kind: 'store', x: x + ww / 2, z: front + side * d / 2, w: ww - 0.3, d, h: two ? 7.6 : 4.6 + hash(x, front, 6) * 0.8, ry, two,
+          parapet: 0.6 + hash(x, front, 7) * 1.2, awning: hash(x, front, 8) < 0.8, color: pick(STORE_COLORS, hash(x, front, 9)), trim: pick(TRIM_COLORS, hash(x, front, 10)), word });
+        x += ww;
+      }
+    });
+  }
+  // homes: facing the side streets, a lawn in front and a driveway to one side
+  const faces = [];   // [street z, side]: side -1 = the lots north of the street (smaller z)
+  faces.push([ROWS[0], -1], [ROWS[0], 1], [ROWS[1], -1], [ROWS[1], 1]);
+  for (const [sz, side] of faces) {
+    const front = sz + side * (STREET_HALF + WALK), ry = side < 0 ? 0 : Math.PI;
+    for (const [a, b] of spans) {
+      const n = Math.max(1, Math.floor((b - a) / 17)), L = (b - a) / n;
+      for (let k = 0; k < n; k++) {
+        const cx = a + L * (k + 0.5), r = hash(cx, front, 11);
+        if (r < 0.06) continue;   // an empty lot now and then
+        const w = 10 + Math.floor(hash(cx, front, 12) * 3) * 1.2, d = 8.5 + hash(cx, front, 13) * 2, set = 6.5 + hash(cx, front, 14) * 2;
+        const drive = hash(cx, front, 15) < 0.5 ? -1 : 1, shift = -drive * 1.6;   // the house sits off the driveway side
+        out.push({ kind: 'house', x: cx + shift, z: front + side * (set + d / 2), w, d, h: 2.9, ry, lot: { x: cx, w: L, front, side, depth: 27 }, drive, set,
+          color: pick(HOUSE_COLORS, hash(cx, front, 16)), roof: pick(ROOF_COLORS, hash(cx, front, 17)), carport: hash(cx, front, 18) < 0.45,
+          fence: hash(cx, front, 19) < 0.4 ? (hash(cx, front, 20) < 0.5 ? 'wall' : 'chain') : null, tree: hash(cx, front, 21), lawn: hash(cx, front, 22) < 0.7 ? 'grass' : 'dryGrass' });
+      }
+    }
+  }
+  return out;
+}
+
+/** palms along Main Street's sidewalks and shade trees in front yards: [{ kind: 'palm' | 'shade', x, z, s }] */
+export function townTrees(lots) {
+  const out = [];
+  for (const side of [-1, 1]) for (let x = COLS[0] + 14; x < COLS[3] - 8; x += 22) {
+    const z = MAIN_Z + side * (STREET_HALF + WALK - 0.9);
+    if (lots.some(l => l.kind === 'lot' && Math.abs(l.x - x) < l.w / 2 && Math.sign(l.z - MAIN_Z) === side)) continue;
+    out.push({ kind: 'palm', x, z, s: 0.9 + hash(x, z, 30) * 0.3 });
+  }
+  for (const l of lots) if (l.kind === 'house' && l.tree < 0.55) {
+    const t = l.lot, s = t.side, sx = t.x - l.drive * (t.w / 2 - 3.5);
+    out.push({ kind: l.tree < 0.18 ? 'palm' : 'shade', x: sx, z: t.front + s * 3.2, s: 0.8 + l.tree * 0.6 });
+  }
+  return out;
+}
+
+/** the sidewalks: [{ x0, x1, z0, z1, curb: 'x0' | 'x1' | 'z0' | 'z1' }] strips either side of every town street (curb: the edge on the
+ *  street), cut where a cross street's roadway or CA-86 (spine) passes through them */
+export function townWalks(spine = -72) {
+  const out = [], inner = STREET_HALF - 0.45, outer = STREET_HALF + WALK;   // the curb right at the gutter (over the paving's edge band)
+  const cuts = (list, a, b) => {   // [a, b] minus the [c0, c1] gaps
+    const runs = []; let s = a;
+    for (const [c0, c1] of list.sort((p, q) => p[0] - q[0])) { if (c0 > s) runs.push([s, Math.min(c0, b)]); s = Math.max(s, c1); }
+    if (s < b) runs.push([s, b]);
+    return runs.filter(([p, q]) => q - p > 1);
+  };
+  for (const z of ROWS) for (const side of [-1, 1]) {
+    const z0 = z + side * inner, z1 = z + side * outer, lo = Math.min(z0, z1), hi = Math.max(z0, z1);
+    const gap = STREET_HALF + 1, gaps = [[spine - gap - 4, spine + gap + 4], ...COLS.filter(() => lo < MAIN_Z && hi > ROWS[0]).map(x => [x - gap, x + gap])];
+    for (const [a, b] of cuts(gaps, COLS[0] - outer, COLS[3] + outer)) out.push({ x0: a, x1: b, z0: lo, z1: hi, curb: side < 0 ? 'z1' : 'z0' });
+  }
+  for (const x of COLS) for (const side of [-1, 1]) {
+    const x0 = x + side * inner, x1 = x + side * outer;
+    for (const [a, b] of cuts(ROWS.slice(1, -1).map(z => [z - outer, z + outer]), ROWS[0] + outer, MAIN_Z - outer)) out.push({ x0: Math.min(x0, x1), x1: Math.max(x0, x1), z0: a, z1: b, curb: side < 0 ? 'x1' : 'x0' });
+  }
+  return out;
+}
+
+/** a lot-local point (u across the street front, v back from it) to world, for a lot with yaw ry */
+export function lotToWorld(l, u, v) { const c = Math.cos(l.ry), s = Math.sin(l.ry); return [l.x + u * c + v * s, l.z - u * s + v * c]; }
+
+/** the town's own ground: { x0, x1, z0, z1, key } rectangles (sidewalks, shop aprons and parking, driveways, lawns), looked up by
+ *  townGround(x, z). The streets themselves are the road network's. */
+export function townGroundRects(lots) {
+  const R = [], rect = (x0, x1, z0, z1, key) => R.push({ x0: Math.min(x0, x1), x1: Math.max(x0, x1), z0: Math.min(z0, z1), z1: Math.max(z0, z1), key });
+  const reach = STREET_HALF + WALK;
+  for (const z of ROWS) rect(COLS[0] - reach, COLS[3] + reach, z - reach, z + reach, 'concrete');
+  for (const x of COLS) rect(x - reach, x + reach, ROWS[0] - reach, MAIN_Z + reach, 'concrete');
+  for (const side of [-1, 1]) rect(COLS[0] - reach, COLS[3] + reach, MAIN_Z + side * reach, MAIN_Z + side * (reach + 22), 'concrete');   // behind the shops: lots and alleys
+  for (const l of lots) if (l.kind === 'house') {
+    const t = l.lot, s = t.side, dx = t.x + l.drive * (t.w / 2 - 2.2);
+    rect(dx - 1.7, dx + 1.7, t.front, t.front + s * (l.set + l.d), 'concrete');          // the driveway
+    rect(t.x - t.w / 2, t.x + t.w / 2, t.front, t.front + s * t.depth, l.lawn);           // the yard
+  }
+  return R;
+}
+const GC = 10;
+/** (lots) => (x, z) => a SURFACES key or null: the first rectangle that holds the point (sidewalks before driveways before yards) */
+export function makeTownGround(lots) {
+  const R = townGroundRects(lots), cells = new Map();
+  R.forEach((r, i) => { for (let cx = Math.floor(r.x0 / GC); cx <= Math.floor(r.x1 / GC); cx++) for (let cz = Math.floor(r.z0 / GC); cz <= Math.floor(r.z1 / GC); cz++) { const k = cx * 65536 + cz; (cells.get(k) || cells.set(k, []).get(k)).push(i); } });
+  return (x, z) => {
+    if (!inTown(x, z)) return null;
+    const list = cells.get(Math.floor(x / GC) * 65536 + Math.floor(z / GC)); if (!list) return 'dryGrass';
+    for (const i of list) { const r = R[i]; if (x >= r.x0 && x <= r.x1 && z >= r.z0 && z <= r.z1) return r.key; }
+    return 'dryGrass';
+  };
+}
+
+/** solid circles [x, z, r, top] round the buildings' walls, the water tower's legs and the yard walls */
+export function townColliders(lots) {
+  const out = [], STEP = 1.1, R = 0.65;
+  const edge = (l, a, b, top) => { const n = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / STEP)); for (let i = 0; i <= n; i++) { const [x, z] = lotToWorld(l, a[0] + (b[0] - a[0]) * i / n, a[1] + (b[1] - a[1]) * i / n); out.push([x, z, R, top]); } };
+  for (const l of lots) {
+    if (l.kind !== 'store' && l.kind !== 'house') continue;
+    const w = l.w / 2 - 0.3, d = l.d / 2 - 0.3;
+    for (const [a, b] of [[[-w, -d], [w, -d]], [[w, -d], [w, d]], [[w, d], [-w, d]], [[-w, d], [-w, -d]]]) edge(l, a, b, 99);
+  }
+  const T = WATER_TOWER;
+  for (const a of [0.785, 2.356, 3.927, 5.498]) out.push([T.x + Math.cos(a) * T.r * 0.8, T.z + Math.sin(a) * T.r * 0.8, 0.5, 99]);
+  return out;
+}
+
+/** the whole plan (cached per spine) */
+let cached = null;
+export function townPlan(spine = -72) {
+  if (cached?.spine === spine) return cached;
+  const lots = townLots(spine);
+  return (cached = { spine, lots, trees: townTrees(lots), streets: townStreets(), walks: townWalks(spine), ground: makeTownGround(lots), colliders: townColliders(lots) });
+}
