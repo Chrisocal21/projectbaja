@@ -104,3 +104,26 @@ test('a race loop keeps out of the farmland: courses clear of it are unchanged, 
   if (!oc0.line.some(([x, z]) => Math.hypot(x - cx, z - cz) < 2500)) assert.deepEqual(oc.line, oc0.line, 'a loop far from the field is routed exactly as before');
   void pc;
 });
+
+import { smoothRun, unfold, besidePaved } from './raceCourses.js';
+test('race roads (D4): a joined run has no sharp corner, a loop stays closed, smoothing never pulls a point into water', () => {
+  const corner = smoothRun([[0, 0], [1000, 0], [1000, 1000]]);
+  assert.deepEqual(corner[0], [0, 0]); assert.deepEqual(corner.at(-1), [1000, 1000]);
+  for (let i = 2; i < corner.length; i++) {   // heading changes by under 20 degrees per 20 m step
+    const h1 = Math.atan2(corner[i - 1][1] - corner[i - 2][1], corner[i - 1][0] - corner[i - 2][0]), h2 = Math.atan2(corner[i][1] - corner[i - 1][1], corner[i][0] - corner[i - 1][0]);
+    assert.ok(Math.abs(h2 - h1) < 0.35, `step ${i}`);
+  }
+  const loop = smoothRun([[0, 0], [800, 0], [800, 800], [0, 800], [0, 0]], true);
+  assert.deepEqual(loop[0], loop.at(-1));
+  const pond = (x, z) => Math.hypot(x - 950, z - 50) < 40;   // just inside the corner: the plain smoothing cuts through it
+  assert.ok(corner.some(([x, z]) => pond(x, z)));
+  assert.ok(smoothRun([[0, 0], [1000, 0], [1000, 1000]], false, (x, z) => !pond(x, z)).every(([x, z]) => !pond(x, z)));
+});
+test('race roads (D4): a spike out and back is cut off, a fair bend is not; beside-the-pavement test', () => {
+  const spike = unfold([[0, 0], [1500, 0], [1520, 400], [1540, 0], [3000, 0]]);
+  assert.ok(spike.every(([, z]) => z === 0), JSON.stringify(spike));
+  const bend = [[0, 0], [500, 0], [500, 500]];
+  assert.deepEqual(unfold(bend), bend);
+  const near = besidePaved([{ pts: [[0, 0], [1000, 0]] }], 130);
+  assert.ok(near(500, 100) && !near(500, 300));
+});

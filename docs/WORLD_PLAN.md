@@ -88,10 +88,9 @@ Order (PROPOSAL, one at a time):
 - **D3. One dirt road look, soil by region, wet.** Chris (Nov 29): "not all areas have the same dirt right? plus when wet they're
   different." Every dirt road has the same shape (two wheel tracks, crown, windrow, crisp edge) but is made of the soil it
   crosses, and is darker and shinier when wet. Done (below).
-- **D2b. Highway 9** (Chris, Nov 29: "not sure what makes sense"). RECOMMENDATION: on the real map, take it out and give each place
-  it serves its own short road off the nearest real highway, square to it: Dry Wells about 300 m, the warehouse about 0.9 km, the
-  Proving Grounds about 1.4 km. Old Mill Rd's east end then stops at CA-111. Off the real map it stays. Waiting for Chris's go.
-- **D4. Desert trails tidy:** ends that stop at nothing, loops that double back, teardrop dead ends.
+- **D2b. Highway 9** (Chris, Nov 29: "not sure what makes sense" ... "do what needs to be done"). Done (below).
+- **D4. Every dirt road tidy, whole map.** Chris (Nov 29, screenshot of the old build's field roads): "clean up all trails, dirt
+  roads, and make them not look weird ... not all dirt roads need to connect, some connect from one to another." Done (below).
 
 ## Parked: other businesses and owning more (Chris, Nov 29)
 Chris: "there should be other businesses that need a slight overhaul that we can use for good of selling and buying" and "the
@@ -104,6 +103,10 @@ next to them and turn it into a vehicle storage or a new garage ... expansion af
   Walt's, Dusty's, Salvage & Surplus, Honest Al's, Baja Parts, Rosa's diner, the Rusty Piston, Hollis Farm and the co-driver's
   son's shop in Iron Flats; the roadside barn, junkyard and off-road store are unnamed stand-ins); what "a slight overhaul" means
   for each (the run-down look, or what they buy and sell); what owning one does (income, storage, a second workshop).
+- Chris (Nov 29, answer): "idk what businesses, idk if it would be like passive or you having to manage them like the garage - i
+  want the garage and racing to be the main - but i just think we have so many opportunities with a map like this and a story like
+  this - its ceiling is so tall." So: the garage and racing stay the core; anything owned beyond Walt's must not compete with them
+  (lean passive). Still undecided which businesses; still parked.
 - Not started: the current topic is the world. This waits for Chris to pick it.
 
 ## Rules
@@ -113,6 +116,30 @@ next to them and turn it into a vehicle storage or a new garage ... expansion af
 - Measure frame rate at the same spot before and after each piece.
 
 ## Done
+### D4. Every dirt road tidy (Nov 29)
+Measured over the whole real map (35 x 50 km): 258 dirt roads, 265 km before; 214 roads, 237 km after.
+- **Desert washes:** each of the 21 wash loops had a second "shelf" trail humped beside it, both leaving and rejoining the same
+  highway, and a round red mound up to 490 m across built for the shelf (the cone). The shelf trails and their mounds are gone
+  (23 km); the wash trail stays as the one road between its low red banks, at the same places (`regionalRoads.js` shelf: false).
+- **Race dirt legs** (Baja 400/500/1000, San Felipe 250, the three MDR loops; `raceCourses.js`): they weaved back and forth across
+  the highway they followed (within 80 m of it, crossing it every few hundred m) with 70-85 degree kinks. Now running beside a paved
+  road costs the router more, so a leg crosses a highway and keeps its own line; a waypoint beside a highway whose neighbours are on
+  the same side is left out (the track only dipped to it); one that turns the track back on itself (over 140 degrees) is left out;
+  each run of dirt legs is one road, its spikes and folds cut off where the shortcut is dry and under 15 %, then smoothed (about
+  100 m radius corners, never into water); legs keep out of the built places (Ocotillo had a perfect circle round the Hollis farm).
+  40 race pieces, 59 km before; 14 roads, 54 km after; sharp kinks 7 -> 0.
+- **Dune loop:** the Sidewinder Dunes loop (Algodones, east of the valley) had no road within 1 km; a straight dirt road now runs
+  east to it off Highway 9 (830 m).
+- **Highway 9 (D2b):** the made-up highway ran 7.9 km north-south and on into Mexico across Mex 2, Mex 2D and Mex 5. On the real map
+  it is now a short local highway, 2.4 km: off I-8 (a T where it used to cross) north past Dry Wells, Old Mill Rd and the warehouse,
+  curving into the Proving Grounds access road at the gate. Same name (the game text says "down Highway 9"), same junctions.
+- **Left as they are:** the long "Dirt road" trails (they follow the real ground between highways), the short spurs to creeks, fords,
+  forests and hill climbs (dead ends at a place are fine: "not all dirt roads need to connect"), the farm tracks.
+- **Water crossings:** 44 -> 43. The two shelf-trail crossings went with the shelf trails (one of those streams is now crossed by its
+  wash trail instead); Ocotillo's three wiggles through one creek are one crossing; the Baja 1000 now crosses one river at that
+  river's built shallow ford (0.19 m deep, far south at 15177, 32695).
+- Frame rate, same spots: south of the garage 42 -> 54, desert wash 61 -> 60. 727 tests pass.
+
 ### D3. One dirt road look, soil by region, wet (Nov 29)
 - **Shape:** one neutral texture for every dirt road on the real map (`worlds/dirtRoad.js`): two packed wheel tracks, a loose
   lighter crown and shoulders, a windrow of graded-off stones along each edge, a crisp ragged edge. Gravel is the same with more
@@ -142,7 +169,7 @@ next to them and turn it into a vehicle storage or a new garage ... expansion af
 - **Hollis farm lane:** straight to the barn. **Old Mill end:** goes to the shack west of it (the dune loop it led to moved east).
 - Dirt and gravel from these in the farmland: 4.4 km of wandering road before, 3.6 km of straight road now. Water crossings 13,
   unchanged. Every race course unchanged. 722 tests pass.
-- **Not changed, Chris to decide:** "Highway 9", the made-up paved highway at x 800 that serves Dry Wells, the warehouse and the
+- **Not changed then (done since, D2b in D4 below):** "Highway 9", the made-up paved highway at x 800 that serves Dry Wells, the warehouse and the
   Proving Grounds, runs 7.9 km north-south and on into Mexico across Mex 2, Mex 2D and Mex 5 with no border crossing.
 
 ### D1. Clear the fields (Nov 29)

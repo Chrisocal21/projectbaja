@@ -110,7 +110,10 @@ const masks = (x, z) => ({
 
 // ---------------- roads (paths first: the terrain is softened along them) ----------------
 const road = (ctrl, kind, closed = false) => ({ path: makePath(ctrl, closed), kind });
-const highway = road([[860, -2960], [820, -2200], [880, -1400], [840, -700], [800, 0], [840, 600], [910, 1400], [860, 2200], [820, 2960], [810, 3350], [700, 3650], [930, 3900], [700, 4150], [900, 4350], [820, 4600]], 'highway');   // past z 3350 the highway winds up the south rim in S-curves (a mountain road, never straight at the slope)   // Highway 9
+// ?realmap (Chris, Nov 29, D2b): the made-up Highway 9 no longer runs 7.9 km north-south and on into Mexico. It is a short local
+// highway off I-8 (where it crossed it) north past Dry Wells, Old Mill Rd and the warehouse to the Proving Grounds gate, where it ends.
+const highway = road(REAL ? [[900, -1580], [870, -1552], [880, -1400], [840, -700], [800, 0], [840, 600], [834, 775]]
+  : [[860, -2960], [820, -2200], [880, -1400], [840, -700], [800, 0], [840, 600], [910, 1400], [860, 2200], [820, 2960], [810, 3350], [700, 3650], [930, 3900], [700, 4150], [900, 4350], [820, 4600]], 'highway');   // past z 3350 the highway winds up the south rim in S-curves (a mountain road, never straight at the slope)   // Highway 9
 /** Highway 9's centre x at a given z (a 10 m lookup table) */
 const HWX = new Float32Array(SIZE / 10 + 1).fill(NaN);
 for (const p of highway.path.pts) { const i = Math.round((p.z + HALF) / 10); if (i >= 0 && i < HWX.length) HWX[i] = p.x; }
@@ -143,6 +146,7 @@ export const ROADS = [
   road(REAL_CTRL?.millEnd || [[-1500, 260], [-1560, 360], [-1630, 450], [-1668, 495]], 'dirt'),                                                              // Old Mill end -> dune loop
   road([at(PG_D, 722, -722), at(PG_D, 800, -800), at(PG_D, 880, -930), at(PG_D, 945, -1070)], 'gravel'),                              // PG HQ -> off-road track
   road([at(PG_D, 722, -722), at(PG_D, 745, -770), at(PG_D, 765, -800)], 'dirt'),                                                      // PG HQ -> pit lane
+  ...(REAL ? [road(straight([hwX(-250), -250], [B0().dunes.x - 285, -250], 300), 'dirt')] : []),   // ?realmap (D4): the dune loop had no road to it; a dirt road east off Highway 9 to it
 ];
 /** named roads (flora, poles, signs) */
 export const ROAD_BY = { highway: ROADS[0], main: ROADS[1], mill: ROADS[2], drive: ROADS[3], lakebed: ROADS[4], canyon: ROADS[5], farmLane: ROADS[6], pgAccess: ROADS[7] };
@@ -330,9 +334,9 @@ if (REAL) {   // PROPOSAL: real highways bend round the built places (a bypass),
   // a race loop moved off the farmland also keeps out of the planned rivers (it would otherwise ford one that is over a metre deep)
   const rivers = FEAT.items.filter(it => it.kind === 'river').flatMap(it => it.creeks.flatMap(c => c.pts.slice(1).map((q, i) => ({ ax: c.pts[i][0], az: c.pts[i][1], bx: q[0], bz: q[1], r: c.hw * 2.6 + 130 }))));
   const nearRiver = (x, z) => rivers.some(g => { const dx = g.bx - g.ax, dz = g.bz - g.az, t = Math.max(0, Math.min(1, ((x - g.ax) * dx + (z - g.az) * dz) / (dx * dx + dz * dz || 1))); return Math.hypot(g.ax + dx * t - x, g.az + dz * t - z) < g.r; });
-  RACE = buildRaceCourses({ meta: BD.meta, ground: BD, roads: HWJ.roads, keepOut: (x, z) => farmland(x, z), fence: (x, z) => farmland(x, z, 150), wet: nearRiver });   // their dirt legs become real roads, graded and drawn like any other
+  RACE = buildRaceCourses({ meta: BD.meta, ground: BD, roads: HWJ.roads, avoid: keep, keepOut: (x, z) => farmland(x, z), fence: (x, z) => farmland(x, z, 150), wet: nearRiver });   // their dirt legs become real roads, graded and drawn like any other
   { const side = planHighwayFeatures(HWJ.roads, featOk, FEAT.items.length); FEAT.items.push(...side.items); }   // jumps and whoop strips right beside the paved highways (their little dirt loops are gone: the long trails below are the dirt roads)
-  const desertTrails = regionalDirtRoads(HWJ.roads, BD, keep, { maxLoops: 36, spacing: 3400, keepOut: (x, z) => farmland(x, z, 60) });
+  const desertTrails = regionalDirtRoads(HWJ.roads, BD, keep, { maxLoops: 36, spacing: 3400, keepOut: (x, z) => farmland(x, z, 60), shelf: false });
   const localPavement = ROADS.filter(r => r.kind === 'street' || r.kind === 'highway').map(r => ({
     kind: r.kind, pts: r.path.pts.filter((_, i, pts) => i % 16 === 0 || i === pts.length - 1).map(p => [p.x, p.z]),
   }));
@@ -529,7 +533,7 @@ export function areaAt(x, z) {
   if (m.dunes > 0.3) return 'Sidewinder Dunes'; if (m.canyon > 0.3) return 'Red Rock Canyon'; if (m.farm > 0.3) return 'Hollis farm';
   if (m.bio > 0.3) { const d = BIO.dominant(x, z); if (d) return d.def.name; }
   if (REAL) { const q = HW.near(x, z); if (q && q.d < 25 && q.road.name) return q.road.name; }
-  if (Math.abs(x - hwX(z)) < 30) return 'Highway 9';
+  if (Math.abs(x - hwX(z)) < 30 && (!REAL || (z > -1600 && z < 790))) return 'Highway 9';
   if (ringMetric(x, z) > RING0) return 'The Sierra';
   return 'Open desert';
 }

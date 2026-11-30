@@ -44,3 +44,11 @@ test('wash routes have a sandy bed and vehicle-scale ridges, with level ground a
     }
   }
 });
+
+test('shelf: false (the real map, D4) gives one wash trail per loop at the same places, with no second trail beside it', () => {
+  const roads = [{ kind: 'major', pts: [[-2000, 0], [0, 0], [2200, 0]] }];
+  const border = { bounds: { x0: -3000, x1: 3000, z0: -2000, z1: 2000 }, waterAt: () => null, heightAt: () => 0 };
+  const both = regionalDirtRoads(roads, border), one = regionalDirtRoads(roads, border, [], { shelf: false });
+  assert.ok(one.length && one.every(r => r.name === 'Desert wash trail'));
+  assert.deepEqual(one.map(r => r.pts), both.filter(r => !r.joins).map(r => r.pts));
+});
