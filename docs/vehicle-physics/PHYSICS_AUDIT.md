@@ -103,7 +103,7 @@ Order after the Nov 28 measurements: 1, 3, 4, 5, then the handoff's open steps (
 2. **Fixed timestep.** A 120 Hz accumulator with render interpolation. *Accept:* the same scripted run at 30, 60 and 144 fps ends within 1% in distance and speed.
 3. **Per-wheel surfaces.** Each tire reads its own ground. *Accept:* with the left wheels on asphalt and the right on sand, braking pulls toward the asphalt side.
 4. **Wheel spin.** Each wheel gets spin speed and inertia; engine and brake torque act on the wheel; slip ratio drives the tire force. *Accept:* wheelspin at a sand launch, wheel lock-up when braking hard on dirt, the open diff spins a lifted wheel and the locker does not.
-5. **Better tire curve.** Load-sensitive combined-slip curve (start from `vehicle/tire.js`). *Accept:* skidpad g and stopping distances recorded before and after, with differences explained.
+5. **Better tire curve.** Load-sensitive combined-slip curve (start from `vehicle/tire.js`). References: [REFERENCE_REPOS.md](./REFERENCE_REPOS.md) (Chrono TMeasy / Pacejka, Jolt friction curves, PhysX load sensitivity; ideas only, no installs). *Accept:* skidpad g and stopping distances recorded before and after, with differences explained.
 6. **Feel crutches, one at a time, only if Chris wants:** heavy gravity, yaw damping, the 1.5 grip multiplier. Each behind a dev switch with a before / after drive by Chris.
 7. **Parts to physics, deeper:** shocks and springs as real rates from data, wheel and tire mass and inertia, brake parts as brake torque.
 
