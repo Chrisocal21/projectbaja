@@ -2,11 +2,12 @@
 import { game, emit } from './store.js';
 
 const KEY = 'baja-settings-v1';
-export const SETTING_DEFAULTS = { creative: false, sens: 1, invertY: false, fov: 70, renderScale: 'auto', shadows: 'auto', screenHints: false, crosshair: true, showFps: true, speedUnit: 'mph', tempUnit: 'F' };
+export const SETTING_DEFAULTS = { creative: false, sens: 1, invertY: false, fov: 70, renderScale: 'auto', shadows: 'auto', screenHints: false, crosshair: true, showFps: true, speedUnit: 'mph', tempUnit: 'F', noDamage: true };
 /** what the settings panel shows, in order. Every row here is wired to something real. */
 export const SETTING_ROWS = [
   { sec: 'Gameplay' },
   { k: 'creative', type: 'toggle', label: 'Creative mode', note: "Building costs nothing. Anything built while it's on gives $0 back when you take it down." },
+  { k: 'noDamage', type: 'toggle', label: 'Testing: no damage', note: 'On while the game is being tested (Chris, Nov 29): driving wears nothing, hits and landings break nothing, paint does not chip and the engine does not cook. The thumps, shakes and gauges still work.' },
   { sec: 'Controls' },
   { k: 'sens', type: 'range', label: 'Mouse sensitivity', min: 0.3, max: 2.5, step: 0.05, fmt: v => `${v.toFixed(2)}×` },
   { k: 'invertY', type: 'toggle', label: 'Invert look up/down' },
@@ -26,6 +27,8 @@ const load = () => { try { return { ...SETTING_DEFAULTS, ...JSON.parse(localStor
 game.settings = load();
 export const settings = () => game.settings;
 export const creative = () => !!game.settings.creative;
+/** true: nothing on a vehicle wears or breaks (the testing switch, on by default for now) */
+export const noDamage = () => game.settings?.noDamage !== false;
 export function setSetting(k, v) {
   game.settings = { ...game.settings, [k]: v };
   try { localStorage.setItem(KEY, JSON.stringify(game.settings)); } catch {}

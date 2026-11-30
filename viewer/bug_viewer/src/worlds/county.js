@@ -162,8 +162,10 @@ export const ROADS = [
   road([J.pg, [1100, -1580], [1400, -1580], [1622, -1580]], 'street'),                                                                // Proving Grounds access
   road([J.wh, [J.wh[0] + 40, -640]], 'dirt'),                                                                                          // warehouse spur
   road(REAL_CTRL?.millEnd || [[-1500, 260], [-1560, 360], [-1630, 450], [-1668, 495]], 'dirt'),                                                              // Old Mill end -> dune loop
-  road([at(PG_D, 722, -722), at(PG_D, 800, -800), at(PG_D, 880, -930), at(PG_D, 945, -1070)], 'gravel'),                              // PG HQ -> off-road track
-  road([at(PG_D, 722, -722), at(PG_D, 745, -770), at(PG_D, 765, -800)], 'dirt'),                                                      // PG HQ -> pit lane
+  // PG HQ -> off-road track and PG HQ -> pit lane: from the HQ's north side, round the outside of the circuit's west hairpin and the pit
+  // building (they started on the hairpin and ran along it, so the dirt and the track's asphalt fought for the same ground; Nov 29)
+  road([at(PG_D, 682, -720), at(PG_D, 695, -770), at(PG_D, 740, -845), at(PG_D, 830, -910), at(PG_D, 945, -1070)], 'gravel'),
+  road([at(PG_D, 695, -770), at(PG_D, 740, -808), at(PG_D, 762, -804)], 'dirt'),
   ...(REAL ? [road(straight([hwX(-250), -250], [B0().dunes.x - 285, -250], 300), 'dirt')] : []),   // ?realmap (D4): the dune loop had no road to it; a dirt road east off Highway 9 to it
 ];
 /** named roads (flora, poles, signs) */
@@ -252,6 +254,9 @@ function base(x, z) {
 /** ?realmap: the real ground, with the hand-built places levelled into it and dune ripples on the Algodones */
 const flatAt = b => BD.heightAt(b.x, b.z);
 const REAL_FLAT = REAL ? { town: flatAt(BIOMES.town), pg: flatAt(BIOMES.proving), lake: flatAt(BIOMES.lake), home: BD.heightAt(0, 0) } : null;
+/** the Proving Grounds' level: its circuit, pit lane and off-road loop are laid at it. ?realmap: the real ground there (38.7 m); the
+ *  old 1 m left them in 37 m deep cuts with sheer walls (Chris, Nov 29) */
+const PG_H = REAL ? REAL_FLAT.pg : PG_Y;
 /** PROPOSAL (Nov 29, Chris chose "C"): Walt's place is a roadside garage. Squeezed onto the map, CA-86 doubled back in a hairpin
  *  right beside the yard where it meets CA-111. Now CA-86 runs straight past the west side of the garage, and CA-111 carries on
  *  north past the east side and meets it at a T about 125 m behind the garage (the old hairpin's east-west stretch). */
@@ -321,7 +326,7 @@ export const SITES = {
   shop:      site('shop', at(TOWN_D, 790, 272), 0, 14, 'concrete'),
   barn:      site('barn', at(FARM_D, -480, 480), Math.PI / 2, 22, 'dirt'),
   warehouse: site('warehouse', [J.wh[0] + 60, -640], -Math.PI / 2, 22, 'concrete'),
-  proving:   site('proving', at(PG_D, 700, -700), -Math.PI / 2, 30, 'concrete'),
+  proving:   site('proving', at(PG_D, 675, -700), -Math.PI / 2, 30, 'concrete'),   // the HQ stands 25 m west of where it was: the block sat on the circuit's west hairpin
   shack1:    site('shack1', at(CANYON_D, -330, 1180), 0.4, 9, 'dirt'),
   shack2:    site('shack2', [-1815, 372], Math.PI / 2, 9, 'dirt'),
   shack3:    REAL ? site('shack3', [-1480, -1547], -0.98, 9, 'dirt') : site('shack3', [-1430, -1580], 0.8, 9, 'dirt'),   // ?realmap: on the Salton Sea's west shore, 55 m up the beach, facing CA-86 (it stood on the waterline)
@@ -448,9 +453,9 @@ TRAILS.forEach(t => R.paint(t.path, { core: 3.3, shoulder: 9,
   classify: ad => (t.kind === 'rock' ? (ad <= 1.8 ? SID.rock : SID.looseDirt) : SID.looseDirt) }));
 
 const clampK = (v, a) => Math.max(-a, Math.min(a, v));
-R.paint(circuit, { core: 10, shoulder: 7, centerH: () => PG_Y, tilt: p => clampK(-p.k * 14, 0.12),
+R.paint(circuit, { core: 10, shoulder: 7, centerH: () => PG_H, tilt: p => clampK(-p.k * 14, 0.12),
   classify: ad => (ad <= 6.5 ? SID.asphalt : ad <= 7.5 ? SID.curb : ad <= 9.4 ? SID.concrete : SID.grass) });
-R.paint(pitLane, { core: 4.6, shoulder: 3, centerH: () => PG_Y, classify: () => SID.concrete });
+R.paint(pitLane, { core: 4.6, shoulder: 3, centerH: () => PG_H, classify: () => SID.concrete });
 const wash = s => smooth(90, 98, s) * (1 - smooth(165, 173, s));
 R.paint(dirtStrip, { core: 4.6, shoulder: 7, centerH: p => base(p.x, p.z) + 1.2 * Math.sin(p.s * 0.02),
   extra: p => 0.035 * Math.sin((p.s * Math.PI * 2) / 4.8) * wash(p.s), classify: ad => (ad <= 2.9 ? SID.dirt : SID.gravel) });
@@ -458,7 +463,7 @@ const T = offroad.total, jumpAt = [0.40 * T, 0.62 * T];
 const jump = s => Math.max(tableHeight(1.6, s - jumpAt[0] + 15), tableHeight(1.6, s - jumpAt[1] + 15));
 const win = (f, a, b, e = 0.015) => smooth(a, a + e, f) * (1 - smooth(b - e, b, f));
 R.paint(offroad, { core: 5, shoulder: 8,
-  centerH: p => { const f = p.s / T; return PG_Y + 1.6 * Math.sin(f * Math.PI * 4 + 0.5) + jump(p.s) + 0.22 * Math.sin(p.s * Math.PI * 2 / 16) * win(f, 0.10, 0.22) - 0.45 * win(f, 0.88, 0.96, 0.02); },
+  centerH: p => { const f = p.s / T; return PG_H + 1.6 * Math.sin(f * Math.PI * 4 + 0.5) + jump(p.s) + 0.22 * Math.sin(p.s * Math.PI * 2 / 16) * win(f, 0.10, 0.22) - 0.45 * win(f, 0.88, 0.96, 0.02); },
   tilt: p => clampK(-p.k * 20, 0.3),
   extra: (p, d) => 0.10 * Math.sin(p.s * 0.85) * Math.sin(d * 1.3 + 1) * win(p.s / T, 0.72, 0.82),
   classify: (ad, p) => { const f = p.s / T; return win(f, 0.72, 0.82, 0.004) > 0.5 ? SID.rock : win(f, 0.88, 0.96, 0.004) > 0.5 ? SID.mud : SID.looseDirt; } });

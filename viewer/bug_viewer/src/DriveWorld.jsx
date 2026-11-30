@@ -15,7 +15,7 @@ import { useFrame, useThree } from '@react-three/fiber';
 import { game, useGame, say } from './game/store.js';
 import { piecePower } from './game/engineRules.js';   // worn engine pieces cost power
 import { exitHit } from './game/regions.js';
-import { lookScale } from './game/settings.js';
+import { lookScale, noDamage } from './game/settings.js';
 import PerfHud from './game/PerfHud.jsx';
 import TelemetryHud from './game/TelemetryHud.jsx';
 import Governor from './game/Governor.jsx';
@@ -204,6 +204,7 @@ function Headlights({ dims }) {
 function Vehicle({ children, hud, dims, race, sun }) {
   const world = useContext(WorldCtx), HALF = world.half, GATES = world.gates;
   const spawnState = () => { const st = createVehicleState(); st.rb = null; st.x = world.spawn.x; st.z = world.spawn.z; st.h = world.spawn.h; st.y = world.height(st.x, st.z) + 0.3; return st; };
+  game.groundAt = world.height;   // the FPS box's position line reads the ground height here (game/PerfHud.jsx)
   const WHEELBASE = dims.wheelbase, CAB_EYE = dims.cabEye;
   const MAXV = dims.topSpeed || 40, ACC = ACCEL * (dims.accelMul || 1), DRG = 0.3 * ACC / (MAXV * MAXV);   // top speed and power come from the build (engine + exhaust mods)
   const group = useRef();
@@ -290,12 +291,13 @@ function Vehicle({ children, hud, dims, race, sun }) {
     }
 
     const WEAR = (game.home.wear ||= {}), wr = (WEAR[game.active] ||= FRESH()), wfx = effects(wr), wmods = wearMods(activeBuild());   // wear (wear.js): worn shocks, tires, alignment and engine change how the car drives
-    if (!game.onFoot) { drive(wr, dt, { speed: st.v, rough: sf0.key === 'asphalt' ? 0 : 0.5, hot: !!st.engHot, wading: st.wade || 0 }, wmods); st.clueT = (st.clueT ?? 20) - dt; if (st.clueT <= 0) { st.clueT = 45; const c = clues(wr, game.home?.tirePsi ?? 30)[0]; if (c) say(c); } }
+    const safe = noDamage();   // Settings > Testing: no damage (game/settings.js): every wear and damage write below is skipped
+    if (!game.onFoot && !safe) { drive(wr, dt, { speed: st.v, rough: sf0.key === 'asphalt' ? 0 : 0.5, hot: !!st.engHot, wading: st.wade || 0 }, wmods); st.clueT = (st.clueT ?? 20) - dt; if (st.clueT <= 0) { st.clueT = 45; const c = clues(wr, game.home?.tirePsi ?? 30)[0]; if (c) say(c); } }
     if (wade > 0.05) st.wetT = 7; else if (st.wetT > 0) { st.wetT -= dt; if (st.wetT <= 0) say('The brakes have dried out and bite again.'); }   // wet brakes: weak for a few seconds after a crossing (fades back in)
     const wetK = st.wetT > 0 ? 1 - 0.6 * Math.min(1, st.wetT / 3) : 1;
     const throttle0 = bugAsleep() ? 0 : Math.max(-1, Math.min(1, (k.KeyW || k.ArrowUp ? 1 : 0) - (k.KeyS || k.ArrowDown ? 1 : 0) + pad.throttle));   // grandma's Bug won't pull until she's fired once
     st.deep = wade > wadeLimit(dims) ? (st.deep || 0) + dt : Math.max(0, (st.deep || 0) - dt * 0.5);   // deep water: the engine drowns after a moment, then restarts when you are out and it has dried (a few seconds)
-    if (st.deep > 1.2 && !(st.drown > 0) && !game.onFoot) { st.drown = 4; const W0 = game.home.wear[game.active]; if (W0) W0.engine = Math.min(1, W0.engine + 0.03); say(`Water in the intake: the engine drowned. This setup wades to ${Math.round(wadeLimit(dims) * 100)} cm. Get out of the deep water and give it a few seconds.`); }
+    if (st.deep > 1.2 && !(st.drown > 0) && !game.onFoot) { st.drown = 4; const W0 = game.home.wear[game.active]; if (W0 && !safe) W0.engine = Math.min(1, W0.engine + 0.03); say(`Water in the intake: the engine drowned. This setup wades to ${Math.round(wadeLimit(dims) * 100)} cm. Get out of the deep water and give it a few seconds.`); }
     if (st.drown > 0 && wade < 0.5) st.drown -= dt;
     // fuel (rules/fuel.js): driving burns the tank; empty leaves a limp throttle so you are never stranded; the pump fills it
     const FUEL = (game.home.fuel ||= {}), fid = game.active; if (typeof FUEL[fid] !== 'number') FUEL[fid] = startFuel(fid);
@@ -332,6 +334,7 @@ function Vehicle({ children, hud, dims, race, sun }) {
     const lookWheel = (x, z) => tireGround(world.surface(x, z), { wade: world.waterDepth ? Math.min(1.2, world.waterDepth(x, z)) : 0, psi, tire: tr });
     const tireAt = (x, z, i) => { const g = wg.at(i, x, z, stamp, lookWheel); return { mu: g.mu * wfx.grip * bog.mu, rr: g.rr * bog.rr, name: g.name }; };   // wear and sinking are still one number for the whole car
     // brakeHelp: while you are steering, your driver eases off the pedal just enough to keep the wheels rolling, so the car still turns; braking in a straight line can lock them (wheelSpin.js)
+    if (safe && rb.eng) rb.eng.damage = 0;   // testing: the engine still heats up and cuts power when hot, but takes no lasting damage
     stepBody(rb, dims, { throttle, brake: !!k.Space, steer: st.steer + (game.onFoot ? 0 : wfx.pull), brakeHelp: Math.abs(steerIn) > 0.15 }, { tireAt, height: sunk, mu: sf.mu * wfx.grip * bog.mu, rr: sf.rr * bog.rr, ACC: ACC * wfx.power * (game.active === 'bug' ? piecePower(game.build?.engineParts) : 1), MAXV, DRG, diff: game.home?.diff, damp: wfx.damp, dampC: wfx.dampC, gripC: wfx.gripC, rrC: wfx.rrC, brake: wetK }, dt);
     if (game.onFoot && rb.contacts >= 3 && rb.vel.length() < 0.15 && rb.w.length() < 0.15) { rb.vel.set(0, 0, 0); rb.w.set(0, 0, 0); }   // parked: sit still
     if (wade > 0.05 && world.waterFlow && !game.onFoot) { const fl = world.waterFlow(st.x, st.z); if (fl) { const a = 1.6 * fl.k * Math.min(1, wade / 0.5) * dt; rb.vel.x += fl.x * a; rb.vel.z += fl.z * a; } }   // the current pushes the car downstream (rivers harder than creeks)
@@ -339,11 +342,11 @@ function Vehicle({ children, hud, dims, race, sun }) {
     // landings and bottoming out: feedback now, and a running tally the wear system will read (game.home.stress)
     { const landed = st.wasAir && !st.air, imp = landed ? Math.max(0, -(st.prevVy || 0)) : 0, full = suspensionSpec(dims).compression;
       st.cool = Math.max(0, (st.cool || 0) - dt);
-      if (imp > 4.5 && !game.onFoot) { WEAR[game.active] = onHit(onLanding(wr, imp, wmods), { imp, corner: (rb.wheels || []).reduce((a, w) => (!a || w.travel > a.travel ? w : a), null)?.name, rock: sf0.key === 'rock', pinch: psiFx.pinch }); thump(imp);   // a hard hit can blow the damper or puncture the tire at that corner
+      if (imp > 4.5 && !game.onFoot) { if (!safe) WEAR[game.active] = onHit(onLanding(wr, imp, wmods), { imp, corner: (rb.wheels || []).reduce((a, w) => (!a || w.travel > a.travel ? w : a), null)?.name, rock: sf0.key === 'rock', pinch: psiFx.pinch }); thump(imp);   // a hard hit can blow the damper or puncture the tire at that corner
          st.impact = imp; st.impactT = 1.3; shake.current = Math.min(1, Math.max(shake.current, imp / 11)); game.home = { ...game.home, stress: { ...(game.home.stress || {}), landings: ((game.home.stress || {}).landings || 0) + 1, hardest: Math.max((game.home.stress || {}).hardest || 0, +imp.toFixed(1)) } }; }
       if (pad.on && !game.onFoot) terrainPulse(sf0.key || sf0.gk, st.v, rb.contacts, imp, Math.max(...rb.travel) / full);
       const bottom = rb.travel.some(t => t > full * 0.96);
-      if (bottom && !st.cool && !game.onFoot) { WEAR[game.active] = onBottomOut(WEAR[game.active] || wr, wmods); clunk(); st.cool = 0.5; st.bottomT = 1.0; shake.current = Math.max(shake.current, 0.35); game.home = { ...game.home, stress: { ...(game.home.stress || {}), bottomOuts: ((game.home.stress || {}).bottomOuts || 0) + 1 } }; }
+      if (bottom && !st.cool && !game.onFoot) { if (!safe) WEAR[game.active] = onBottomOut(WEAR[game.active] || wr, wmods); clunk(); st.cool = 0.5; st.bottomT = 1.0; shake.current = Math.max(shake.current, 0.35); game.home = { ...game.home, stress: { ...(game.home.stress || {}), bottomOuts: ((game.home.stress || {}).bottomOuts || 0) + 1 } }; }
       st.impactT = Math.max(0, (st.impactT || 0) - dt); st.bottomT = Math.max(0, (st.bottomT || 0) - dt);
       st.wasAir = st.air; st.prevVy = st.vy; }
     const fx = Math.sin(st.h), fz = Math.cos(st.h), rx = fz, rz = -fx, ox = st.x, oz = st.z, ov = st.v;
@@ -356,7 +359,7 @@ function Vehicle({ children, hud, dims, race, sun }) {
       if (d < min && d > 1e-4) {
         st.x += (dx / d) * (min - d); st.z += (dz / d) * (min - d);
         if (st.v * (fx * dx + fz * dz) < 0) {   // moving towards the obstacle
-          const hard = hitHardness(Math.abs(st.v)); if (hard > 0 && !game.onFoot && game.build) { const b = game.build; game.home = chipVehicle(game.home, game.active, hitPanels(off > 0, dz * fx - dx * fz > 0), hard, eligiblePanels(b, partById, b.colors?.paint || bodyById[b.body]?.defaultPaint)); game.finishRev = (game.finishRev || 0) + 1; }   // the paint chips on the nose or tail, on the side that hit
+          const hard = hitHardness(Math.abs(st.v)); if (hard > 0 && !game.onFoot && game.build && !safe) { const b = game.build; game.home = chipVehicle(game.home, game.active, hitPanels(off > 0, dz * fx - dx * fz > 0), hard, eligiblePanels(b, partById, b.colors?.paint || bodyById[b.body]?.defaultPaint)); game.finishRev = (game.finishRev || 0) + 1; }   // the paint chips on the nose or tail, on the side that hit
           st.v *= 0.25; }
       }
     }

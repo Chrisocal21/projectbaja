@@ -2,6 +2,8 @@ import { useEffect, useRef } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
 import { game } from './store.js';
 import { takePerfMetrics } from './perfMetrics.js';
+import { unproject } from './region.js';
+import { border } from '../worlds/border.js';
 
 const detailed = typeof location !== 'undefined' && /[?&]perf(?:[=&]|$)/.test(location.search);
 
@@ -22,10 +24,24 @@ function roomFor(el) {
  *   physics        what the car simulation cost per frame and how many sub-steps it took
  *   last hitch     the worst recent frame: how much of it was physics, and your speed
  *   slow frame     Chrome's report of which script held a frame up (when the browser offers it)
+ *   pos            where you are: map x / z (metres), the ground height there, your heading, and latitude / longitude on the real map
+ *                  (so a screenshot says exactly where it was taken)
  * ?perf adds renderer statistics and the slowest streaming jobs.
  */
+/** 'pos x 1840 z -1580  ground 38.7 m  hdg 090  32.71234 N 115.40321 W' */
+export function posLine(p, camera) {
+  const x = p.x || 0, z = p.z || 0, g = game.groundAt?.(x, z);
+  let s = `pos x ${x.toFixed(0)} z ${z.toFixed(0)}  ground ${Number.isFinite(g) ? g.toFixed(1) + ' m' : '?'}`;
+  // the way you face as a compass bearing (north is -z, east +x): the camera's view on foot or flying, the car's nose when driving
+  const e = camera.matrixWorld.elements, h = game.pose?.h, [fx, fz] = game.onFoot || game.flyMode ? [-e[8], -e[10]] : h != null ? [Math.sin(h), Math.cos(h)] : [0, 0];
+  if (fx || fz) s += `  hdg ${String(Math.round(((Math.atan2(fx, -fz) * 180 / Math.PI) % 360 + 360) % 360)).padStart(3, '0')}`;
+  const meta = border()?.meta;
+  if (meta?.home) { const [lat, lon] = unproject(x, z, meta); s += `  ${Math.abs(lat).toFixed(5)} ${lat < 0 ? 'S' : 'N'} ${Math.abs(lon).toFixed(5)} ${lon < 0 ? 'W' : 'E'}`; }
+  return s;
+}
+
 export default function PerfHud() {
-  const { gl, scene } = useThree(), node = useRef(null), samples = useRef([]), elapsed = useRef(0), loaf = useRef(null), last = useRef('');
+  const { gl, scene, camera } = useThree(), node = useRef(null), samples = useRef([]), elapsed = useRef(0), loaf = useRef(null), last = useRef('');
   useEffect(() => { window.__perfScene = { gl, scene }; }, [gl, scene]);   // test hook: scene breakdown
   useEffect(() => {
     try {
@@ -65,6 +81,7 @@ export default function PerfHud() {
       `worst ${ordered.at(-1).toFixed(0)} ms  hitches ${hitches.length}/s  jitter ${jitter.toFixed(1)} ms`,
       `physics ${simAvg.toFixed(1)} ms x${steps.toFixed(1)} steps/frame`,
     ];
+    lines.push(posLine(game.onFoot || game.flyMode ? camera.position : game.pos, camera));
     if (last.current) lines.push(last.current);
     if (lo) lines.push(`slow frame ${lo.ms.toFixed(0)} ms in: ${lo.who}`);
     if (detailed) {
