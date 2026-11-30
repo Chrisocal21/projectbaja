@@ -138,7 +138,8 @@ export function makeHighways(roads, ground, { avoid = [], water = () => null, le
   const list = [], kept = new Set(), built = new Map();   // kept: ids of ramps that survived grading
   const order = roads.map((r, i) => [r, i]).sort((a, b) => (a[0].kind === b[0].kind ? 0 : a[0].kind === 'major' ? -1 : 1));
   for (const [r] of order) {
-    const st = r.kind !== 'ramp' && /^I-\d+$/.test(r.name) ? HW_STYLE.freeway : HW_STYLE[r.kind] || HW_STYLE.secondary;
+    const base = r.kind !== 'ramp' && /^I-\d+$/.test(r.name) ? HW_STYLE.freeway : HW_STYLE[r.kind] || HW_STYLE.secondary;
+    const st = r.width ? { ...base, ...r.width } : base;   // a road may set its own width (El Centro's Main St: parking lanes)
     let ctrl = r.pts;
     for (let pass = 0; pass < 2; pass++) ctrl = r.kind === 'ramp' ? soften(ctrl, 12, 1) : (r.kind === 'dirt' ? pushOutPoints : pushOut)(soften(ctrl, 40, (pass ? 2 : 4) + (r.kind === 'dirt' && !r.course ? 2 : 0)), avoid);   // paved: one smooth arc per bypass
     if (ctrl.length < 2) continue;

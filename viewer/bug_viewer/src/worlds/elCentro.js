@@ -7,6 +7,11 @@
 
 export const STREET_HALF = 4.4;   // the town streets are 'secondary' roads (worlds/highways.js HW_STYLE: paved half-width 4.4 m)
 export const WALK = 3;            // sidewalk
+/** Main Street is wider (a 'major' road, paved half-width 7.2 m): a parking lane along each curb and a full lane each way beside it, so
+ *  nobody has to drive down the middle (Chris, Nov 29). PROPOSAL width. */
+export const MAIN_HALF = 7.2;
+/** half-width of the east-west street at z */
+const halfAt = z => (z === MAIN_Z ? MAIN_HALF : STREET_HALF);
 export const MAIN_Z = 690;        // Main Street, east-west
 const ROWS = [550, 620, MAIN_Z];  // east-west streets (z)
 const COLS = [-232, -152, 18, 98];// north-south streets (x); CA-86 runs between the second and third
@@ -23,7 +28,7 @@ const pick = (list, r) => list[Math.floor(r * list.length) % list.length];
 /** the town streets, as roads for worlds/highways.js: [{ name, kind, pts: [[x, z], ...] }]. The east-west ones cross CA-86. */
 export function townStreets() {
   const out = [];
-  for (const z of ROWS) out.push({ name: z === MAIN_Z ? 'Main St' : 'side street', kind: 'secondary', town: true, pts: [[COLS[0], z], [COLS[3], z]] });
+  for (const z of ROWS) out.push({ name: z === MAIN_Z ? 'Main St' : 'side street', kind: z === MAIN_Z ? 'major' : 'secondary', ...(z === MAIN_Z ? { width: { half: MAIN_HALF, lanes: MAIN_HALF - 0.6 } } : {}), town: true, pts: [[COLS[0], z], [COLS[3], z]] });
   for (const x of COLS) out.push({ name: 'side street', kind: 'secondary', town: true, pts: [[x, ROWS[0]], [x, MAIN_Z]] });
   return out;
 }
@@ -49,7 +54,7 @@ export function townLots(spine = -72) {
   }
   // Main Street: storefronts both sides, wall to wall downtown (the middle two blocks), with the odd gap (a parking lot) further out
   for (const side of [-1, 1]) {
-    const front = MAIN_Z + side * (STREET_HALF + WALK), ry = side < 0 ? 0 : Math.PI;
+    const front = MAIN_Z + side * (MAIN_HALF + WALK), ry = side < 0 ? 0 : Math.PI;
     spans.forEach(([a, b], bi) => {
       const downtown = bi === 1 || bi === 2;
       for (let x = a; x < b - 6;) {
@@ -88,7 +93,7 @@ export function townLots(spine = -72) {
 export function townTrees(lots) {
   const out = [];
   for (const side of [-1, 1]) for (let x = COLS[0] + 14; x < COLS[3] - 8; x += 22) {
-    const z = MAIN_Z + side * (STREET_HALF + WALK - 0.9);
+    const z = MAIN_Z + side * (MAIN_HALF + WALK - 0.9);
     if (lots.some(l => l.kind === 'lot' && Math.abs(l.x - x) < l.w / 2 && Math.sign(l.z - MAIN_Z) === side)) continue;
     out.push({ kind: 'palm', x, z, s: 0.9 + hash(x, z, 30) * 0.3 });
   }
@@ -102,7 +107,7 @@ export function townTrees(lots) {
 /** the sidewalks: [{ x0, x1, z0, z1, curb: 'x0' | 'x1' | 'z0' | 'z1' }] strips either side of every town street (curb: the edge on the
  *  street), cut where a cross street's roadway or CA-86 (spine) passes through them */
 export function townWalks(spine = -72) {
-  const out = [], inner = STREET_HALF - 0.45, outer = STREET_HALF + WALK;   // the curb right at the gutter (over the paving's edge band)
+  const out = [], inner = STREET_HALF - 0.45, outer = STREET_HALF + WALK, mainOut = MAIN_HALF + WALK;   // the curb right at the gutter (over the paving's edge band)
   const cuts = (list, a, b) => {   // [a, b] minus the [c0, c1] gaps
     const runs = []; let s = a;
     for (const [c0, c1] of list.sort((p, q) => p[0] - q[0])) { if (c0 > s) runs.push([s, Math.min(c0, b)]); s = Math.max(s, c1); }
@@ -110,13 +115,13 @@ export function townWalks(spine = -72) {
     return runs.filter(([p, q]) => q - p > 1);
   };
   for (const z of ROWS) for (const side of [-1, 1]) {
-    const z0 = z + side * inner, z1 = z + side * outer, lo = Math.min(z0, z1), hi = Math.max(z0, z1);
+    const z0 = z + side * (halfAt(z) - 0.45), z1 = z + side * (halfAt(z) + WALK), lo = Math.min(z0, z1), hi = Math.max(z0, z1);
     const gap = STREET_HALF + 1, gaps = [[spine - gap - 4, spine + gap + 4], ...COLS.filter(() => lo < MAIN_Z && hi > ROWS[0]).map(x => [x - gap, x + gap])];
     for (const [a, b] of cuts(gaps, COLS[0] - outer, COLS[3] + outer)) out.push({ x0: a, x1: b, z0: lo, z1: hi, curb: side < 0 ? 'z1' : 'z0' });
   }
   for (const x of COLS) for (const side of [-1, 1]) {
     const x0 = x + side * inner, x1 = x + side * outer;
-    for (const [a, b] of cuts(ROWS.slice(1, -1).map(z => [z - outer, z + outer]), ROWS[0] + outer, MAIN_Z - outer)) out.push({ x0: Math.min(x0, x1), x1: Math.max(x0, x1), z0: a, z1: b, curb: side < 0 ? 'x1' : 'x0' });
+    for (const [a, b] of cuts(ROWS.slice(1, -1).map(z => [z - outer, z + outer]), ROWS[0] + outer, MAIN_Z - mainOut)) out.push({ x0: Math.min(x0, x1), x1: Math.max(x0, x1), z0: a, z1: b, curb: side < 0 ? 'x1' : 'x0' });
   }
   return out;
 }
@@ -129,9 +134,10 @@ export function lotToWorld(l, u, v) { const c = Math.cos(l.ry), s = Math.sin(l.r
 export function townGroundRects(lots) {
   const R = [], rect = (x0, x1, z0, z1, key) => R.push({ x0: Math.min(x0, x1), x1: Math.max(x0, x1), z0: Math.min(z0, z1), z1: Math.max(z0, z1), key });
   const reach = STREET_HALF + WALK;
-  for (const z of ROWS) rect(COLS[0] - reach, COLS[3] + reach, z - reach, z + reach, 'concrete');
-  for (const x of COLS) rect(x - reach, x + reach, ROWS[0] - reach, MAIN_Z + reach, 'concrete');
-  for (const side of [-1, 1]) rect(COLS[0] - reach, COLS[3] + reach, MAIN_Z + side * reach, MAIN_Z + side * (reach + 22), 'concrete');   // behind the shops: lots and alleys
+  for (const z of ROWS) { const r = halfAt(z) + WALK; rect(COLS[0] - reach, COLS[3] + reach, z - r, z + r, 'concrete'); }
+  const mr = MAIN_HALF + WALK;
+  for (const x of COLS) rect(x - reach, x + reach, ROWS[0] - reach, MAIN_Z + mr, 'concrete');
+  for (const side of [-1, 1]) rect(COLS[0] - reach, COLS[3] + reach, MAIN_Z + side * mr, MAIN_Z + side * (mr + 22), 'concrete');   // behind the shops: lots and alleys
   for (const l of lots) if (l.kind === 'house') {
     const t = l.lot, s = t.side, dx = t.x + l.drive * (t.w / 2 - 2.2);
     rect(dx - 1.7, dx + 1.7, t.front, t.front + s * (l.set + l.d), 'concrete');          // the driveway
@@ -166,10 +172,53 @@ export function townColliders(lots) {
   return out;
 }
 
+// ---------------- parked cars (Chris, Nov 29: "no people on the sidewalks, just cars parked") ----------------
+/** the two parked-car models (low-polygon, already in the game): length and width in metres. PROPOSAL mix. */
+export const CAR_MODELS = { pickup: { len: 5.1, w: 2.3 }, bug: { len: 4.1, w: 1.75 } };
+// sun-faded everyday colours (the customer rides' palette, game/custRides.js CAR_PAINTS bodies); the Bug's are lighter (it is tinted from white)
+const PICKUP_PAINTS = ['#e8e4da', '#9b2b22', '#c9b48a', '#4d6b4a', '#2b2d30', '#55708c', '#c99a2e', '#9fa4a6', '#6e4a32', '#b65a2a', '#3e4f6b'];
+const BUG_PAINTS = ['#f1ede3', '#d9c27a', '#9cc0d6', '#c9d9b0', '#e3a88e', '#bfc4c6', '#e8d9b0', '#a6c9c2'];
+/** where a house's carport stands (world x, z of its middle): beside the house on the driveway side (ElCentro.jsx draws it here) */
+export const carportAt = l => [l.x + l.drive * (l.w / 2 + 1.8), l.z - l.lot.side * (l.d / 2 - 0.2)];
+/** the parked cars: [{ model, x, z, ry, paint, where }]. ry: the car's heading (+z forward). where: 'curb' (Main St parking lane, with the
+ *  traffic), 'drive' (a house's driveway or carport, nose in) or 'lot' (a Main St parking lot, nose in). Deterministic. */
+export function townCars(lots, spine = -72) {
+  const out = [], add = (where, model, x, z, ry) => out.push({ model, x, z, ry, where, paint: pick(model === 'pickup' ? PICKUP_PAINTS : BUG_PAINTS, hash(x, z, 41)) });
+  const kind = r => (r < 0.62 ? 'pickup' : 'bug');
+  // Main St: parallel along each curb, pointing the way the traffic on that side goes (right-hand traffic), clear of the corners
+  const clear = x => COLS.every(c => Math.abs(x - c) > STREET_HALF + WALK + 4) && Math.abs(x - spine) > 14;
+  for (const side of [-1, 1]) for (let x = COLS[0] + 8; x < COLS[3] - 8; x += 6.6) {
+    if (!clear(x - 3) || !clear(x + 3)) continue;
+    const downtown = x > COLS[1] && x < COLS[2];
+    if (hash(x, side, 40) > (downtown ? 0.3 : 0.12)) continue;   // not many (Chris: special, but not a deserted town)
+    const m = kind(hash(x, side, 42));
+    add('curb', m, x, MAIN_Z + side * (MAIN_HALF - 0.45 - 0.15 - CAR_MODELS[m].w / 2), side < 0 ? -Math.PI / 2 : Math.PI / 2);   // north side drives west, south side east
+  }
+  for (const l of lots) {
+    if (l.kind === 'house') {   // under the carport, or on the driveway short of the house; nose in
+      const t = l.lot, s = t.side; if (hash(t.x, t.front, 43) > 0.3) continue;
+      const m = kind(hash(t.x, t.front, 44)), ry = s > 0 ? 0 : Math.PI;
+      if (l.carport) add('drive', m, ...carportAt(l), ry);
+      else add('drive', m, t.x + l.drive * (t.w / 2 - 2.2), t.front + s * (l.set / 2 + 0.3), ry);
+    } else if (l.kind === 'lot') {   // one row nose in at the back of the lot
+      const side = Math.sign(l.z - MAIN_Z), front = MAIN_Z + side * (MAIN_HALF + WALK), n = Math.floor((l.w - 1.5) / 3);
+      for (let k = 0; k < n; k++) { const x = l.x - l.w / 2 + 0.75 + (k + 0.5) * (l.w - 1.5) / n; if (hash(x, front, 45) < 0.3) add('lot', kind(hash(x, front, 46)), x, front + side * (18 - 3.2), side > 0 ? 0 : Math.PI); }
+    }
+  }
+  return out;
+}
+/** solid circles [x, z, r, top] along each parked car */
+export function carColliders(cars) {
+  const out = [];
+  for (const c of cars) { const M = CAR_MODELS[c.model], r = M.w / 2, a = M.len / 2 - r, fx = Math.sin(c.ry), fz = Math.cos(c.ry); for (const k of [-1, 0, 1]) out.push([c.x + fx * a * k, c.z + fz * a * k, r, 1.6]); }
+  return out;
+}
+
 /** the whole plan (cached per spine) */
 let cached = null;
 export function townPlan(spine = -72) {
   if (cached?.spine === spine) return cached;
   const lots = townLots(spine);
-  return (cached = { spine, lots, trees: townTrees(lots), streets: townStreets(), walks: townWalks(spine), ground: makeTownGround(lots), colliders: townColliders(lots) });
+  const cars = townCars(lots, spine);
+  return (cached = { spine, lots, trees: townTrees(lots), cars, streets: townStreets(), walks: townWalks(spine), ground: makeTownGround(lots), colliders: [...townColliders(lots), ...carColliders(cars)] });
 }

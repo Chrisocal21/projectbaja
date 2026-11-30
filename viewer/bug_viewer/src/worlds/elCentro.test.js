@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { townPlan, townLots, townStreets, TOWN_BOX, WATER_TOWER, STREET_HALF, WALK, MAIN_Z, inTown, lotToWorld } from './elCentro.js';
+import { townPlan, townLots, townStreets, TOWN_BOX, WATER_TOWER, STREET_HALF, MAIN_HALF, WALK, MAIN_Z, inTown, lotToWorld, CAR_MODELS, carportAt } from './elCentro.js';
 
 const SPINE = -70.7;
 const P = townPlan(SPINE);
@@ -12,7 +12,7 @@ const toStreet = (s, x, z) => { const [[ax, az], [bx, bz]] = s.pts, dx = bx - ax
 test('streets: Main St and the side streets, straight paved roads inside the town', () => {
   const S = townStreets();
   assert.equal(S.filter(s => s.name === 'Main St').length, 1);
-  assert.ok(S.every(s => s.kind === 'secondary' && s.town && s.pts.length === 2));
+  assert.ok(S.every(s => s.kind === (s.name === 'Main St' ? 'major' : 'secondary') && s.town && s.pts.length === 2));
   assert.ok(S.every(s => s.pts.every(([x, z]) => inTown(x, z))));
   const main = S.find(s => s.name === 'Main St');
   assert.ok(main.pts[0][0] < SPINE && main.pts[1][0] > SPINE, 'Main St crosses CA-86');
@@ -26,7 +26,7 @@ test('every building stands clear of the streets, their sidewalks, CA-86 and eac
     const cs = corners(l), pts = cs.flatMap((c, i) => { const d = cs[(i + 1) % 4]; return Array.from({ length: 9 }, (_, k) => [c[0] + (d[0] - c[0]) * k / 8, c[1] + (d[1] - c[1]) * k / 8]); });
     for (const [x, z] of pts) {
       assert.ok(inTown(x, z), `${l.kind} at ${l.x},${l.z} leaves the town`);
-      for (const s of P.streets) assert.ok(toStreet(s, x, z) >= STREET_HALF + WALK - 0.01, `${l.kind} at ${l.x.toFixed(1)},${l.z.toFixed(1)} is on ${s.name} or its sidewalk`);
+      for (const s of P.streets) assert.ok(toStreet(s, x, z) >= (s.name === 'Main St' ? MAIN_HALF : STREET_HALF) + WALK - 0.01, `${l.kind} at ${l.x.toFixed(1)},${l.z.toFixed(1)} is on ${s.name} or its sidewalk`);
       assert.ok(Math.abs(x - SPINE) > STREET_HALF + WALK, `${l.kind} at ${l.x},${l.z} is on CA-86`);
     }
   }
@@ -40,7 +40,7 @@ test('every building stands clear of the streets, their sidewalks, CA-86 and eac
 
 test('storefronts face Main Street; homes face a side street', () => {
   for (const l of P.lots.filter(l => l.kind === 'store')) {
-    const [fx, fz] = lotToWorld(l, 0, l.d / 2 + WALK + STREET_HALF);   // straight out of the shop front, across the sidewalk
+    const [fx, fz] = lotToWorld(l, 0, l.d / 2 + WALK + MAIN_HALF);   // straight out of the shop front, across the sidewalk
     assert.ok(Math.abs(fz - MAIN_Z) < 0.01, `shop at ${l.x},${l.z} faces z ${fz}`);
     assert.ok(Number.isFinite(fx));
   }
@@ -52,7 +52,7 @@ test('storefronts face Main Street; homes face a side street', () => {
 
 test('the ground: sidewalks are concrete, front yards lawn, nothing outside the town', () => {
   const G = P.ground;
-  assert.equal(G(SPINE + 40, MAIN_Z + STREET_HALF + 1.5), 'concrete');
+  assert.equal(G(SPINE + 40, MAIN_Z + MAIN_HALF + 1.5), 'concrete');
   const h = P.lots.find(l => l.kind === 'house'), t = h.lot, lawnX = t.x - h.drive * (t.w / 2 - 1);
   assert.ok(['grass', 'dryGrass'].includes(G(lawnX, t.front + t.side * 2)), 'front yard');
   assert.equal(G(t.x + h.drive * (t.w / 2 - 2.2), t.front + t.side * 2), 'concrete', 'driveway');
@@ -62,7 +62,7 @@ test('the ground: sidewalks are concrete, front yards lawn, nothing outside the 
 test('sidewalks run beside the streets and never across a roadway', () => {
   for (const w of P.walks) {
     const cx = (w.x0 + w.x1) / 2, cz = (w.z0 + w.z1) / 2;
-    assert.ok(P.streets.some(s => toStreet(s, cx, cz) < STREET_HALF + WALK + 0.01), 'beside a street');
+    assert.ok(P.streets.some(s => toStreet(s, cx, cz) < (s.name === 'Main St' ? MAIN_HALF : STREET_HALF) + WALK + 0.01), 'beside a street');
     for (const s of P.streets) {
       const [[ax, az], [bx, bz]] = s.pts, alongX = az === bz;
       if (alongX ? (w.x1 - w.x0 < w.z1 - w.z0) : (w.z1 - w.z0 < w.x1 - w.x0)) {   // a walk running across this street: it must stop short of the roadway
@@ -84,4 +84,40 @@ test('the water tower stands on the farmland south-east of town, off the streets
 test('the plan is the same every time (no randomness)', () => {
   const a = JSON.stringify(townLots(SPINE)), b = JSON.stringify(townLots(SPINE));
   assert.equal(a, b);
+});
+
+/** a parked car's footprint corners */
+const carBox = c => { const M = CAR_MODELS[c.model], fx = Math.sin(c.ry), fz = Math.cos(c.ry); return [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([a, b]) => [c.x + fz * a * M.w / 2 + fx * b * M.len / 2, c.z - fx * a * M.w / 2 + fz * b * M.len / 2]); };
+const aabb = r => ({ x0: Math.min(...r.map(p => p[0])), x1: Math.max(...r.map(p => p[0])), z0: Math.min(...r.map(p => p[1])), z1: Math.max(...r.map(p => p[1])) });
+const hit = (A, B, m = 0.05) => Math.min(A.x1, B.x1) - Math.max(A.x0, B.x0) > m && Math.min(A.z1, B.z1) - Math.max(A.z0, B.z0) > m;
+
+test('parked cars: along the Main St curbs, in driveways and carports and in the lots; never on a building, a sidewalk, a travel lane or each other', () => {
+  const C = P.cars, by = w => C.filter(c => c.where === w);
+  assert.ok(by('curb').length >= 8 && by('drive').length >= 8 && C.length <= 45, `curb ${by('curb').length}, drive ${by('drive').length}`);
+  assert.ok(C.every(c => c.model in CAR_MODELS && /^#[0-9a-f]{6}$/.test(c.paint) && inTown(c.x, c.z)));
+  const built = P.lots.filter(l => l.kind === 'store' || l.kind === 'house').map(l => aabb(corners(l)));
+  const boxes = C.map(c => aabb(carBox(c)));
+  boxes.forEach((B, i) => {
+    const c = C[i];
+    assert.ok(!built.some(A => hit(A, B)), `${c.where} car at ${c.x.toFixed(1)},${c.z.toFixed(1)} is in a building`);
+    for (let j = i + 1; j < boxes.length; j++) assert.ok(!hit(B, boxes[j], 0.2), `cars at ${c.x.toFixed(1)},${c.z.toFixed(1)} and ${C[j].x.toFixed(1)},${C[j].z.toFixed(1)} overlap`);
+    for (const w of P.walks) assert.ok(!hit(B, w, 0.1), `${c.where} car at ${c.x.toFixed(1)},${c.z.toFixed(1)} is on a sidewalk`);
+    assert.ok(Math.abs(c.x - SPINE) > 8, 'off CA-86');
+    if (c.where === 'curb') {
+      assert.ok(Math.min(Math.abs(B.z0 - MAIN_Z), Math.abs(B.z1 - MAIN_Z)) >= 4.0, 'leaves a full travel lane each way (room for a car beside the parked ones, not just down the middle)');
+      assert.ok(Math.max(Math.abs(B.z0 - MAIN_Z), Math.abs(B.z1 - MAIN_Z)) <= MAIN_HALF - 0.45, 'stays off the curb');
+      assert.equal(Math.sign(Math.sin(c.ry)), Math.sign(c.z - MAIN_Z), 'with the traffic: south side east, north side west');
+    }
+  });
+});
+
+test('a carport car stands under its carport', () => {
+  const withPort = P.lots.filter(l => l.kind === 'house' && l.carport), cars = P.cars.filter(c => c.where === 'drive');
+  const under = withPort.filter(l => { const [x, z] = carportAt(l); return cars.some(c => Math.hypot(c.x - x, c.z - z) < 0.01); });
+  assert.ok(under.length >= 2);
+  for (const l of withPort) { const [x, z] = carportAt(l), t = l.lot; assert.ok(Math.abs(x - t.x) < t.w / 2, 'the carport is on its own lot'); assert.ok(Math.sign(x - l.x) === l.drive, 'on the driveway side'); void z; }
+});
+
+test('parked cars are solid', () => {
+  for (const c of P.cars) assert.ok(P.colliders.some(([x, z, r]) => Math.hypot(x - c.x, z - c.z) < r));
 });

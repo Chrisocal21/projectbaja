@@ -1,7 +1,8 @@
 // El Centro, first version (worlds/elCentro.js has the plan): Main Street's storefronts with their sidewalk overhangs, the homes on
 // the side streets with lawns, driveways, carports and yard walls, palms and shade trees, and the water tower by I-8. Low-polygon
 // shapes made here, merged into a few meshes (one draw call each). Shop windows and porch lights glow after dark. PROPOSAL look.
-import React, { useEffect, useMemo, useRef } from 'react';
+import React, { Suspense, useEffect, useMemo, useRef } from 'react';
+import { useGLTF } from '@react-three/drei';
 import * as THREE from 'three';
 import { useFrame } from '@react-three/fiber';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
@@ -102,7 +103,7 @@ function buildTown(P) {
       parts.push(k < 5 ? gable(w + 0.9, d + 0.9, 1.5, h, l.roof) : k < 8 ? hip(w + 1, d + 1, 1.3, h, l.roof) : box(w + 0.2, 0.5, d + 0.2, 0, h, 0, l.color));
       parts.push(quad(1.0, 2.0, -w * 0.15, 0.15, f + 0.03, '#4a3626'));   // the front door
       const win = [quad(1.6, 1.1, -w * 0.15 - 2.2, 1.0, f + 0.03, '#5a707c'), quad(1.6, 1.1, w * 0.25, 1.0, f + 0.03, '#5a707c')];
-      if (l.carport) { const cx = l.drive * (w / 2 + 1.8); for (const [a, b] of [[-1.5, -1.5], [1.5, -1.5], [-1.5, 3.5], [1.5, 3.5]]) parts.push(box(0.12, 2.4, 0.12, cx + a, 0, f - 2 + b * 0.9, '#7b7a74')); parts.push(box(3.6, 0.12, 5.6, cx, 2.4, f - 0.2, '#8d8c86')); }
+      if (l.carport) { const cx = l.drive * (w / 2 + 1.8) * Math.cos(l.ry);   /* on the driveway side of the house in the world (the lots facing north are turned round) */ for (const [a, b] of [[-1.5, -1.5], [1.5, -1.5], [-1.5, 3.5], [1.5, 3.5]]) parts.push(box(0.12, 2.4, 0.12, cx + a, 0, f - 2 + b * 0.9, '#7b7a74')); parts.push(box(3.6, 0.12, 5.6, cx, 2.4, f - 0.2, '#8d8c86')); }
       solid.push(...parts.map(g => place(g, l.x, y, l.z, l.ry))); (lit(l) ? glass : solid).push(...win.map(g => place(g, l.x, y, l.z, l.ry)));
       if (l.fence) {   // along the front of the yard, open at the driveway and the front walk
         const t = l.lot, s = t.side, fz = t.front + s * 0.4, dx = t.x + l.drive * (t.w / 2 - 2.2), walkX = l.x - w * 0.15 * Math.cos(l.ry);   // the front walk, at the door
@@ -147,6 +148,43 @@ function buildTown(P) {
   return { solid: merge(solid), glass: merge(glass), signs: merge(signs.map(g => g.toNonIndexed())), chain: merge(chain), tank, words, extra };
 }
 
+// ---------------- parked cars: the game's two low-polygon models, one instanced mesh each (worlds/elCentro.js townCars) ----------------
+const CAR_FILES = { pickup: '/models/VEH_OldPickup.glb', bug: '/models/VEH_M_WhiteBug.glb' };
+// Each car's own paint: the instance colour. The old pickup's blue is painted into its texture, so only the bluish texels take the new
+// colour (as worlds/CustomerRides.jsx repaints it); the Bug is white, so only the white texels are tinted.
+const PAINT_GLSL = {
+  pickup: `{ vec3 c = diffuseColor.rgb; float blue = smoothstep(0.22, 0.42, (c.b - c.r) / max(c.b, 1e-4)) * step(c.g, c.b * 1.02);
+    float lum = dot(c, vec3(0.2126, 0.7152, 0.0722)); diffuseColor.rgb = mix(c, min(vColor * (lum / 0.096), vec3(1.0)), blue); }`,
+  bug: `{ vec3 c = diffuseColor.rgb; float lum = dot(c, vec3(0.2126, 0.7152, 0.0722)), sat = max(c.r, max(c.g, c.b)) - min(c.r, min(c.g, c.b));
+    diffuseColor.rgb = mix(c, c * vColor, smoothstep(0.3, 0.6, lum) * (1.0 - smoothstep(0.06, 0.18, sat))); }`,
+};
+function carMaterial(m, model) {
+  const out = m.clone();
+  out.onBeforeCompile = sh => { sh.fragmentShader = sh.fragmentShader.replace('#include <color_fragment>', '#ifdef USE_COLOR\n' + PAINT_GLSL[model] + '\n#endif'); };
+  out.customProgramCacheKey = () => 'town-car-' + model;
+  return out;
+}
+function ParkedModel({ model, cars }) {
+  const { scene } = useGLTF(CAR_FILES[model]);
+  const meshes = useMemo(() => {
+    scene.updateMatrixWorld(true);
+    const parts = []; scene.traverse(o => { if (o.isMesh) parts.push({ geometry: o.geometry.clone().applyMatrix4(o.matrixWorld), material: carMaterial(o.material, model) }); });
+    const M = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), one = new THREE.Vector3(1, 1, 1), col = new THREE.Color();
+    return parts.map(({ geometry, material }) => {
+      const im = new THREE.InstancedMesh(geometry, material, cars.length);
+      cars.forEach((c, i) => { im.setMatrixAt(i, M.compose(new THREE.Vector3(c.x, height(c.x, c.z), c.z), q.setFromAxisAngle(up, c.ry), one)); im.setColorAt(i, col.set(c.paint)); });
+      im.instanceMatrix.needsUpdate = true; im.instanceColor.needsUpdate = true; im.computeBoundingSphere(); im.castShadow = im.receiveShadow = true;
+      return im;
+    });
+  }, [scene, cars, model]);
+  useEffect(() => () => meshes.forEach(m => { m.geometry.dispose(); m.material.dispose(); m.dispose(); }), [meshes]);
+  return <>{meshes.map((m, i) => <primitive key={i} object={m} />)}</>;
+}
+function ParkedCars({ cars }) {
+  const by = useMemo(() => ({ pickup: cars.filter(c => c.model === 'pickup'), bug: cars.filter(c => c.model === 'bug') }), [cars]);
+  return <Suspense fallback={null}>{Object.entries(by).map(([k, list]) => list.length > 0 && <ParkedModel key={k} model={k} cars={list} />)}</Suspense>;
+}
+
 export default function ElCentro() {
   const P = useMemo(() => townPlan(EC_SPINE), []);
   const T = useMemo(() => buildTown(P), [P]);
@@ -165,6 +203,7 @@ export default function ElCentro() {
     {T.glass && <mesh geometry={T.glass}><meshStandardMaterial ref={glassMat} vertexColors roughness={0.35} emissive="#f2b866" emissiveIntensity={0} /></mesh>}
     {T.signs && <mesh geometry={T.signs}><meshStandardMaterial map={tex.signs} roughness={0.7} /></mesh>}
     {T.chain && <mesh geometry={T.chain}><meshStandardMaterial color="#9aa0a2" transparent opacity={0.28} depthWrite={false} side={THREE.DoubleSide} metalness={0.4} roughness={0.6} /></mesh>}
+    <ParkedCars cars={P.cars} />
     <mesh geometry={T.tank} castShadow><meshStandardMaterial map={tex.name} roughness={0.6} metalness={0.2} side={THREE.DoubleSide} /></mesh>
   </group>;
 }
