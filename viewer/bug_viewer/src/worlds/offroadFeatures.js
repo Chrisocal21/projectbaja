@@ -204,7 +204,8 @@ const HWY_SPACING = 420;
  * index the plan's primitives (dropping any that fail `ok`) and return { heightAt, waterDepthAt, trunksNear, trees, creeks, count }.
  * baseH(x, z) = the ground height without any feature (creek water levels are set from it); only needed for creeks.
  */
-export function buildField(items, ok = () => true, baseH = () => 0, okWild = ok) {
+/** okTree(x, z): may a tree stand here (county.js: not on any built road; the trails are smoothed after the trees were laid out beside them) */
+export function buildField(items, ok = () => true, baseH = () => 0, okWild = ok, okTree = () => true) {
   const C = FEATURE.cell, cells = new Map(), cutCells = new Map(), trees = [], creeks = [], decks = [], accepted = [];
   // Reserve crossings before placing race features. A deck forces the ground
   // back to bank height, which would cut a step through an overlapping jump.
@@ -219,7 +220,7 @@ export function buildField(items, ok = () => true, baseH = () => 0, okWild = ok)
     if (!points.every(p => (isWild && !p.creek ? okWild : ok)(p.x, p.z))) continue;
     if (!isWild && points.some(nearCreek)) continue;
     accepted.push(it);
-    if (isWild) { trees.push(...wildTrees(it, okWild)); creeks.push(...creekMeshes(it, baseH)); }
+    if (isWild) { trees.push(...wildTrees(it, (x, z) => okWild(x, z) && okTree(x, z))); creeks.push(...creekMeshes(it, baseH)); }
     for (const p of primitivesOf(it, baseH)) {
       // Index the whole footprint plus a 20 m feather, including zero-height
       // troughs and bridge decks. Height alone cannot identify those regions.

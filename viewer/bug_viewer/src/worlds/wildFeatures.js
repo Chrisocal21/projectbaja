@@ -75,8 +75,9 @@ export function wildFootprint(it) {
 
 // ---- primitives: creek segments and hills (the field indexes them) ----
 /** creek segments carry their own water level (a little below the bank at their ends), so the water follows a slope */
-/** the depth factor along a creek (1 = full): shallower through a ford, smoothly */
-const depthFactor = c => sAlong => (c.shallow ? 1 - (1 - Math.min(1, 0.32 / c.D)) * smooth(c.shallow[0] - 30, c.shallow[0], sAlong) * (1 - smooth(c.shallow[1], c.shallow[1] + 30, sAlong)) : 1);
+/** the depth factor along a creek (1 = full): shallower through a ford, smoothly. c.shallow is the river's own ford; c.fords are more
+ *  [from, to] stretches (metres along it) where another dirt road crosses (county.js), so every crossing can be driven (Nov 29) */
+const depthFactor = c => { const R = [...(c.shallow ? [c.shallow] : []), ...(c.fords || [])]; if (!R.length) return () => 1; const k = 1 - Math.min(1, 0.32 / c.D); return sAlong => 1 - k * Math.max(...R.map(([a, b]) => smooth(a - 30, a, sAlong) * (1 - smooth(b, b + 30, sAlong)))); };
 export function wildPrimitives(it, baseH) {
   const out = [];
   it.creeks.forEach(c => {

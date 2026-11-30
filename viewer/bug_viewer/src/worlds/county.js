@@ -381,7 +381,16 @@ if (REAL) {   // PROPOSAL: real highways bend round the built places (a bypass),
   // dune faces can be steep even when the underlying elevation cell is flat.
   const gradedOk = (x, z) => roadOk(x, z)
     && Math.hypot(realBase(x + 3, z) - realBase(x - 3, z), realBase(x, z + 3) - realBase(x, z - 3)) < 0.85;
-  FIELD = buildField(FEAT.items, gradedOk, realBase, wildRoadOk);   // realBase: the ground without features (creek water levels come from it)
+  // a river is deep (1.1-1.6 m) except at its own ford; wherever a dirt or gravel road (a trail, race loop or county road) crosses it,
+  // or runs in its bed, it gets a ford too (the audit found Canyon Rd, the Ocotillo loop, a Baja 1000 leg and five trails crossing at 0.8-1.3 m; Nov 29)
+  // (3.6: ROAD_HALF of dirt and gravel, which is declared further down)
+  const dirtNear = (x, z, pad) => { const q = HW.near(x, z); if (q && q.road.kind === 'dirt' && q.d <= q.road.style.half + pad) return true; return ROADS.some(r => (r.kind === 'dirt' || r.kind === 'gravel') && r.path.pts.some(p => Math.abs(p.x - x) < 6 + pad && Math.abs(p.z - z) < 6 + pad && Math.hypot(p.x - x, p.z - z) < 3.6 + pad)); };
+  for (const it of FEAT.items) if (it.kind === 'river') for (const c of it.creeks) {
+    const hits = []; let s = 0;
+    for (let i = 1; i < c.pts.length; i++) { const [ax, az] = c.pts[i - 1], [bx, bz] = c.pts[i], l = Math.hypot(bx - ax, bz - az), m = Math.ceil(l / 4); for (let k = 0; k < m; k++) if (dirtNear(ax + (bx - ax) * k / m, az + (bz - az) * k / m, c.hw * 2.8)) hits.push(s + l * k / m); s += l; }
+    c.fords = []; for (const h of hits) { const f = c.fords.at(-1); if (f && h - 60 <= f[1]) f[1] = h + 60; else c.fords.push([h - 60, h + 60]); }
+  }
+  FIELD = buildField(FEAT.items, gradedOk, realBase, wildRoadOk, (x, z) => !HW.isNear(x, z, 2.5));   // no tree on a trail (the audit found 40 standing in the forest trails, Nov 29)   // realBase: the ground without features (creek water levels come from it)
   FEAT.items = FIELD.accepted;
   HW.setFeatureHeight(FIELD.heightAt);
   HW.setFeatureCutWeight(FIELD.roadCutWeight);
@@ -442,7 +451,10 @@ for (const site of Object.values(SITES)) {
   if (best <= half) continue;
   const path = makePath([[start.x,start.z],[target.x,target.z]], false, 1);
   const core = site.pad === 'dirt' ? 2.8 : 3.6;
-  R.paint(path, { core, shoulder: 5, centerH: p => site.y + (target.hs - site.y) * smooth(0,path.total,p.s), classify: () => SID[site.pad] });
+  // the drive follows the ground and only eases onto the pad and the road at its ends (a straight ramp from pad to road made the Canyon
+  // shack's 440 m drive an 18 m embankment where the real ground dips; Nov 29)
+  const g0 = base(start.x, start.z), g1 = base(target.x, target.z), ease = Math.min(20, path.total / 2);
+  R.paint(path, { core, shoulder: 5, centerH: p => base(p.x, p.z) + (site.y - g0) * (1 - smooth(0, ease, p.s)) + ((target.hs ?? target.y ?? g1) - g1) * smooth(path.total - ease, path.total, p.s), classify: () => SID[site.pad] });
   propertyDrives.push({ pts: path.pts, path, core, material: site.pad });
 }
 const localPavedAt = makePavedCover(ROADS);

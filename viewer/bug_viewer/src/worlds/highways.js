@@ -229,10 +229,24 @@ export function makeHighways(roads, ground, { avoid = [], water = () => null, le
     const maxSlope = r.kind === 'dirt' ? 0.18 : 0.09;
     h = terrainGrade(h, g0, floor, p, earthwork, r.kind === 'dirt' ? 12 : 35, maxSlope)
       || terrainGrade(h, g0, floor, p, earthwork, 10000, maxSlope);
+    // A dirt road stays within 1.5 m of the ground, but never climbs steeper than 35%: where the ground pitches harder (a race loop
+    // crossing a ridge the coarse route missed: 37 m down in 24 m), the profile is eased from both directions and averaged, so the
+    // road cuts down into the crest and fills the foot evenly (at most 24 m either way). Ground no steeper than that is untouched.
+    // (Chris, Nov 29: every course and trail must be drivable.)
+    let dirtH = null;
+    if (r.kind === 'dirt') {
+      const near = p.map((q, i) => Math.max(floor[i], g0[i] + Math.max(-1.5, Math.min(1.5, h[i] - g0[i]))));
+      const run = i => Math.hypot(p[i].x - p[i - 1].x, p[i].z - p[i - 1].z) || STEP, G = 0.35;
+      const fwd = near.slice(), bwd = near.slice();
+      for (let i = 1; i < n; i++) fwd[i] = Math.max(fwd[i - 1] - G * run(i), Math.min(fwd[i - 1] + G * run(i), fwd[i]));
+      for (let i = n - 2; i >= 0; i--) fwd[i] = Math.max(fwd[i + 1] - G * run(i + 1), Math.min(fwd[i + 1] + G * run(i + 1), fwd[i]));
+      for (let i = n - 2; i >= 0; i--) bwd[i] = Math.max(bwd[i + 1] - G * run(i + 1), Math.min(bwd[i + 1] + G * run(i + 1), bwd[i]));
+      for (let i = 1; i < n; i++) bwd[i] = Math.max(bwd[i - 1] - G * run(i), Math.min(bwd[i - 1] + G * run(i), bwd[i]));
+      dirtH = near.map((v, i) => Math.max(floor[i], g0[i] - 24, Math.min(g0[i] + 24, (fwd[i] + bwd[i]) / 2)));
+    }
     p.forEach((q, i) => {
       // Keep the trail close to the local hillside even when a long grade spans a valley.
-      const delta = h[i] - g0[i];
-      q.hs = r.kind === 'dirt' ? Math.max(floor[i], g0[i] + Math.max(-1.5, Math.min(1.5, delta))) : h[i];
+      q.hs = dirtH ? dirtH[i] : h[i];
       if (r.kind !== 'dirt' && floor[i] > -Infinity) q.floor = floor[i];   // the levelling below keeps bridges over water
     });
     list.push({ name: r.name, kind: r.kind, course: r.course, ...(r.town ? { town: true } : {}), style: st, fadeEnd: r.pavedEnds?.length === 1, pts: p, total: path.total, index: list.length });
