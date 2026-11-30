@@ -97,16 +97,25 @@ const PG_Y = 1, LAKE_Y = -3;
 export const BIO = createBiomes(REAL ? [] : undefined);   // the made-up biomes (grassland, forest mountain, coast strip...) are off on the real map
 for (const b of BIO.list) { const r = b.def.region; BIOMES[b.def.id] = { name: b.def.name, x: r.cx, z: r.cz, r: r.r * 0.85 }; }
 
-const masks = (x, z) => ({
-  home: 1 - smooth(110, B.home.r, dist(B.home, x, z)),
-  town: 1 - smooth(170, B.town.r, dist(B.town, x, z)),
-  pg: 1 - smooth(B.proving.r * 0.75, B.proving.r, dist(B.proving, x, z)),
-  dunes: 1 - smooth(B.dunes.r * 0.5, B.dunes.r, dist(B.dunes, x, z)),
-  lake: 1 - smooth(0.85, 1.25, lakeE(x, z)),
-  canyon: 1 - smooth(B.canyon.r * 0.45, B.canyon.r, dist(B.canyon, x, z)),
-  farm: 1 - smooth(B.farm.r * 0.6, B.farm.r, dist(B.farm, x, z)),
-  bio: BIO.any(x, z),
-});
+// The ragged-edge factor in dist / lakeE is never below these (warp can't go under the blurred heightmap's lowest value), so a place
+// whose plain distance already clears its outer edge is 0 without working out the warp. Same results, far fewer heightmap reads.
+const WARP_MIN = (() => { let m = Infinity; for (let i = 0; i < HMB.length; i++) if (HMB[i] < m) m = HMB[i]; return m - 0.4; })();
+const DIST_K = (1 + 0.65 * Math.min(0, WARP_MIN)) * 0.999, LAKE_K = (1 + 0.55 * Math.min(0, WARP_MIN)) * 0.999;
+const masks = (x, z) => {
+  let F = 0;   // dist's warp factor: the same for every place at (x, z), so it is worked out once (dist = plain distance x F)
+  const zone = (b, a, outer) => { const r = Math.hypot(x - b.x, z - b.z); if (r * DIST_K >= outer) return 0; if (!F) F = 1 + 0.3 * warp(x, z) + 0.35 * warp(x, z, 2.2, 400, 1700); return 1 - smooth(a, outer, r * F); };
+  const lake = Math.hypot((x - B.lake.x) / B.lake.rx, (z - B.lake.z) / B.lake.rz) * LAKE_K >= 1.25 ? 0 : 1 - smooth(0.85, 1.25, lakeE(x, z));
+  return {
+    home: zone(B.home, 110, B.home.r),
+    town: zone(B.town, 170, B.town.r),
+    pg: zone(B.proving, B.proving.r * 0.75, B.proving.r),
+    dunes: zone(B.dunes, B.dunes.r * 0.5, B.dunes.r),
+    lake,
+    canyon: zone(B.canyon, B.canyon.r * 0.45, B.canyon.r),
+    farm: zone(B.farm, B.farm.r * 0.6, B.farm.r),
+    bio: BIO.any(x, z),
+  };
+};
 
 // ---------------- roads (paths first: the terrain is softened along them) ----------------
 const road = (ctrl, kind, closed = false) => ({ path: makePath(ctrl, closed), kind });
@@ -265,10 +274,11 @@ export const reliefAt = (x, z) => { if (REAL) return 0; const m = masks(x, z); r
 let groundOverride = null;
 export function setGroundOverride(fn) { groundOverride = fn; }
 function baseSurface(x, z, soil = false) {
-  const m = masks(x, z), h = base(x, z), slope = Math.abs(base(x + 1, z) - h) + Math.abs(base(x, z + 1) - h);
-  if (REAL) { const hk = HW && HW.surfaceKey(x, z); if (hk && !(soil && hk !== 'asphalt')) return hk === 'dirt' ? SURFACES.hardpack : SURFACES[hk]; const w = BD.waterAt(x, z); if (w != null && h < w - 0.4) return SURFACES.water; if (w != null) return SURFACES.sand; }
+  // roads, water and the farm / site override decide first; only then is the slope worked out (three full height lookups)
+  if (REAL) { const hk = HW && HW.surfaceKey(x, z); if (hk && !(soil && hk !== 'asphalt')) return hk === 'dirt' ? SURFACES.hardpack : SURFACES[hk]; const w = BD.waterAt(x, z); if (w != null) return base(x, z) < w - 0.4 ? SURFACES.water : SURFACES.sand; }
   const own = groundOverride?.(x, z); if (own) return SURFACES[own];
-  else if (x < -3800 && h < 0.05) return SURFACES.water;   // below sea level on the coast (the ocean plane is drawn in biomes/Biomes.jsx)
+  const m = masks(x, z), h = base(x, z), slope = Math.abs(base(x + 1, z) - h) + Math.abs(base(x, z + 1) - h);
+  if (x < -3800 && h < 0.05) return SURFACES.water;   // below sea level on the coast (the ocean plane is drawn in biomes/Biomes.jsx)
   if (m.bio > 0.3) { const bs = BIO.surface(x, z, slope, 1 - m.lake); if (bs) return SURFACES[bs]; }
   if (slope < 0.42) { const built = m.town > 0.2 || m.pg > 0.3 || m.farm > 0.3 || m.home > 0.3, sk = softKind({ x, z, wash: built ? 0 : washAt(x, z), dunes: m.dunes, lake: m.lake, built, home: Math.hypot(x, z) }); if (sk) return SURFACES[sk]; }   // silt beds and soft sand: they bog a slow car down (worlds/softGround.js, bogDown.js)
   const n = warp(x, z, 1.7, -2100, 3100) * 3.2 + warp(x, z, 4.1, 900, 700) * 1.2;   // organic dirt / sand patches
@@ -333,7 +343,10 @@ if (REAL) {   // PROPOSAL: real highways bend round the built places (a bypass),
   FEAT = planFeatures(HWJ.roads, featOk, wildOk, (x, z) => !farmland(x, z, 30));
   // a race loop moved off the farmland also keeps out of the planned rivers (it would otherwise ford one that is over a metre deep)
   const rivers = FEAT.items.filter(it => it.kind === 'river').flatMap(it => it.creeks.flatMap(c => c.pts.slice(1).map((q, i) => ({ ax: c.pts[i][0], az: c.pts[i][1], bx: q[0], bz: q[1], r: c.hw * 2.6 + 130 }))));
-  const nearRiver = (x, z) => rivers.some(g => { const dx = g.bx - g.ax, dz = g.bz - g.az, t = Math.max(0, Math.min(1, ((x - g.ax) * dx + (z - g.az) * dz) / (dx * dx + dz * dz || 1))); return Math.hypot(g.ax + dx * t - x, g.az + dz * t - z) < g.r; });
+  // rivers by 250 m cell (each segment in every cell its reach touches): the smoothing asks this thousands of times
+  const RC = 250, riverCells = new Map();
+  for (const g of rivers) for (let cx = Math.floor((Math.min(g.ax, g.bx) - g.r) / RC); cx <= Math.floor((Math.max(g.ax, g.bx) + g.r) / RC); cx++) for (let cz = Math.floor((Math.min(g.az, g.bz) - g.r) / RC); cz <= Math.floor((Math.max(g.az, g.bz) + g.r) / RC); cz++) { const k = cx * 65536 + cz; (riverCells.get(k) || riverCells.set(k, []).get(k)).push(g); }
+  const nearRiver = (x, z) => (riverCells.get(Math.floor(x / RC) * 65536 + Math.floor(z / RC)) || []).some(g => { const dx = g.bx - g.ax, dz = g.bz - g.az, t = Math.max(0, Math.min(1, ((x - g.ax) * dx + (z - g.az) * dz) / (dx * dx + dz * dz || 1))); return Math.hypot(g.ax + dx * t - x, g.az + dz * t - z) < g.r; });
   RACE = buildRaceCourses({ meta: BD.meta, ground: BD, roads: HWJ.roads, avoid: keep, keepOut: (x, z) => farmland(x, z), fence: (x, z) => farmland(x, z, 150), wet: nearRiver });   // their dirt legs become real roads, graded and drawn like any other
   { const side = planHighwayFeatures(HWJ.roads, featOk, FEAT.items.length); FEAT.items.push(...side.items); }   // jumps and whoop strips right beside the paved highways (their little dirt loops are gone: the long trails below are the dirt roads)
   const desertTrails = regionalDirtRoads(HWJ.roads, BD, keep, { maxLoops: 36, spacing: 3400, keepOut: (x, z) => farmland(x, z, 60), shelf: false });

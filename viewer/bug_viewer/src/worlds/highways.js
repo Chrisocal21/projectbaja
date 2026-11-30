@@ -406,6 +406,11 @@ export function makeHighways(roads, ground, { avoid = [], water = () => null, le
   for (let c = 0; c < NX * NZ; c++) start[c + 1] += start[c];
   const fill = start.slice(0, NX * NZ), items = new Int32Array(start[NX * NZ]);
   for (let s = 0; s < segR.length; s++) cellsOf(s, c => (items[fill[c]++] = s));
+  // each segment's start and direction in flat arrays, so the lookups below read numbers, not road objects; a squared-distance
+  // test throws out segments clearly out of reach before the exact distance is worked out (same results, much less work)
+  const SAX = new Float64Array(segR.length), SAZ = new Float64Array(segR.length), SDX = new Float64Array(segR.length), SDZ = new Float64Array(segR.length), SL2 = new Float64Array(segR.length);
+  for (let s = 0; s < segR.length; s++) { const a = list[segR[s]].pts[segI[s]], b = list[segR[s]].pts[segI[s] + 1]; SAX[s] = a.x; SAZ[s] = a.z; SDX[s] = b.x - a.x; SDZ[s] = b.z - a.z; SL2[s] = SDX[s] * SDX[s] + SDZ[s] * SDZ[s] || 1; }
+  const REACH2 = REACH * REACH * (1 + 1e-9);
 
   // Survey intersecting centre lines once, using the same segment index as terrain.
   const junctions = [];
@@ -449,13 +454,13 @@ export function makeHighways(roads, ground, { avoid = [], water = () => null, le
   function near(x, z) {
     const c = Math.floor((x - x0) / CELL), rr = Math.floor((z - z0) / CELL);
     if (c < 0 || rr < 0 || c >= NX || rr >= NZ) return null;
-    let best = Infinity;
+    let best = Infinity, best2 = REACH2;
     for (let k = start[rr * NX + c], e = start[rr * NX + c + 1]; k < e; k++) {
-      const s = items[k], r = list[segR[s]], i = segI[s], a = r.pts[i], b = r.pts[i + 1];
-      const dx = b.x - a.x, dz = b.z - a.z, l2 = dx * dx + dz * dz || 1;
-      const raw = ((x - a.x) * dx + (z - a.z) * dz) / l2, t = raw < 0 ? 0 : raw > 1 ? 1 : raw;
-      const d = Math.hypot(a.x + dx * t - x, a.z + dz * t - z);
-      if (d < best && d <= REACH) { best = d; hit.d = d; hit.h = a.hs + (b.hs - a.hs) * t; hit.road = r; hit.i = i; hit.t = t; hit.past = pastEnd(r, i, raw, Math.sqrt(l2)); }
+      const s = items[k], ax = SAX[s], az = SAZ[s], dx = SDX[s], dz = SDZ[s], l2 = SL2[s];
+      const raw = ((x - ax) * dx + (z - az) * dz) / l2, t = raw < 0 ? 0 : raw > 1 ? 1 : raw;
+      const ex = ax + dx * t - x, ez = az + dz * t - z; if (ex * ex + ez * ez > best2) continue;
+      const d = Math.hypot(ex, ez);
+      if (d < best && d <= REACH) { const r = list[segR[s]], i = segI[s], a = r.pts[i], b = r.pts[i + 1]; best = d; best2 = Math.min(REACH2, d * d * (1 + 1e-9)); hit.d = d; hit.h = a.hs + (b.hs - a.hs) * t; hit.road = r; hit.i = i; hit.t = t; hit.past = pastEnd(r, i, raw, Math.sqrt(l2)); }
     }
     return best < Infinity ? hit : null;
   }
@@ -524,10 +529,11 @@ export function makeHighways(roads, ground, { avoid = [], water = () => null, le
     if (c < 0 || rr < 0 || c >= NX || rr >= NZ) return 0;
     let n = 0;
     for (let k = start[rr * NX + c], e = start[rr * NX + c + 1]; k < e; k++) {
-      const s = items[k], ri = segR[s], r = list[ri], i = segI[s], a = r.pts[i], b = r.pts[i + 1];
-      const dx = b.x - a.x, dz = b.z - a.z, l2 = dx * dx + dz * dz || 1;
-      const raw = ((x - a.x) * dx + (z - a.z) * dz) / l2, t = raw < 0 ? 0 : raw > 1 ? 1 : raw;
-      const d = Math.hypot(a.x + dx * t - x, a.z + dz * t - z); if (d > REACH) continue;
+      const s = items[k], ax = SAX[s], az = SAZ[s], dx = SDX[s], dz = SDZ[s], l2 = SL2[s];
+      const raw = ((x - ax) * dx + (z - az) * dz) / l2, t = raw < 0 ? 0 : raw > 1 ? 1 : raw;
+      const ex = ax + dx * t - x, ez = az + dz * t - z; if (ex * ex + ez * ez > REACH2) continue;
+      const d = Math.hypot(ex, ez); if (d > REACH) continue;
+      const ri = segR[s], r = list[ri], i = segI[s], a = r.pts[i], b = r.pts[i + 1];
       let j = 0; while (j < n && nR[j] !== ri) j++;
       if (j === n) { if (n === MAXN) continue; n++; nR[j] = ri; nD[j] = Infinity; }
       if (d < nD[j]) { nD[j] = d; nH[j] = a.hs + (b.hs - a.hs) * t; nI[j] = i; nT[j] = t; nP[j] = r.openEnds ? pastEnd(r, i, raw, Math.sqrt(l2)) : 0; }

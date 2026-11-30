@@ -46,3 +46,26 @@ CPU profile of 20 s driving (headless, so absolute times are inflated; the ranki
 - The grass field caches each 3.5 m cell and its ground height, so moving only computes the new strip at the edge (5.0 s -> 0.7 s in the same profile).
 - The FPS counter (game/PerfHud.jsx) now shows avg, 1% low, worst frame, hitches/s, jitter, physics cost and the last hitch, to confirm on real hardware.
 - Still heavy: the per-vertex surface lookup in tiles (`put`), and `pavedSurfaceAt`/`nearAll` in highways.js. Next step if hitches remain: cache the road lookup per tile or lower the fine-tile resolution (HI = 120).
+
+## Ground lookups (Nov 29): same ground, half the work
+Measured by flying the same 8.4 km route at 32 m/s, 3 m up (Highway 9, I-8, the desert east), with a CPU profile (headless Chromium on Chris's machine; ranking matters more than absolute times). Before: the terrain tiles were 59 s of the 262 s run, almost all of it the per-vertex `surface()` / `height()` lookups.
+- `county.js masks()`: the ragged-edge warp is the same for every place at a point, so it is worked out once (was 7 times, 14 heightmap reads); places whose plain distance already clears their outer edge are 0 without it (exact bound from the blurred heightmap's lowest value).
+- `county.js baseSurface()`: roads, water and the farm / site override decide first; the slope (three full height lookups) only after.
+- `highways.js near() / nearAll()`: segment geometry in flat arrays and a squared-distance reject before the exact distance.
+- `county.js nearRiver` (the race-road smoothing's water check, added in D4): a 250 m grid instead of every river segment per call.
+- Results are bit-for-bit the same: 60,000 sampled heights and surfaces, all 425 roads' points and the 7 race courses match the previous build.
+
+| | Before | After |
+|---|---|---|
+| `height()` | 4.4 us | 2.1 us |
+| `surface()` | 23 us | 11.9 us |
+| Map build on load (county.js) | 7.6 s | 4.4 s |
+| Terrain tiles in the 8.4 km run | 59.5 s | 28.5 s |
+| Average frame | 17.9 ms (56 fps) | 15.8 ms (63 fps) |
+| 95% / 99% frame | 34.8 / 48.7 ms | 27.8 / 34.8 ms |
+| Frames over 50 ms | 108 | 14 |
+| Worst frame | 13.4 s | 0.29 s |
+
+The median frame (13.9 ms) did not move: it is set by the GPU / display, so these changes show up as fewer and smaller hitches.
+Tried and dropped: skipping unchanged scene matrices (a three.js patch). It cut matrix multiplies 63% but frame times did not change; the cost is walking ~5,800 objects, not the maths. Not worth a global patch.
+Next candidates, by the same profile: the grass clumps (`CoverField`, 1.6 m cells, about 5 ms every 4 m you move), scene object count (~5,500, a few hundred move), the minimap redraw (~1%), and shader compiles on first sight (one 13 s stall at the start of the "before" run).
