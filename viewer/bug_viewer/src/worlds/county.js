@@ -27,6 +27,7 @@ import { layoutMX } from './mx.js';
 import { stompHeight, stompSurface, STOMP } from './stomp.js';
 import { layoutStadium, stadiumSurface } from './stadium.js';
 import { layoutHillClimb } from './hillclimb.js';
+import { layoutPaddock } from './paddock.js';
 import { tableHeight, planFeatures, planRoadFeatures, planHighwayFeatures, buildField } from './offroadFeatures.js';
 const ringMetric = REAL ? () => 0 : ringMetric0;   // the real map has real mountains: no made-up rim
 export { DRIVE as DRIVE_BOUNDS };
@@ -504,6 +505,12 @@ R.paint(SCC.path, { ...SCC.paintOpts, classify: (ad, p, d) => SID[SCC.paintOpts.
 /** the hill climb: { path, rails, spots, start, finish, pad, features } (null on the old county map) */
 export const HCC = REAL ? layoutHillClimb({ ground: rxGround }) : null;
 if (HCC) { R.paint(HCC.path, { ...HCC.paintOpts, classify: (ad, p, d) => SID[HCC.paintOpts.classify(ad, p, d)] }); R.paintDisc(HCC.pad.x, HCC.pad.z, HCC.pad.r, 8, HCC.pad.y, 'gravel'); }
+// PG6 (PROPOSAL, Nov 30): the paddock, spectator parking, RV camping, MX pits and the MX perimeter road, worlds/paddock.js. The lanes are
+// painted first and the pads after them (a pad's flat floor wins where a lane runs onto it).
+/** the place round the courses: { pads, roads, garages, haulers, tents, cars, rvs, ... } */
+export const PDC = layoutPaddock({ ground: rxGround });
+for (const rd of PDC.roads) { const o = PDC.paintOpts(rd.kind); R.paint(rd.path, { ...o, classify: (ad, p, d) => SID[o.classify(ad, p, d)] }); }
+for (const P of Object.values(PDC.pads)) R.paintRect(P.x0, P.x1, P.z0, P.z1, 6, P.y, P.surface);
 // Paint paved lanes last so tracks and test trails cannot replace their height or surface.
 for (const r of ROADS.filter(r => r.kind === 'street' || r.kind === 'highway')) R.paint(r.path, { ...ROAD_STYLE[r.kind], centerH: p => p.hs });
 export const startLine = { x: -200 + PG_OFF[0], z: -285 + PG_OFF[1], h: Math.PI / 2 };
@@ -629,6 +636,7 @@ export const spawns = [
   { key: '/', code: 'Slash', name: 'Stadium short course', x: SCC.start.x, z: SCC.start.z, h: SCC.start.h },
   ...(REAL ? [{ key: "'", code: 'Quote', name: 'Stomping grounds', x: STOMP.x - 150, z: STOMP.z, h: Math.PI / 2 }] : []),
   ...(HCC ? [{ key: ',', code: 'Comma', name: 'Hill climb start', x: HCC.start.x, z: HCC.start.z, h: HCC.start.h }] : []),
+  { key: '.', code: 'Period', name: 'PG paddock', ...PDC.spawn },
   { key: ';', code: 'Semicolon', name: 'Scrubland (south, on Highway 9)', x: hwX(3300), z: 3300, h: 0 },   // on the highway's centre line
   { key: 'Bksl', code: 'Backslash', name: 'The coast (west strip)', x: -4300, z: 0, h: -Math.PI / 2 },   // PROPOSAL: region 3
   { key: "'", code: 'Quote', name: 'Dry lakebed (east strip)', x: 3900, z: 750, h: Math.PI / 2 },   // PROPOSAL: region 2

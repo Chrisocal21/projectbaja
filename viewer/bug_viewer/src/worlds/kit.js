@@ -97,6 +97,16 @@ export function createRaster(size, cell) {
       ch.w[i] = w; ch.hw[i] = h * w; ch.sid[i] = d <= r ? SID[id] : ch.sid[i]; ch.d2[i] = -1;
     }
   }
+  /** a flat rectangular pad at height h (x0..x1, z0..z1), easing into the ground over `shoulder` metres */
+  function paintRect(x0, x1, z0, z1, shoulder, h, id) {
+    for (let row = cellOf(z0 - shoulder); row <= cellOf(z1 + shoulder); row++) for (let col = cellOf(x0 - shoulder); col <= cellOf(x1 + shoulder); col++) {
+      if (row < 0 || col < 0 || row >= N || col >= N) continue;
+      const x = (col + 0.5) * cell - HALF, z = (row + 0.5) * cell - HALF, d = Math.hypot(Math.max(0, x0 - x, x - x1), Math.max(0, z0 - z, z - z1)); if (d > shoulder) continue;
+      const ch = chunk(col, row, true), i = li(col, row), w = d <= 0 ? 1 : 1 - smooth(0, shoulder, d);
+      if (d > 0 && ch.w[i] >= w) continue;   // a pad's soft edge never erases a road painted before it
+      ch.w[i] = w; ch.hw[i] = h * w; ch.sid[i] = d <= 0 ? SID[id] : ch.sid[i]; ch.d2[i] = -1;
+    }
+  }
   const val = (key, c, r) => { if (c < 0 || r < 0 || c >= N || r >= N) return 0; const ch = chunk(c, r, false); return ch ? ch[key][li(c, r)] : 0; };
   function bil(key, x, z) {
     const fx = (x + HALF) / cell - 0.5, fz = (z + HALF) / cell - 0.5;
@@ -109,7 +119,7 @@ export function createRaster(size, cell) {
   const isRoad = (x, z) => { const c = cellOf(x), r = cellOf(z); return c < 0 || r < 0 || c >= N || r >= N || val('w', c, r) > 0.01; };
   /** on a road / track / pad surface itself (not its soft shoulder) */
   const isCore = (x, z) => val('sid', cellOf(x), cellOf(z)) !== 0;
-  return { N, HALF, cell, paint, paintDisc, heightAt, surfaceAt, isRoad, isCore };
+  return { N, HALF, cell, paint, paintDisc, paintRect, heightAt, surfaceAt, isRoad, isCore };
 }
 
 /** Separable box blur of an n x n Float32Array (radius r cells, `passes` times ~ a gaussian). */

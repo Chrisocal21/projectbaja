@@ -8,7 +8,7 @@ import { SCENERY_WRECKS } from '../game/roadsideLoot.js';
 import { HM_SIZE, TERRAIN, REAL } from './world.js';
 import { WaterSheet } from './Border.jsx';
 import { border, SEA_Y } from './border.js';   // (old-square effects keep the old size: the macro colour map and the scatter)
-import { SIZE, HALF, height, surface, isRoad, onCore, baseHeight, biomeMasks, washAt, reliefAt, badlandReliefAt, ROADS, TRAILS, ROAD_HALF, propertyDrives, driveWidth, SIGNS, SITES, circuit, pitLane, dirtStrip, offroad, startLine, RXC, MXC, SCC, HCC, toWorld, highways, junctions, pavedRoadAt, SURFACES, soilAt, waterDepthAt } from './county.js';
+import { SIZE, HALF, height, surface, isRoad, onCore, baseHeight, biomeMasks, washAt, reliefAt, badlandReliefAt, ROADS, TRAILS, ROAD_HALF, propertyDrives, driveWidth, SIGNS, SITES, circuit, pitLane, dirtStrip, offroad, startLine, RXC, MXC, SCC, HCC, PDC, toWorld, highways, junctions, pavedRoadAt, SURFACES, soilAt, waterDepthAt } from './county.js';
 import { bareSoilKey, packed, fordWet } from './dirtLook.js';
 import { dirtRoadTex, gravelRoadTex, dirtRoadMaterial, ROAD_WET } from './dirtRoad.js';
 import { applyGroundDetail } from './groundDetail.js';
@@ -23,6 +23,7 @@ import { GAS_BRANDS } from './brands.js';
 import { stationLayout } from './stationLayout.js';
 import { ARENA } from './stadium.js';
 import { hayBales } from './hillclimb.js';
+import { padAt, CAMP } from './paddock.js';
 import { shopName, isShop } from './shopSites.js';
 import { SHOP_SIGN } from './shopLayout.js';
 import { planStreetLights } from './streetLights.js';
@@ -1044,6 +1045,154 @@ function HillClimb() {
   </FarGate>;
 }
 
+// ---------------- PG6: the place round it (worlds/paddock.js): pit garages, haulers and awnings, pop-up tents, the MX grandstand and race
+// control, spectator parking, RV camping, the MX pits, light poles and the lanes. Every prop is a few instanced boxes (one draw per part).
+const PD_BOX = new THREE.BoxGeometry(1, 1, 1);
+const PD_ROOF = (() => { const g = new THREE.ConeGeometry(Math.SQRT1_2, 1, 4, 1); g.rotateY(Math.PI / 4); return g; })();   // a square pyramid, 1 x 1 base
+const PD_DOME = new THREE.SphereGeometry(1, 12, 6, 0, Math.PI * 2, 0, Math.PI / 2);
+const PD_CYL = new THREE.CylinderGeometry(0.5, 0.5, 1, 10);
+const val = (v, t) => (typeof v === 'function' ? v(t) : v);
+/** one instanced mesh per part; a part is { size, at, color | team, geo?, glow?, metal?, rough? } in the prop's own frame (+z its front) */
+function PropKit({ list, parts }) {
+  const refs = useRef([]);
+  useEffect(() => {
+    const m = new THREE.Matrix4(), q = new THREE.Quaternion(), c = new THREE.Color(), off = new THREE.Vector3(), sc = new THREE.Vector3(), pos = new THREE.Vector3();
+    parts.forEach((pt, j) => {
+      const im = refs.current[j]; if (!im) return;
+      list.forEach((t, i) => {
+        q.setFromAxisAngle(Y_AXIS, t.ry); off.set(...val(pt.at, t)).applyQuaternion(q);
+        m.compose(pos.set(t.x + off.x, (t.y ?? height(t.x, t.z)) + off.y, t.z + off.z), q, sc.set(...val(pt.size, t)));
+        im.setMatrixAt(i, m); if (pt.team) im.setColorAt(i, c.set(t.color));
+      });
+      im.instanceMatrix.needsUpdate = true; if (im.instanceColor) im.instanceColor.needsUpdate = true;
+    });
+  }, [list, parts]);
+  if (!list.length) return null;
+  return parts.map((pt, j) => <instancedMesh key={j} ref={el => { refs.current[j] = el; }} args={[pt.geo || PD_BOX, null, list.length]} castShadow={!pt.glow} receiveShadow>
+    <meshStandardMaterial color={pt.team ? '#ffffff' : pt.color} roughness={pt.rough ?? 0.85} metalness={pt.metal ?? 0} emissive={pt.glow || '#000000'} emissiveIntensity={pt.glow ? 0.8 : 0} />
+  </instancedMesh>);
+}
+const DARK = '#1f2022', GLASS = '#22313a', STEEL = '#8a8d8f';
+const HAULER = [
+  { size: [2.6, 3.8, 15.5], at: [0, 3.1, -2.6], team: true },
+  { size: [2.5, 0.5, 15.5], at: [0, 0.95, -2.6], color: '#2a2c2e' },
+  { size: [2.55, 1.0, 3.2], at: [0, 0.5, -8.4], color: DARK },
+  { size: [2.4, 0.9, 7.2], at: [0, 0.85, 6.8], color: '#2a2c2e' },
+  { size: [2.6, 1.05, 2.6], at: [0, 0.52, 5.6], color: DARK },
+  { size: [2.6, 1.05, 1.1], at: [0, 0.52, 9.4], color: DARK },
+  { size: [2.5, 2.9, 1.5], at: [0, 2.75, 6.75], team: true },
+  { size: [2.5, 2.6, 2.8], at: [0, 2.6, 8.9], team: true },
+  { size: [2.3, 1.0, 0.06], at: [0, 3.2, 10.32], color: GLASS, rough: 0.25, metal: 0.3 },
+];
+const AWNING = [
+  { size: t => [t.w, 0.12, t.d], at: [0, 3.25, 0], team: true },
+  ...[-1, 1].map(e => ({ size: [0.08, 3.2, 0.08], at: t => [t.w / 2 - 0.2, 1.6, e * (t.d / 2 - 0.2)], color: STEEL })),
+];
+const POPUP = [
+  { size: t => [t.w, 0.6, t.d], at: [0, 2.85, 0], team: true, geo: PD_ROOF },
+  { size: t => [t.w, 0.25, t.d], at: [0, 2.45, 0], team: true },
+  ...[[-1, -1], [-1, 1], [1, -1], [1, 1]].map(([a, b]) => ({ size: [0.06, 2.35, 0.06], at: t => [a * (t.w / 2 - 0.05), 1.17, b * (t.d / 2 - 0.05)], color: STEEL })),
+  { size: [1.8, 0.75, 0.7], at: [0, 0.375, -0.6], color: '#d9d6cf' },
+];
+const CAR_KIT = [
+  { size: [1.85, 0.72, 4.5], at: [0, 0.68, 0], team: true, metal: 0.3, rough: 0.5 },
+  { size: [1.62, 0.52, 2.2], at: [0, 1.3, -0.2], color: GLASS, rough: 0.25, metal: 0.3 },
+  { size: [1.55, 0.08, 1.9], at: [0, 1.6, -0.25], team: true, metal: 0.3, rough: 0.5 },
+  { size: [1.8, 0.45, 3.6], at: [0, 0.3, 0], color: DARK },
+];
+const PICKUP_KIT = [
+  { size: [1.95, 0.82, 5.3], at: [0, 0.78, 0], team: true, metal: 0.3, rough: 0.5 },
+  { size: [1.85, 0.7, 1.9], at: [0, 1.53, 0.7], color: GLASS, rough: 0.25, metal: 0.3 },
+  { size: [1.8, 0.08, 1.7], at: [0, 1.92, 0.7], team: true, metal: 0.3, rough: 0.5 },
+  { size: [1.7, 0.1, 2.0], at: [0, 1.2, -1.5], color: '#2a2c2e' },
+  { size: [1.9, 0.5, 4.2], at: [0, 0.32, 0], color: DARK },
+];
+const RV_KIT = {
+  motorhome: [
+    { size: [2.5, 2.9, 9], at: [0, 1.95, 0], color: '#e9e6de' }, { size: [2.52, 0.35, 8.6], at: [0, 1.5, 0], team: true },
+    { size: [2.3, 0.9, 0.06], at: [0, 2.3, 4.52], color: GLASS, rough: 0.25 }, { size: [2.4, 0.8, 7], at: [0, 0.4, 0], color: DARK },
+  ],
+  trailer: [
+    { size: [2.4, 2.5, 7.5], at: [0, 1.75, -0.5], color: '#e4e0d6' }, { size: [2.42, 0.3, 7.2], at: [0, 1.35, -0.5], team: true },
+    { size: [2.3, 0.6, 1.4], at: [0, 0.3, -0.8], color: DARK }, { size: [0.2, 0.2, 1.6], at: [0, 0.5, 4.0], color: DARK },
+  ],
+  van: [
+    { size: [2.0, 2.2, 6], at: [0, 1.45, 0], team: true }, { size: [1.9, 0.6, 0.06], at: [0, 1.9, 3.02], color: GLASS, rough: 0.25 },
+    { size: [1.9, 0.5, 4.6], at: [0, 0.3, 0], color: DARK },
+  ],
+};
+const DOME = [{ size: [1.2, 1.15, 1.45], at: [0, 0, 0], team: true, geo: PD_DOME, rough: 0.9 }];
+const FIRE = [{ size: [1.4, 0.25, 1.4], at: [0, 0.12, 0], color: '#4a4540', geo: PD_CYL }, { size: [0.9, 0.06, 0.9], at: [0, 0.26, 0], color: '#2a1a12', glow: '#ff5a14', geo: PD_CYL }];
+const POLE = [
+  { size: [0.3, 14, 0.3], at: [0, 7, 0], color: STEEL, geo: PD_CYL, metal: 0.4, rough: 0.6 },
+  { size: [1.8, 0.35, 0.7], at: [0, 14, 0], color: '#3a3d3f' },
+  { size: [1.6, 0.05, 0.55], at: [0, 13.8, 0], color: '#e9ecef', glow: '#fff6dc' },
+];
+const GARAGE = [
+  { size: t => [t.len, 5, 12], at: [0, 2.5, 0], color: '#c9c6bd', metal: 0.2, rough: 0.7 },
+  { size: t => [t.len + 0.8, 0.3, 12.8], at: [0, 5.15, 0], color: '#6d7377', metal: 0.3, rough: 0.6 },
+];
+const TOWER = [
+  { size: [6, 3.4, 6], at: [0, 1.7, 0], color: '#c7c2b4' }, { size: [7, 2.6, 7], at: [0, 4.7, 0], color: GLASS, metal: 0.3, rough: 0.25 },
+  { size: [7.8, 0.3, 7.8], at: [0, 6.15, 0], color: '#4a4f52' }, { size: [0.2, 1.2, 0.2], at: [0, 6.9, 0], color: STEEL },
+];
+const PIT_BLDG = [
+  { size: t => [t.len, t.h, t.dep], at: t => [0, t.h / 2, 0], team: true }, { size: t => [t.len + 0.6, 0.25, t.dep + 0.6], at: t => [0, t.h + 0.12, 0], color: '#4a4f52' },
+  { size: [1.1, 2.2, 0.08], at: t => [-t.len / 4, 1.1, t.dep / 2 + 0.02], color: '#5a4a3a' },
+];
+function PDSign({ s, h = 2.2, w = 3.6 }) {
+  const map = useMemo(() => labelTex(s.title, s.sub), [s]);
+  return <group position={[s.x, height(s.x, s.z), s.z]} rotation={[0, s.ry, 0]}>
+    {[-w / 2 + 0.2, w / 2 - 0.2].map(x => <mesh key={x} position={[x, h / 2, 0]} castShadow><boxGeometry args={[0.1, h, 0.1]} /><meshStandardMaterial color="#6d6a64" /></mesh>)}
+    <mesh position={[0, h - 0.3, 0.06]}><planeGeometry args={[w, 1.3]} /><meshStandardMaterial map={map} side={THREE.DoubleSide} /></mesh>
+  </group>;
+}
+function Paddock() {
+  const L = PDC;
+  const r = useMemo(() => {
+    const doors = [];
+    for (const g of L.garages) for (let i = 0; i < 8; i++) { const x = g.x - g.len / 2 + (i + 0.5) * (g.len / 8); doors.push({ x, z: g.z + 6.03, ry: 0, color: i % 3 === 1 ? '#1a1b1c' : ['#e9e6de', '#2f5d8a', '#c8402e', '#d9b13b'][(i + Math.round(g.x)) % 4] }); }
+    const stand = L.stands[0], seats = [];
+    const fx = Math.sin(stand.ry), fz = Math.cos(stand.ry), ax = fz, az = -fx, y0 = height(stand.x, stand.z), n = 8, seg = stand.len / n;
+    for (let k = 0; k < n; k++) for (let i = 0; i < 10; i++) { const t = -stand.len / 2 + seg * (k + 0.5), d = ARENA.stand / 2 - 1.1 * i - 0.55; seats.push({ x: stand.x + ax * t + fx * d, z: stand.z + az * t + fz * d, y: y0 + 1.6 + 0.5 * i, ry: stand.ry, len: seg - 1.2, color: SEAT_COLORS[(k + 1) % SEAT_COLORS.length] }); }
+    const concrete = new THREE.MeshStandardMaterial({ color: '#b9b5ac', roughness: 0.95 }), paint = new THREE.MeshStandardMaterial({ roughness: 0.7 });
+    const rvs = Object.fromEntries(Object.keys(RV_KIT).map(k => [k, L.rvs.filter(v => v.kind === k)]));
+    return { doors, seats, concrete, paint, standGeo: standGeo(stand.len), cars: L.cars.filter(c => !c.pickup), pickups: L.cars.filter(c => c.pickup), rvs,
+      fires: L.fires.map(f => ({ ...f, ry: 0 })), lights: L.lights.map(l => ({ ...l, ry: 0 })), tower: [L.tower] };
+  }, []);
+  const garageSign = useMemo(() => labelTex('PIT GARAGES', 'bays 1 - 16'), []), control = useMemo(() => labelTex('RACE CONTROL', 'timing · stewards'), []);
+  const pitLabels = useMemo(() => L.buildings.map(b => labelTex(b.title, b.sub)), []);
+  const box = useMemo(() => ({ pts: [...Object.values(L.pads).flatMap(P => [{ x: P.x0, z: P.z0 }, { x: P.x1, z: P.z1 }]), { x: CAMP.x0, z: CAMP.z0 }, { x: CAMP.x1, z: CAMP.z1 }] }), []);
+  const S = L.stands[0], T = L.tower, G = L.garages[0];
+  const onPad = useMemo(() => p => !!padAt(p.x, p.z), []);
+  return <>
+    {L.roads.map(rd => <FarGate key={rd.name} path={rd.path}>
+      <Ribbon path={rd.path} half={3.6} tile={25} segs={6} feather detail={{ grain: 0.45, bump: 0.8, macro: 0.15 }} lift={0.014} heightFn={height} hide={onPad} {...(REAL ? { material: dirtMat(rd.kind), colorAt: roadSoil } : { makeTexture: dirtTex })} />
+    </FarGate>)}
+    <FarGate path={box}>
+      <PropKit list={L.garages} parts={GARAGE} />
+      <Instances list={r.doors} geo={PD_BOX} mat={r.paint} matrix={(m, t) => pose(m, t, 4.6, 3.8, 0.1, 1.9)} />
+      <mesh position={[G.x, height(G.x, G.z) + 4.45, G.z + 6.05]}><planeGeometry args={[9, 1.1]} /><meshStandardMaterial map={garageSign} /></mesh>
+      <PropKit list={L.haulers} parts={HAULER} />
+      <PropKit list={L.awnings} parts={AWNING} />
+      <PropKit list={L.tents} parts={POPUP} />
+      <PropKit list={r.cars} parts={CAR_KIT} />
+      <PropKit list={r.pickups} parts={PICKUP_KIT} />
+      {Object.entries(RV_KIT).map(([k, parts]) => <PropKit key={k} list={r.rvs[k]} parts={parts} />)}
+      <PropKit list={L.campTents} parts={DOME} />
+      <PropKit list={r.fires} parts={FIRE} />
+      <PropKit list={r.lights} parts={POLE} />
+      <mesh geometry={r.standGeo} material={r.concrete} position={[S.x, height(S.x, S.z), S.z]} rotation={[0, S.ry, 0]} castShadow receiveShadow />
+      <Instances list={r.seats} geo={PD_BOX} mat={r.paint} matrix={(m, t) => pose(m, t, t.len, 0.12, 0.45, 0.42)} />
+      <PropKit list={r.tower} parts={TOWER} />
+      <mesh position={[T.x, height(T.x, T.z) + 7.9, T.z]} rotation={[0, T.ry, 0]} castShadow><boxGeometry args={[6.4, 1.2, 0.3]} /><meshStandardMaterial map={control} /></mesh>
+      <PropKit list={L.buildings} parts={PIT_BLDG} />
+      {L.buildings.map((b, i) => <mesh key={i} position={[b.x + Math.sin(b.ry) * (b.dep / 2 + 0.05), height(b.x, b.z) + b.h - 0.7, b.z + Math.cos(b.ry) * (b.dep / 2 + 0.05)]} rotation={[0, b.ry, 0]}><planeGeometry args={[Math.min(6, b.len - 1), 1]} /><meshStandardMaterial map={pitLabels[i]} /></mesh>)}
+      {L.signs.map((s, i) => <PDSign key={i} s={s} />)}
+    </FarGate>
+  </>;
+}
+
 /** the county's own roads and trails (ROADS, TRAILS, the circuit): each is one mesh that was drawn all the time, so a road 2 km away showed on the horizon. Same range as the highway pieces. */
 function FarGate({ path, children }) {
   const g = useRef(), { camera } = useThree(), tick = useRef(1);
@@ -1110,6 +1259,7 @@ export default function CountyScene() {
     <MXCompound />
     <Stadium />
     {HCC && <HillClimb />}
+    <Paddock />
     <Sites />
     <Home />
     <ShopWorkEffects />

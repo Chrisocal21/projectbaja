@@ -58,7 +58,7 @@ memory (race-reference-images). No real brands, series or track names. Layout PR
   **Built Nov 30 (PROPOSAL layout, worlds/mx.js; dev teleport key ;):** a 1.25 km loop graded into the hillside (cut and fill, 30%
   grade cap): start arch on the flat, big climb with two step-ups, banked top turn, esses and a 2 m tabletop on the top bench, the big
   downhill (30 m drop, rollers) into a mud pit, home straight with whoops, a 2.2 m finish table and a chicane; a 238 m mid line across
-  the slope (step-down, double). Orange/white course stakes on the bends. Still to do: perimeter road, pit buildings (with PG6).
+  the slope (step-down, double). Orange/white course stakes on the bends. Perimeter road and pit buildings built with PG6 (Nov 30).
 - **PG3. Buggy stomping grounds**: an open free-ride area of bowls, hills and sand between the courses, no fixed line.
   **Built Nov 30 (PROPOSAL, worlds/stomp.js; dev teleport key '):** a 480 x 500 m oval of loose sand east of the PG flat, taking in the
   real 14 m escarpment down to the lower flat and the rocky knobs on its north edge; a 5 m sand bowl, four sand hills (3-5.5 m), three
@@ -80,6 +80,17 @@ memory (race-reference-images). No real brands, series or track names. Layout PR
   spots on the rocks (above hairpin 1, west of hairpin 2, the crest above the top leg, the knob) with hay bales and a sign; no crowds
   until races run (PG7).
 - **PG6. The place round it**: paddock tents, pit garages, haulers, grandstands, light poles, an RV/camping field, parking.
+  Built Nov 30 (PROPOSAL, `worlds/paddock.js`, teleport `.`): all on the PG flat between the circuit pits, the stadium and the MX.
+  The paddock is a 157 x 155 m hard-packed pad west of the HQ -> off-road track road, with a gate lane in from that road. It has two
+  pit garages (16 bays) on its north edge, two rows of 12 team haulers (cabs facing across a lane, awnings out) and three rows of
+  pop-up tents. On its west edge an 80 m MX grandstand and the RACE CONTROL tower look across the dirt strip at the MX home straight.
+  Spectator parking (about 120 cars) lies between the circuit pit building and the stadium, with a lane along its south edge to the
+  stadium's west gate. An RV and camping field sits north of the paddock on a 500 m loop lane, with a spur in from the paddock:
+  motorhomes, trailers with pickups, vans, dome tents and fire rings. The MX pits are a pad beside the MX start straight with
+  SIGN-UP, TECH and RESTROOMS buildings, pickups and tents. The MX perimeter road (949 m, gravel, 12% max, cuts and fills within
+  2.3 m) leaves the PG access road at x 1150, climbs the slope west of the MX, runs along its north side, crosses the dirt strip and
+  joins the camping loop. 17 light poles and four signs (PADDOCK, PARKING, RV CAMPING, MX PITS). Every prop is solid. Rocks,
+  cacti and trees are cleared off it all. Empty of people until races run (PG7).
 - **PG7. Race timing** (once races run): a timer, lap, position and gaps on the HUD, and pace-note arrows on stages.
 - **Then the map:** the same pieces (hill climbs, stages, stomping grounds) placed round the map wherever the ground suits, off the
   land claims, to make the map more of an explore mode.
