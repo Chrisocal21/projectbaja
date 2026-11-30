@@ -1,13 +1,14 @@
 // Where the trees and plants grow in Baja County (pure data, deterministic). Models: public/models/ENV_Trees.glb + ENV_Plants.glb
 // (assets/pipeline/export_plants.py). Trees: shade around the farm, grandpa's yard, Dry Wells, a canyon spring and the low washes.
 // Plants: dead grass + grass bushes over the scrub, ferns and nettles in the shade of the farm and the canyon spring.
-import { SITES, toWorld, onCore, baseHeight, biomeMasks, washAt, HALF, ROAD_BY, TOWN_D, surface } from './county.js';
+import { SITES, toWorld, onCore, baseHeight, biomeMasks, washAt, HALF, ROAD_BY, TOWN_D, surface, HCC } from './county.js';
 import { REAL } from './world.js';
 import { HM_SIZE } from './world.js';   // scatter stays in the original 6 km square (new regions scatter via biomes/)
 import './cover.js';   // (lays out the farmland)
 import { onFarmland } from './farmLayout.js';
 import { stompMask } from './stomp.js';   // the valley's crop fields stay clear of desert scrub and dead trees
 import { stadiumMask } from './stadium.js';
+import { hillClimbMask } from './hillclimb.js';
 import { inTown } from './elCentro.js';
 /** ?realmap: El Centro (its streets, yards, school and fields) grows no desert scrub either */
 const built = (x, z) => REAL && inTown(x, z, 4);
@@ -53,7 +54,8 @@ for (let t = 0; SHRUBS.length < 2600 && t < 60000; t++) {
 }
 /** trunk colliders [x, z, r, top] */
 // the stomping grounds (worlds/stomp.js) are kept clear of trees
-for (const list of [TREES, DEAD_TREES]) for (let i = list.length - 1; i >= 0; i--) if (stompMask(list[i][0], list[i][1]) > 0 || stadiumMask(list[i][0], list[i][1]) > 0) list.splice(i, 1);
+const hcMask = HCC ? hillClimbMask(HCC) : null;   // PG5: the hill climb's road, spectator spots and summit pad
+for (const list of [TREES, DEAD_TREES]) for (let i = list.length - 1; i >= 0; i--) if (stompMask(list[i][0], list[i][1]) > 0 || stadiumMask(list[i][0], list[i][1]) > 0 || (HCC && hcMask(list[i][0], list[i][1]) > 0)) list.splice(i, 1);
 export const TREE_COLLIDERS = [...TREES.map(([x, z, , s]) => [x, z, 0.35 * s, 99]), ...DEAD_TREES.map(([x, z, , s]) => [x, z, 0.3 * s, 99])];
 
 // ---------------- plants, grouped into 250 m blocks so far ones can be skipped ----------------

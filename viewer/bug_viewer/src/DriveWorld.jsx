@@ -224,7 +224,7 @@ function Vehicle({ children, hud, dims, race, sun }) {
     if (at) { Object.assign(s.current, { x: at.x, z: at.z, h: at.h, y: world.height(at.x, at.z) + 0.5 }); game.keepPose = false; game.spawnAt = null; }
   }
   useEffect(() => {   // number keys teleport between test-center areas
-    const tp = e => { if (!game.dev || game.paused) return; const w = world.spawns.find(p => e.code === 'Digit' + p.key || e.code === p.code); if (!w) return; Object.assign(s.current, spawnState(), { x: w.x, z: w.z, h: w.h, y: world.height(w.x, w.z) + 0.5 }); camPos.current.set(w.x - Math.sin(w.h) * 10, 4, w.z - Math.cos(w.h) * 10); };
+    const tp = e => { if (!game.dev || game.paused || (game.showClaims && game.flyMode && (e.code === 'Comma' || e.code === 'Period'))) return; const w = world.spawns.find(p => e.code === 'Digit' + p.key || e.code === p.code); if (!w) return; Object.assign(s.current, spawnState(), { x: w.x, z: w.z, h: w.h, y: world.height(w.x, w.z) + 0.5 }); camPos.current.set(w.x - Math.sin(w.h) * 10, 4, w.z - Math.cos(w.h) * 10); };
     window.addEventListener('keydown', tp); return () => window.removeEventListener('keydown', tp);
   }, [world]);
   useEffect(() => { window.__baja = s.current; }, []);   // telemetry hook for tests

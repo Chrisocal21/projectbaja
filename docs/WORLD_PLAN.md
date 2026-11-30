@@ -71,6 +71,14 @@ memory (race-reference-images). No real brands, series or track names. Layout PR
   roofed), four light towers, a STADIUM start arch. Stands are empty (no crowds until races run, PG7).
 - **PG5. Hill climb**: a switchback road up the nearest real slope, half gravel and half paved, with drop-offs, guardrails, a start
   line and spectator spots on the rocks.
+  Built Nov 30 (PROPOSAL, `worlds/hillclimb.js`, teleport `,`): up the rocky escarpment south of the Proving Grounds (the nearest real
+  slope: about 60 m from the apron to the ridge top). A 380 m gravel access road leaves county highway 0 (x 852) east to the start
+  arch; 760 m start to finish, climbing 17 m to 75 m: paved with a double yellow line up the apron to hairpin 1 at the foot of a gully,
+  gravel from half way, across the cliff band to hairpin 2 and onto the ridge top, the FINISH arch, then a run-off to a gravel
+  turnaround pad under the rock knob (89 m). Graded into the real ground (only climbs; 14% max, 7% in the hairpins; cuts and fills
+  up to about 6 m). Guardrails wherever the ground 4 m past the edge is 1.8 m or more below the road (187 posts). Four spectator
+  spots on the rocks (above hairpin 1, west of hairpin 2, the crest above the top leg, the knob) with hay bales and a sign; no crowds
+  until races run (PG7).
 - **PG6. The place round it**: paddock tents, pit garages, haulers, grandstands, light poles, an RV/camping field, parking.
 - **PG7. Race timing** (once races run): a timer, lap, position and gaps on the HUD, and pace-note arrows on stages.
 - **Then the map:** the same pieces (hill climbs, stages, stomping grounds) placed round the map wherever the ground suits, off the

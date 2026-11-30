@@ -8,7 +8,7 @@ import { SCENERY_WRECKS } from '../game/roadsideLoot.js';
 import { HM_SIZE, TERRAIN, REAL } from './world.js';
 import { WaterSheet } from './Border.jsx';
 import { border, SEA_Y } from './border.js';   // (old-square effects keep the old size: the macro colour map and the scatter)
-import { SIZE, HALF, height, surface, isRoad, onCore, baseHeight, biomeMasks, washAt, reliefAt, badlandReliefAt, ROADS, TRAILS, ROAD_HALF, propertyDrives, driveWidth, SIGNS, SITES, circuit, pitLane, dirtStrip, offroad, startLine, RXC, MXC, SCC, toWorld, highways, junctions, pavedRoadAt, SURFACES, soilAt, waterDepthAt } from './county.js';
+import { SIZE, HALF, height, surface, isRoad, onCore, baseHeight, biomeMasks, washAt, reliefAt, badlandReliefAt, ROADS, TRAILS, ROAD_HALF, propertyDrives, driveWidth, SIGNS, SITES, circuit, pitLane, dirtStrip, offroad, startLine, RXC, MXC, SCC, HCC, toWorld, highways, junctions, pavedRoadAt, SURFACES, soilAt, waterDepthAt } from './county.js';
 import { bareSoilKey, packed, fordWet } from './dirtLook.js';
 import { dirtRoadTex, gravelRoadTex, dirtRoadMaterial, ROAD_WET } from './dirtRoad.js';
 import { applyGroundDetail } from './groundDetail.js';
@@ -22,6 +22,7 @@ import ElCentro from './ElCentro.jsx';
 import { GAS_BRANDS } from './brands.js';
 import { stationLayout } from './stationLayout.js';
 import { ARENA } from './stadium.js';
+import { hayBales } from './hillclimb.js';
 import { shopName, isShop } from './shopSites.js';
 import { SHOP_SIGN } from './shopLayout.js';
 import { planStreetLights } from './streetLights.js';
@@ -1010,6 +1011,39 @@ function Stadium() {
   </FarGate>;
 }
 
+// ---------------- PG5: the hill climb (worlds/hillclimb.js): paved lower half, gravel upper half, guardrails, start and finish, spectator spots ----------------
+const HC_ARCH = (S, sign, mats) => <group position={[S.x, height(S.x, S.z), S.z]} rotation={[0, S.h, 0]}>
+  {[-5.6, 5.6].map(x => <mesh key={x} position={[x, 3, 0]} material={mats.steel} castShadow><boxGeometry args={[0.4, 6, 0.4]} /></mesh>)}
+  <mesh position={[0, 5.7, 0]} castShadow><boxGeometry args={[11.6, 1.3, 0.4]} /><meshStandardMaterial map={sign} /></mesh>
+</group>;
+function HillClimb() {
+  const L = HCC;
+  const r = useMemo(() => {
+    const box = new THREE.BoxGeometry(1, 1, 1);
+    const steel = new THREE.MeshStandardMaterial({ color: '#9a9ea1', metalness: 0.55, roughness: 0.45 }), post = new THREE.MeshStandardMaterial({ color: '#6d6a64', roughness: 0.8 });
+    const hay = new THREE.MeshStandardMaterial({ color: '#c9ad62', roughness: 1 }), board = new THREE.MeshStandardMaterial({ color: '#e9e6de', roughness: 0.8 });
+    const rails = L.rails.map(t => ({ x: t.x, z: t.z, ry: t.ry }));
+    const bales = hayBales(L), boards = L.spots.map(t => ({ x: t.x, z: t.z, ry: t.ry }));
+    return { box, steel, post, hay, board, rails, bales, boards };
+  }, []);
+  const start = useMemo(() => labelTex('HILL CLIMB', 'start'), []), finish = useMemo(() => labelTex('FINISH', 'hill climb'), []), spot = useMemo(() => labelTex('SPECTATORS', 'stay behind the bales'), []), checker = useMemo(checkerTex, []);
+  const F = L.features, paved = useMemo(() => p => !p.paved, []), gravel = useMemo(() => p => p.paved && p.s > F.start - 16 && p.s < F.mid - 4, []);   // the gravel runs 4 m under each end of the asphalt (no gap where they meet)
+  return <FarGate path={L.path}>
+    <Ribbon path={L.path} half={3.9} tile={30} segs={6} feather detail={{ grain: 0.2, bump: 0.35, macro: 0.1 }} lift={0.016} heightFn={height} makeTexture={highwayTex} hide={paved} />
+    <Ribbon path={L.path} half={4.2} tile={25} segs={6} feather detail={{ grain: 0.45, bump: 0.8, macro: 0.15 }} lift={0.014} heightFn={height} hide={gravel} {...(REAL ? { material: dirtMat('gravel'), colorAt: roadSoil } : { makeTexture: dirtTex })} />
+    <Instances list={r.rails} geo={r.box} mat={r.steel} matrix={(m, t) => pose(m, t, 0.1, 0.32, 2.04, 0.62)} />
+    <Instances list={r.rails} geo={r.box} mat={r.post} matrix={(m, t) => pose(m, t, 0.14, 0.8, 0.14, 0.4)} />
+    <Instances list={r.bales} geo={r.box} mat={r.hay} matrix={(m, t) => pose(m, t, 1.4, 0.85, 0.95, 0.42)} />
+    {r.boards.map((t, i) => <group key={i} position={[t.x, height(t.x, t.z), t.z]} rotation={[0, t.ry + Math.PI, 0]}>
+      {[-1.4, 1.4].map(x => <mesh key={x} position={[x, 1.1, 0]} material={r.post}><boxGeometry args={[0.1, 2.2, 0.1]} /></mesh>)}
+      <mesh position={[0, 1.8, 0.06]} rotation={[0, Math.PI, 0]}><planeGeometry args={[3.2, 1.2]} /><meshStandardMaterial map={spot} side={THREE.DoubleSide} /></mesh>
+    </group>)}
+    {[L.start, L.finish].map((S, i) => <mesh key={i} position={[S.x, height(S.x, S.z) + 0.1, S.z]} rotation={[-Math.PI / 2, 0, -S.h + Math.PI / 2]}><planeGeometry args={[7.6, 1.2]} /><meshStandardMaterial map={checker} /></mesh>)}
+    {HC_ARCH(L.start, start, r)}
+    {HC_ARCH(L.finish, finish, r)}
+  </FarGate>;
+}
+
 /** the county's own roads and trails (ROADS, TRAILS, the circuit): each is one mesh that was drawn all the time, so a road 2 km away showed on the horizon. Same range as the highway pieces. */
 function FarGate({ path, children }) {
   const g = useRef(), { camera } = useThree(), tick = useRef(1);
@@ -1075,6 +1109,7 @@ export default function CountyScene() {
     <Rallycross />
     <MXCompound />
     <Stadium />
+    {HCC && <HillClimb />}
     <Sites />
     <Home />
     <ShopWorkEffects />
