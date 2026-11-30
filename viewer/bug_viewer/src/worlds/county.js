@@ -25,6 +25,7 @@ import { townStreets, MAIN_Z as MAIN_Z_EC } from './elCentro.js';
 import { layoutRallycross } from './rallycross.js';
 import { layoutMX } from './mx.js';
 import { stompHeight, stompSurface, STOMP } from './stomp.js';
+import { layoutStadium, stadiumSurface } from './stadium.js';
 import { tableHeight, planFeatures, planRoadFeatures, planHighwayFeatures, buildField } from './offroadFeatures.js';
 const ringMetric = REAL ? () => 0 : ringMetric0;   // the real map has real mountains: no made-up rim
 export { DRIVE as DRIVE_BOUNDS };
@@ -295,6 +296,7 @@ function baseSurface(x, z, soil = false) {
   // roads, water and the farm / site override decide first; only then is the slope worked out (three full height lookups)
   if (REAL) { const hk = HW && HW.surfaceKey(x, z); if (hk && !(soil && hk !== 'asphalt')) return hk === 'dirt' ? SURFACES.hardpack : SURFACES[hk]; const w = BD.waterAt(x, z); if (w != null) return base(x, z) < w - 0.4 ? SURFACES.water : SURFACES.sand; }
   const own = groundOverride?.(x, z); if (own) return SURFACES[own];
+  const sts = stadiumSurface(x, z); if (sts) return SURFACES[sts];   // PG4: the stadium's hard-packed floor (worlds/stadium.js)
   const m = masks(x, z), h = base(x, z), slope = Math.abs(base(x + 1, z) - h) + Math.abs(base(x, z + 1) - h);
   if (REAL) { const st = stompSurface(x, z, slope); if (st) return SURFACES[st]; }
   if (x < -3800 && h < 0.05) return SURFACES.water;   // below sea level on the coast (the ocean plane is drawn in biomes/Biomes.jsx)
@@ -493,6 +495,10 @@ for (const path of [RXC.line, RXC.joker]) R.paint(path, { ...RXC.paintOpts, clas
 /** the MX compound: { main, mid, stakes, start, features } */
 export const MXC = layoutMX({ ground: rxGround });
 for (const path of [MXC.main, MXC.mid]) R.paint(path, { ...MXC.paintOpts, classify: (ad, p, d) => SID[MXC.paintOpts.classify(ad, p, d)] });
+// PG4 (PROPOSAL, Nov 30): the stadium short course on the flat south of the circuit, worlds/stadium.js
+/** the stadium: { path, rails, wall, stands, lights, start, features } */
+export const SCC = layoutStadium({ floor: PG_H });
+R.paint(SCC.path, { ...SCC.paintOpts, classify: (ad, p, d) => SID[SCC.paintOpts.classify(ad, p, d)] });
 // Paint paved lanes last so tracks and test trails cannot replace their height or surface.
 for (const r of ROADS.filter(r => r.kind === 'street' || r.kind === 'highway')) R.paint(r.path, { ...ROAD_STYLE[r.kind], centerH: p => p.hs });
 export const startLine = { x: -200 + PG_OFF[0], z: -285 + PG_OFF[1], h: Math.PI / 2 };
@@ -615,6 +621,7 @@ export const spawns = [
   { key: '[', code: 'BracketLeft', name: 'Mountain river ford', x: 1625, z: 2330, h: -Math.PI * 0.6 },
   { key: ']', code: 'BracketRight', name: 'Summit lookout', x: 2040, z: 2024, h: 3.9 },
   { key: ';', code: 'Semicolon', name: 'MX compound start', x: MXC.start.x, z: MXC.start.z, h: MXC.start.h },
+  { key: '/', code: 'Slash', name: 'Stadium short course', x: SCC.start.x, z: SCC.start.z, h: SCC.start.h },
   ...(REAL ? [{ key: "'", code: 'Quote', name: 'Stomping grounds', x: STOMP.x - 150, z: STOMP.z, h: Math.PI / 2 }] : []),
   { key: ';', code: 'Semicolon', name: 'Scrubland (south, on Highway 9)', x: hwX(3300), z: 3300, h: 0 },   // on the highway's centre line
   { key: 'Bksl', code: 'Backslash', name: 'The coast (west strip)', x: -4300, z: 0, h: -Math.PI / 2 },   // PROPOSAL: region 3

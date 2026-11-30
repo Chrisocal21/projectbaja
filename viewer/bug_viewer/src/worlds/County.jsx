@@ -8,7 +8,7 @@ import { SCENERY_WRECKS } from '../game/roadsideLoot.js';
 import { HM_SIZE, TERRAIN, REAL } from './world.js';
 import { WaterSheet } from './Border.jsx';
 import { border, SEA_Y } from './border.js';   // (old-square effects keep the old size: the macro colour map and the scatter)
-import { SIZE, HALF, height, surface, isRoad, onCore, baseHeight, biomeMasks, washAt, reliefAt, badlandReliefAt, ROADS, TRAILS, ROAD_HALF, propertyDrives, driveWidth, SIGNS, SITES, circuit, pitLane, dirtStrip, offroad, startLine, RXC, MXC, toWorld, highways, junctions, pavedRoadAt, SURFACES, soilAt, waterDepthAt } from './county.js';
+import { SIZE, HALF, height, surface, isRoad, onCore, baseHeight, biomeMasks, washAt, reliefAt, badlandReliefAt, ROADS, TRAILS, ROAD_HALF, propertyDrives, driveWidth, SIGNS, SITES, circuit, pitLane, dirtStrip, offroad, startLine, RXC, MXC, SCC, toWorld, highways, junctions, pavedRoadAt, SURFACES, soilAt, waterDepthAt } from './county.js';
 import { bareSoilKey, packed, fordWet } from './dirtLook.js';
 import { dirtRoadTex, gravelRoadTex, dirtRoadMaterial, ROAD_WET } from './dirtRoad.js';
 import { applyGroundDetail } from './groundDetail.js';
@@ -21,6 +21,7 @@ import { signTex } from '../lot/CarLot.jsx';
 import ElCentro from './ElCentro.jsx';
 import { GAS_BRANDS } from './brands.js';
 import { stationLayout } from './stationLayout.js';
+import { ARENA } from './stadium.js';
 import { shopName, isShop } from './shopSites.js';
 import { SHOP_SIGN } from './shopLayout.js';
 import { planStreetLights } from './streetLights.js';
@@ -943,6 +944,72 @@ function MXCompound() {
   </FarGate>;
 }
 
+// ---------------- PG4: the stadium short course (worlds/stadium.js): its dirt, K-rails, the wall and catch fence, grandstands, light towers ----------------
+/** a jersey barrier's profile, extruded 2.9 m along local z */
+function kRailGeo() {
+  const sh = new THREE.Shape([[-0.3, 0], [0.3, 0], [0.3, 0.08], [0.12, 0.33], [0.075, 0.81], [-0.075, 0.81], [-0.12, 0.33], [-0.3, 0.08]].map(([x, y]) => new THREE.Vector2(x, y)));
+  const g = new THREE.ExtrudeGeometry(sh, { depth: 2.9, bevelEnabled: false }); g.translate(0, 0, -1.45); return g;
+}
+/** a grandstand's stepped concrete body: 10 rows (0.5 m rise, 1.1 m tread) over a 1.6 m front wall, len long on local x, facing local +z */
+function standGeo(len) {
+  const D = ARENA.stand / 2, pts = [[D, 0], [D, 1.6]];
+  for (let i = 0; i < 10; i++) { const y = 1.6 + 0.5 * i; pts.push([D - 1.1 * (i + 1), y]); if (i < 9) pts.push([D - 1.1 * (i + 1), y + 0.5]); }
+  pts.push([-D, 6.1], [-D, 0]);
+  const sh = new THREE.Shape(pts.map(([z, y]) => new THREE.Vector2(z, y)));
+  const g = new THREE.ExtrudeGeometry(sh, { depth: len, bevelEnabled: false }); g.rotateY(-Math.PI / 2); g.translate(len / 2, 0, 0); return g;
+}
+const SEAT_COLORS = ['#2f5d8a', '#c8572b', '#d9b13b', '#6c7378', '#2f5d8a', '#3f7f5a'];
+function Instances({ list, geo, mat, matrix }) {
+  const ref = useRef();
+  useEffect(() => { const m = new THREE.Matrix4(), c = new THREE.Color(); list.forEach((t, i) => { matrix(m, t); ref.current.setMatrixAt(i, m); if (t.color) ref.current.setColorAt(i, c.set(t.color)); }); ref.current.instanceMatrix.needsUpdate = true; if (ref.current.instanceColor) ref.current.instanceColor.needsUpdate = true; }, [list]);
+  return <instancedMesh ref={ref} args={[geo, mat, Math.max(1, list.length)]} castShadow receiveShadow />;
+}
+const Y_AXIS = new THREE.Vector3(0, 1, 0);
+const pose = (m, t, sx = 1, sy = 1, sz = 1, y = 0) => m.compose(new THREE.Vector3(t.x, (t.y ?? height(t.x, t.z)) + y, t.z), new THREE.Quaternion().setFromAxisAngle(Y_AXIS, t.ry), new THREE.Vector3(sx, sy, sz));
+function Stadium() {
+  const L = SCC;
+  const r = useMemo(() => {
+    const rail = kRailGeo(), box = new THREE.BoxGeometry(1, 1, 1);
+    const concrete = new THREE.MeshStandardMaterial({ color: '#b9b5ac', roughness: 0.95 }), paint = new THREE.MeshStandardMaterial({ roughness: 0.7 }), steel = new THREE.MeshStandardMaterial({ color: '#8a8d8f', metalness: 0.4, roughness: 0.6 });
+    const fence = new THREE.MeshStandardMaterial({ color: '#2b2f31', transparent: true, opacity: 0.22, depthWrite: false, side: THREE.DoubleSide });
+    const rails = L.rails.map((t, i) => ({ ...t, color: i % 6 === 0 ? '#e9e6de' : i % 6 === 3 ? '#c8402e' : '#b9b5ac' }));
+    const boards = L.wall.map((t, i) => ({ ...t, color: ['#e9e6de', '#2f5d8a', '#e9e6de', '#c8572b', '#e9e6de', '#d9b13b'][Math.floor(i / 3) % 6] }));
+    const posts = L.wall.map(t => ({ ...t, x: t.x + Math.sin(t.ry) * 2, z: t.z + Math.cos(t.ry) * 2 }));
+    const seats = [];   // bench strips on every row, in coloured sections of about 10 m
+    for (const st of L.stands) {
+      const n = Math.max(1, Math.round(st.len / 10)), seg = st.len / n, fx = Math.sin(st.ry), fz = Math.cos(st.ry), ax = fz, az = -fx, y0 = height(st.x, st.z);
+      for (let k = 0; k < n; k++) for (let i = 0; i < 10; i++) { const t = -st.len / 2 + seg * (k + 0.5), d = ARENA.stand / 2 - 1.1 * i - 0.55; seats.push({ x: st.x + ax * t + fx * d, z: st.z + az * t + fz * d, y: y0 + 1.6 + 0.5 * i, ry: st.ry, len: seg - 1.2, color: SEAT_COLORS[(k + (st.main ? 0 : 2)) % SEAT_COLORS.length] }); }
+    }
+    const stands = { 200: standGeo(200), 46: standGeo(46) };
+    return { rail, box, concrete, paint, steel, fence, rails, boards, posts, seats, stands };
+  }, []);
+  const sign = useMemo(() => labelTex('STADIUM', 'start · finish'), []), checker = useMemo(checkerTex, []);
+  const S = L.start, sy = height(S.x, S.z), main = L.stands.find(s => s.main);
+  return <FarGate path={L.path}>
+    <Ribbon path={L.path} half={6} tile={25} feather detail={{ grain: 0.45, bump: 0.8, macro: 0.15 }} lift={0.014} segs={8} heightFn={height} {...(REAL ? { material: dirtMat('dirt'), colorAt: roadSoil } : { makeTexture: dirtTex })} />
+    <Instances list={r.rails} geo={r.rail} mat={r.paint} matrix={(m, t) => pose(m, t)} />
+    <Instances list={r.boards} geo={r.box} mat={r.paint} matrix={(m, t) => pose(m, t, 0.35, 1.2, 3.96, 0.6)} />
+    <Instances list={L.wall} geo={r.box} mat={r.fence} matrix={(m, t) => pose(m, t, 0.02, 2.6, 4, 2.5)} />
+    <Instances list={r.posts} geo={r.box} mat={r.steel} matrix={(m, t) => pose(m, t, 0.1, 3.8, 0.1, 1.9)} />
+    <Instances list={r.seats} geo={r.box} mat={r.paint} matrix={(m, t) => pose(m, t, t.len, 0.12, 0.45, 0.42)} />
+    {L.stands.map((st, i) => <mesh key={i} geometry={r.stands[st.len]} material={r.concrete} position={[st.x, height(st.x, st.z), st.z]} rotation={[0, st.ry, 0]} castShadow receiveShadow />)}
+    <group position={[main.x, height(main.x, main.z), main.z]} rotation={[0, main.ry, 0]}>
+      {[-90, -54, -18, 18, 54, 90].map(x => <mesh key={x} position={[x, 5.1, -ARENA.stand / 2 + 0.6]} material={r.steel} castShadow><boxGeometry args={[0.4, 10.2, 0.4]} /></mesh>)}
+      <mesh position={[0, 10.6, -0.4]} rotation={[-0.08, 0, 0]} castShadow receiveShadow><boxGeometry args={[196, 0.25, 14]} /><meshStandardMaterial color="#d8d6cf" roughness={0.8} /></mesh>
+    </group>
+    {L.lights.map((l, i) => <group key={i} position={[l.x, height(l.x, l.z), l.z]} rotation={[0, l.ry, 0]}>
+      <mesh position={[0, 13, 0]} material={r.steel} castShadow><cylinderGeometry args={[0.28, 0.45, 26, 10]} /></mesh>
+      <mesh position={[0, 26.4, 0.3]} rotation={[0.35, 0, 0]} castShadow><boxGeometry args={[5, 2.6, 0.5]} /><meshStandardMaterial color="#3a3d3f" roughness={0.6} /></mesh>
+      <mesh position={[0, 26.4, 0.58]} rotation={[0.35, 0, 0]}><planeGeometry args={[4.6, 2.2]} /><meshStandardMaterial color="#e9ecef" emissive="#fff6dc" emissiveIntensity={0.5} /></mesh>
+    </group>)}
+    <mesh position={[S.x, sy + 0.09, S.z]} rotation={[-Math.PI / 2, 0, -S.h + Math.PI / 2]}><planeGeometry args={[12, 1.2]} /><meshStandardMaterial map={checker} /></mesh>
+    <group position={[S.x, sy, S.z]} rotation={[0, S.h, 0]}>
+      {[-7.5, 7.5].map(x => <mesh key={x} position={[x, 3.2, 0]} material={r.steel} castShadow><boxGeometry args={[0.45, 6.4, 0.45]} /></mesh>)}
+      <mesh position={[0, 6.1, 0]} castShadow><boxGeometry args={[15.5, 1.5, 0.45]} /><meshStandardMaterial map={sign} /></mesh>
+    </group>
+  </FarGate>;
+}
+
 /** the county's own roads and trails (ROADS, TRAILS, the circuit): each is one mesh that was drawn all the time, so a road 2 km away showed on the horizon. Same range as the highway pieces. */
 function FarGate({ path, children }) {
   const g = useRef(), { camera } = useThree(), tick = useRef(1);
@@ -1007,6 +1074,7 @@ export default function CountyScene() {
     <Proving />
     <Rallycross />
     <MXCompound />
+    <Stadium />
     <Sites />
     <Home />
     <ShopWorkEffects />

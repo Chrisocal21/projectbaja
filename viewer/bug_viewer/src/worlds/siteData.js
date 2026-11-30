@@ -1,6 +1,7 @@
 // Solid obstacles, loot spots and "press E" targets for the story sites and the scenery scattered over Baja County.
-import { RXC } from './county.js';
+import { RXC, SCC } from './county.js';
 import { stompMask } from './stomp.js';
+import { stadiumMask, stadiumColliders } from './stadium.js';
 import { SITES, toWorld, height, isRoad, baseHeight, surface, biomeMasks, SIZE, TOWN_D } from './county.js';
 import { LOT_CIRCLES, LOT_SPOTS } from '../lot/CarLot.jsx';
 import { LOOT_COLLIDERS } from '../game/loot.js';
@@ -100,7 +101,7 @@ for (let tries = 0; CACTI.length < 1700 && tries < 90000; tries++) {
   CACTI.push({ x, z, s: sc, ry: r() * 6, arms: r() < 0.6 });
 }
 // the stomping grounds (worlds/stomp.js) are open ground to drive anywhere: no rocks or cacti in them
-for (const list of [BOULDERS, CACTI]) for (let i = list.length - 1; i >= 0; i--) if (stompMask(list[i].x, list[i].z) > 0) list.splice(i, 1);
+for (const list of [BOULDERS, CACTI]) for (let i = list.length - 1; i >= 0; i--) if (stompMask(list[i].x, list[i].z) > 0 || stadiumMask(list[i].x, list[i].z) > 0) list.splice(i, 1);
 // the valley's farmland is cleared ground: take the rocks and cacti out of it (after the scatter, so everything else stays put)
 for (const list of [BOULDERS, CACTI]) for (let i = list.length - 1; i >= 0; i--) if (onFarmland(list[i].x, list[i].z) || (REAL && inTown(list[i].x, list[i].z, 4))) list.splice(i, 1);   // and El Centro's streets, yards and school fields
 const scenery = [...BOULDERS.map(b => [b.x, b.z, b.s * 1.05, height(b.x, b.z) + b.s * 0.9]), ...CACTI.map(c => [c.x, c.z, 0.45 * c.s, height(c.x, c.z) + c.s * 2])];
@@ -120,7 +121,8 @@ for (const t of TOWN) { const s = { x: t.x, z: t.z, rot: t.rot }, w = t.w / 2, d
 /** [x, z, radius, top] circles the car and the walker collide with */
 // the rallycross tire walls and apex stacks (worlds/rallycross.js): a stack of three tires stands 0.8 m, an apex stack of five 1.3 m
 const rxTires = [...RXC.tires.map(t => [t.x, t.z, 0.42, height(t.x, t.z) + 0.8]), ...RXC.apex.map(t => [t.x, t.z, 0.42, height(t.x, t.z) + 1.3])];
-export const OBSTACLES = [...solid, ...scenery, ...TREE_COLLIDERS, ...rxTires];
+const stadium = stadiumColliders(SCC).map(([x, z, r, top]) => [x, z, r, SCC.floor + top]);   // PG4: K-rails, the wall, the grandstands, light towers
+export const OBSTACLES = [...solid, ...scenery, ...TREE_COLLIDERS, ...rxTires, ...stadium];
 
 // ---- things you can walk / drive up to and press E on. car: usable from the driver's seat; face: must be looking at it ----
 const T = (id, s, lx, lz, rad, opt = {}) => { const [x, z] = toWorld(s, lx, lz); return { id, x, z, r: rad, face: true, car: false, ...opt }; };

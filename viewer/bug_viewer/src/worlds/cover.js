@@ -14,6 +14,7 @@ import { makeValley, coverFrom, windbreaks, EMPTY, smooth } from './groundCover.
 import { farmDay } from '../game/farmDate.js';
 import { townPlan, inTown, TOWN_BOX, WATER_TOWER } from './elCentro.js';
 import { EC_SPINE } from './county.js';
+import { stadiumSurface } from './stadium.js';   // PG4: the arena floor is kept bare
 
 const VALLEY = REAL && border() ? makeValley(border().meta) : null;
 const G = SITES.garage;
@@ -76,7 +77,7 @@ function shoulderAt(x, z) {
 /** full cover at (x, z) for the grass layer. tree = 0..1 shade of a nearby tree (the caller knows the trees). */
 export function coverAt(x, z, tree = 0) {
   const farm = farmAt(x, z);
-  if ((REAL && inTown(x, z)) || onCore(x, z) || builtAt(x, z) || claimAt(savedClaims(), x, z) || (farm && onShoulder(x, z, -2))) return EMPTY;
+  if ((REAL && inTown(x, z)) || onCore(x, z) || stadiumSurface(x, z) || builtAt(x, z) || claimAt(savedClaims(), x, z) || (farm && onShoulder(x, z, -2))) return EMPTY;
   const yo = yardOut(x, z);
   return coverFrom(x, z, { day: farmDay(), coastal: REAL ? border()?.coastalGrowth(x,z) : undefined, surface: surface(x, z).key, slope: slopeAt(x, z), valley: farm ? 1 : 0, wash: washAt(x, z), shoulder: shoulderAt(x, z), tree, yard: yo < 20 ? smooth(20, -10, yo) : 0 });
 }

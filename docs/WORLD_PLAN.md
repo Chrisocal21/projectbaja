@@ -64,6 +64,11 @@ memory (race-reference-images). No real brands, series or track names. Layout PR
   real 14 m escarpment down to the lower flat and the rocky knobs on its north edge; a 5 m sand bowl, four sand hills (3-5.5 m), three
   kickers launching off the escarpment edge, a 60 m spine and a mogul field. Rocks, cacti and trees cleared out; no roads inside.
 - **PG4. Stadium short course**: a tight dirt loop with jumps inside a ring of grandstands (the "X Games" arena feel).
+  **Built Nov 30 (PROPOSAL, worlds/stadium.js; dev teleport key /):** a 220 x 132 m hard-packed arena floor on the flat south of the
+  circuit, an 860 m lap: four lanes joined by three hairpins (berms on the outside only) and a return lane up the west side. Start
+  straight with a gap jump, a rhythm section and a tabletop, a 2.2 m tabletop, whoops and a double. K-rails between the lanes, a
+  wall with catch fence round the floor (gates west toward the HQ and east toward the stomping grounds), six grandstands (the main one
+  roofed), four light towers, a STADIUM start arch. Stands are empty (no crowds until races run, PG7).
 - **PG5. Hill climb**: a switchback road up the nearest real slope, half gravel and half paved, with drop-offs, guardrails, a start
   line and spectator spots on the rocks.
 - **PG6. The place round it**: paddock tents, pit garages, haulers, grandstands, light poles, an RV/camping field, parking.
