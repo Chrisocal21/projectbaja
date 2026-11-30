@@ -92,13 +92,15 @@ const trackTex = loose => () => tex(512, 1280, (g, w, h) => {
 });
 export const dirtTex = trackTex(false), looseTex = trackTex(true);
 
-export function Ribbon({ path, half, makeTexture, tile, lift = 0.012, step = 2, segs = 6, hide = null, feather = false, detail = {}, heightFn = height }) {
+/** colorAt: (x, z) => [r, g, b] per row (with `material`, a shared one such as worlds/dirtRoad.js dirtRoadMaterial) */
+export function Ribbon({ path, half, makeTexture, tile, lift = 0.012, step = 2, segs = 6, hide = null, feather = false, detail = {}, heightFn = height, colorAt = null, material = null }) {
   const geo = useMemo(() => {
     const pts = path.pts.filter((_, i) => i % step === 0); if (path.closed) pts.push({ ...path.pts[0], s: path.total });
-    const pos = [], uv = [], idx = [];
+    const pos = [], uv = [], idx = [], col = [];
     pts.forEach((p, k) => {
-      const nx = p.tz, nz = -p.tx;
+      const nx = p.tz, nz = -p.tx, c = colorAt?.(p.x, p.z);
       for (let j = 0; j <= segs; j++) {
+        if (c) col.push(c[0], c[1], c[2], 1);
         const d = (j / segs * 2 - 1) * half, x = p.x + nx * d, z = p.z + nz * d;
         pos.push(x, heightFn(x, z) + lift, z); uv.push(j / segs, p.s / tile);
         if (k && j && !(hide && (hide(p) || hide(pts[k - 1])))) { const a = (k - 1) * (segs + 1) + j - 1, b = a + 1, c = k * (segs + 1) + j - 1, e = c + 1; idx.push(a, c, b, b, c, e); }
@@ -106,10 +108,11 @@ export function Ribbon({ path, half, makeTexture, tile, lift = 0.012, step = 2, 
     });
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+    if (col.length) { g.setAttribute('color', new THREE.Float32BufferAttribute(col, 4)); g.setAttribute('aWet', new THREE.Float32BufferAttribute(new Float32Array(col.length / 4), 1)); }
     g.setIndex(idx); g.computeVertexNormals(); return g;
-  }, [path, half, tile, lift, step, segs, heightFn]);
-  const map = useMemo(() => makeTexture(), [makeTexture]);
-  const mat = useMemo(() => applyGroundDetail(new THREE.MeshStandardMaterial({ map, roughness: 0.93, transparent: feather, depthWrite: !feather, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 }), detail), [map, feather]);
+  }, [path, half, tile, lift, step, segs, heightFn, colorAt]);
+  const map = useMemo(() => material ? null : makeTexture(), [makeTexture, material]);
+  const mat = useMemo(() => material || applyGroundDetail(new THREE.MeshStandardMaterial({ map, roughness: 0.93, transparent: feather, depthWrite: !feather, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 }), detail), [map, feather, material]);
   return <mesh geometry={geo} material={mat} receiveShadow renderOrder={feather ? 1 : 0} />;
 }
 

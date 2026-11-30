@@ -260,9 +260,9 @@ export const reliefAt = (x, z) => { if (REAL) return 0; const m = masks(x, z); r
 /** worlds/cover.js knows the farmland and the build sites; it tells us what they drive like: (x, z) => SURFACES key or null */
 let groundOverride = null;
 export function setGroundOverride(fn) { groundOverride = fn; }
-function baseSurface(x, z) {
+function baseSurface(x, z, soil = false) {
   const m = masks(x, z), h = base(x, z), slope = Math.abs(base(x + 1, z) - h) + Math.abs(base(x, z + 1) - h);
-  if (REAL) { const hk = HW && HW.surfaceKey(x, z); if (hk) return hk === 'dirt' ? SURFACES.hardpack : SURFACES[hk]; const w = BD.waterAt(x, z); if (w != null && h < w - 0.4) return SURFACES.water; if (w != null) return SURFACES.sand; }
+  if (REAL) { const hk = HW && HW.surfaceKey(x, z); if (hk && !(soil && hk !== 'asphalt')) return hk === 'dirt' ? SURFACES.hardpack : SURFACES[hk]; const w = BD.waterAt(x, z); if (w != null && h < w - 0.4) return SURFACES.water; if (w != null) return SURFACES.sand; }
   const own = groundOverride?.(x, z); if (own) return SURFACES[own];
   else if (x < -3800 && h < 0.05) return SURFACES.water;   // below sea level on the coast (the ocean plane is drawn in biomes/Biomes.jsx)
   if (m.bio > 0.3) { const bs = BIO.surface(x, z, slope, 1 - m.lake); if (bs) return SURFACES[bs]; }
@@ -286,6 +286,8 @@ function baseSurface(x, z) {
   return SURFACES.scrub;
 }
 export { masks as biomeMasks };
+/** the ground a dirt road was cut through: the surface here if no dirt road or track were painted on it (worlds/dirtLook.js) */
+export const soilAt = (x, z) => baseSurface(x, z, true);
 
 // ---------------- sites: flattened pads; `rot` turns local +z (the front) towards the road that serves the site ----------------
 const site = (id, [x, z], rot, r, pad) => ({ id, x, z, rot, r, pad });

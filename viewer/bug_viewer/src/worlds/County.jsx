@@ -8,7 +8,9 @@ import { SCENERY_WRECKS } from '../game/roadsideLoot.js';
 import { HM_SIZE, TERRAIN, REAL } from './world.js';
 import { WaterSheet } from './Border.jsx';
 import { border, SEA_Y } from './border.js';   // (old-square effects keep the old size: the macro colour map and the scatter)
-import { SIZE, HALF, height, surface, isRoad, onCore, baseHeight, biomeMasks, washAt, reliefAt, badlandReliefAt, ROADS, TRAILS, ROAD_HALF, propertyDrives, driveWidth, SIGNS, SITES, circuit, pitLane, dirtStrip, offroad, startLine, toWorld, highways, junctions, pavedRoadAt } from './county.js';
+import { SIZE, HALF, height, surface, isRoad, onCore, baseHeight, biomeMasks, washAt, reliefAt, badlandReliefAt, ROADS, TRAILS, ROAD_HALF, propertyDrives, driveWidth, SIGNS, SITES, circuit, pitLane, dirtStrip, offroad, startLine, toWorld, highways, junctions, pavedRoadAt, SURFACES, soilAt, waterDepthAt } from './county.js';
+import { bareSoilKey, packed, fordWet } from './dirtLook.js';
+import { dirtRoadTex, gravelRoadTex, dirtRoadMaterial, ROAD_WET } from './dirtRoad.js';
 import { applyGroundDetail } from './groundDetail.js';
 import { terrainMaterial, LAYER_OF } from './terrainMaterial.js';
 import Desert from './Desert.jsx';
@@ -57,6 +59,47 @@ const DESERT_SOIL = new THREE.Color('#c39e75'), COAST_SCRUB = new THREE.Color('#
 const BASIN = new THREE.Color('#c4b28d'), SOUTH = new THREE.Color('#a46a4b');
 const GREEN_TINT = new THREE.Color('#7d8c4a'), DRY_TINT_G = new THREE.Color('#b8a679');
 const PAVED = new Set(['asphalt', 'concrete', 'curb']), BIO_GROUND = new Set(['meadow', 'dryGrass', 'forestFloor']);   // biome ground keeps its own colours (no desert mountain tint)
+/** the ground's colour at (x, z) before the layer textures (each divided by its mean, so this is about what you see): the terrain's and,
+ *  with the bare soil, a dirt road's (worlds/dirtLook.js) */
+function groundColour(c, x, z, sf, slope, h, region, shore, core, paved, cv) {
+  c.set(sf.color).multiplyScalar(1 - Math.min(0.3, slope * 0.25));
+  if (region && sf.key !== 'water' && !paved) { c.lerp(BASIN, region.basin * 0.22); c.lerp(SOUTH, region.south * 0.26); }
+  if (region && (sf.key === 'scrub' || sf.key === 'dirt')) {
+    c.lerp(DESERT_SOIL,0.46*(1-region.coastalGrowth));
+    c.lerp(COAST_SCRUB,0.46*region.coastalGrowth);
+  }
+  if (shore > 0) c.lerp(SHORE, shore * 0.75);
+  if (h > 30 && !core && !BIO_GROUND.has(sf.key)) {
+    c.lerp(MOUNTAIN, Math.min(0.6, (h - 30) / 90));
+    c.lerp(HIGH, THREE.MathUtils.smoothstep(h, 80, 160) * 0.24);
+  }
+  if (region && !paved) {
+    const relief = badlandReliefAt(x, z);
+    if (relief < 0) c.lerp(SILT, Math.min(0.65, -relief * 0.32));
+    if (relief > 0) {
+      // Beds follow elevation with a slight geological dip. Strongest on
+      // exposed faces; flat aprons retain their deposited soil colour.
+      const exposure = THREE.MathUtils.smoothstep(slope,0.08,0.48);
+      const bed = h + x*0.014 - z*0.009 + 2.4*Math.sin(x/150+z/210);
+      const strata = 0.5+0.5*Math.sin(bed*0.48 + 0.7*Math.sin(bed*0.14));
+      const strength = Math.min(1,relief/8);
+      c.lerp(CLAY,strength*(0.13+0.34*strata*exposure));
+      c.lerp(SILT,strength*exposure*(1-strata)**3*0.30);
+    }
+  }
+  if (cv) { c.lerp(GREEN_TINT, cv.green * 0.45); c.lerp(DRY_TINT_G, cv.dry * 0.15); }
+  return c;
+}
+const SOIL_C = new THREE.Color();
+/** shared dirt road materials (worlds/dirtRoad.js), made on first use */
+const DIRT_MATS = {};
+const dirtMat = kind => DIRT_MATS[kind] ??= dirtRoadMaterial(kind === 'gravel' ? gravelRoadTex() : dirtRoadTex());
+/** the packed dirt colour of a road cut through the soil at (x, z): [r, g, b] 0..1 (linear) */
+function roadSoil(x, z) {
+  const key = bareSoilKey(soilAt(x, z).key), sf = SURFACES[key] || SURFACES.dirt, region = REAL && !onCore(x, z) ? border().regionAt(x, z) : null;
+  groundColour(SOIL_C, x, z, sf, 0, height(x, z), region, region ? region.coast : 0, false, false, null);
+  return packed([SOIL_C.r, SOIL_C.g, SOIL_C.b]);
+}
 /** time slice for tile building: the generator below gives the frame back whenever this deadline passes (Infinity = run straight through) */
 const BUDGET = { until: Infinity };
 function tileGeometry(ix, iz, seg) { const prev = BUDGET.until; BUDGET.until = Infinity; try { return tileGen(ix, iz, seg).next().value; } finally { BUDGET.until = prev; } }   // all at once (the fixed test world)
@@ -106,32 +149,7 @@ function* tileGen(ix, iz, seg) {   // the same tile, built in slices so streamin
     }
     w0.set([w[0], w[1], w[2], w[3]], k * 4); w1.set([w[4], w[5], w[6], w[7]], k * 4);
     misc.set([sf.key === 'playa' ? 1 : sf.key === 'mud' ? 0.6 : 0, core || paved ? 0 : reliefAt(x, z), REAL && !paved && sf.key !== 'water' ? farmGround(x, z, slope) : 0], k * 3);
-    c.set(sf.color).multiplyScalar(1 - Math.min(0.3, slope * 0.25));
-    if (region && sf.key !== 'water' && !paved) { c.lerp(BASIN, region.basin * 0.22); c.lerp(SOUTH, region.south * 0.26); }
-    if (region && (sf.key === 'scrub' || sf.key === 'dirt')) {
-      c.lerp(DESERT_SOIL,0.46*(1-region.coastalGrowth));
-      c.lerp(COAST_SCRUB,0.46*region.coastalGrowth);
-    }
-    if (shore > 0) c.lerp(SHORE, shore * 0.75);
-    if (h > 30 && !core && !BIO_GROUND.has(sf.key)) {
-      c.lerp(MOUNTAIN, Math.min(0.6, (h - 30) / 90));
-      c.lerp(HIGH, THREE.MathUtils.smoothstep(h, 80, 160) * 0.24);
-    }
-    if (region && !paved) {
-      const relief = badlandReliefAt(x, z);
-      if (relief < 0) c.lerp(SILT, Math.min(0.65, -relief * 0.32));
-      if (relief > 0) {
-        // Beds follow elevation with a slight geological dip. Strongest on
-        // exposed faces; flat aprons retain their deposited soil colour.
-        const exposure = THREE.MathUtils.smoothstep(slope,0.08,0.48);
-        const bed = h + x*0.014 - z*0.009 + 2.4*Math.sin(x/150+z/210);
-        const strata = 0.5+0.5*Math.sin(bed*0.48 + 0.7*Math.sin(bed*0.14));
-        const strength = Math.min(1,relief/8);
-        c.lerp(CLAY,strength*(0.13+0.34*strata*exposure));
-        c.lerp(SILT,strength*exposure*(1-strata)**3*0.30);
-      }
-    }
-    if (cv) { c.lerp(GREEN_TINT, cv.green * 0.45); c.lerp(DRY_TINT_G, cv.dry * 0.15); }
+    groundColour(c, x, z, sf, slope, h, region, shore, core, paved, cv);
     c.offsetHSL(Math.sin(x * 0.011 + z * 0.007) * 0.01, Math.sin(x * 0.017 - z * 0.013) * 0.04, Math.sin(x * 0.041 + z * 0.036) * 0.03 + (r() - 0.5) * 0.03);
     col.set([c.r, c.g, c.b], k * 3);
   };
@@ -326,16 +344,40 @@ function ribbonWidthAt(road, point) {
   if (road.kind === 'ramp') return THREE.MathUtils.smoothstep(Math.min(point.s, road.total - point.s), 0, 65);
   return 1;
 }
+/** a dirt road's soil colour and wetness at point k, worked out once per point (County.jsx roadSoil, worlds/dirtLook.js) */
+const FORD_REACH = 40, DIRT_RUN_ON = 6;   // m: wet after a ford; a dirt ribbon runs on past its end
+function dirtAt(r, k) {
+  const soil = r.soil ??= [], wet = r.wet ??= [];
+  if (!soil[k]) {   // the soil averaged over about 30 m of road, so patchy ground does not stripe it
+    const raw = r.rawSoil ??= [], p = r.pts[k], n = 1 + 0.05 * Math.sin(p.s * 0.031) + 0.03 * Math.sin(p.s * 0.13 + 1.7), sum = [0, 0, 0]; let m = 0;
+    for (let i = Math.max(0, k - 4); i <= Math.min(r.pts.length - 1, k + 4); i++) { const q = r.pts[i], c = raw[i] ??= roadSoil(q.x, q.z); sum[0] += c[0]; sum[1] += c[1]; sum[2] += c[2]; m++; }
+    soil[k] = [sum[0] / m * n, sum[1] / m * n, sum[2] / m * n];
+  }
+  if (wet[k] == null) {   // wheels carry water out of a ford: wet for FORD_REACH m either side of it
+    const pts = r.pts, ds = pts[pts.length - 1].s / (pts.length - 1) || 4, span = Math.ceil(FORD_REACH / ds), water = r.water ??= [];
+    let w = 0;
+    for (let i = Math.max(0, k - span); i <= Math.min(pts.length - 1, k + span); i++) {
+      water[i] ??= waterDepthAt(pts[i].x, pts[i].z) > 0.05;
+      if (water[i]) w = Math.max(w, fordWet(Math.abs(pts[i].s - pts[k].s), FORD_REACH));
+    }
+    wet[k] = w;
+  }
+  return [soil[k], wet[k]];
+}
 function hwPieceGeometry({ r, a, b }, H, lod = 0) {
-  const segs = lod ? 2 : 6, half = r.style.half + (r.kind === 'ramp' ? 0.4 : 0.8), pos = [], uv = [], idx = [], col = [];
-  const ks = hwRows(a, b, lod);
-  for (let row = 0; row < ks.length; row++) {
-    const k = ks[row], prev = r.pts[ks[row - 1]];
-    const p = r.pts[k], nx = p.tz, nz = -p.tx;
+  const segs = lod ? 2 : 6, half = r.style.half + (r.kind === 'ramp' ? 0.4 : 0.8), pos = [], uv = [], idx = [], col = [], wets = [], isDirt = r.kind === 'dirt' && REAL;
+  const rows = hwRows(a, b, lod).map(k => ({ k, p: r.pts[k], fade: 1 }));
+  if (isDirt) {   // run on past each end, fading out: where two dirt roads meet at a bend no wedge of ground shows between them
+    const out = (k, dir) => [0.6, 1].map(f => { const q = r.pts[k], e = DIRT_RUN_ON * f * dir; return { k, fade: f < 1 ? 1 : 0, p: { ...q, x: q.x + q.tx * e, z: q.z + q.tz * e, s: q.s + e } }; });
+    if (a === 0) rows.unshift(...out(0, -1).reverse());
+    if (b === r.pts.length - 1) rows.push(...out(b, 1));
+  }
+  for (let row = 0; row < rows.length; row++) {
+    const { k, p, fade } = rows[row], prev = row && rows[row - 1].p, nx = p.tz, nz = -p.tx;
     const dirtHidden = r.kind === 'dirt' && row && H.pavedAt(p.x, p.z, 1) && H.pavedAt(prev.x, prev.z, 1);
-    const merge = ribbonWidthAt(r, p), alpha = ribbonAlphaAt(r, p);
+    const merge = ribbonWidthAt(r, p), alpha = ribbonAlphaAt(r, p) * fade, [soil, wet] = isDirt ? dirtAt(r, k) : [[1, 1, 1], 0];
     for (let j = 0; j <= segs; j++) {
-      const d = (j / segs * 2 - 1) * half * merge, x = p.x + nx * d, z = p.z + nz * d; col.push(1, 1, 1, alpha);
+      const d = (j / segs * 2 - 1) * half * merge, x = p.x + nx * d, z = p.z + nz * d; col.push(soil[0], soil[1], soil[2], alpha); wets.push(wet);
       pos.push(x, height(x, z) + (r.kind === 'dirt' ? 0.020 : 0.028 + (r.layer ?? 0) * 0.006), z); uv.push(j / segs, p.s / 30);
       // Both ribbons run on through a junction: the road ranked higher (worlds/roadNetwork.js rankRoads) is drawn over the
       // other, so its lines carry through and the other road meets its edge. No separate crossing patch.
@@ -344,6 +386,7 @@ function hwPieceGeometry({ r, a, b }, H, lod = 0) {
   }
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 4));
+  if (isDirt) g.setAttribute('aWet', new THREE.Float32BufferAttribute(wets, 1));
   g.setIndex(idx);
   g.computeVertexNormals(); g.computeBoundingSphere(); return g;
 }
@@ -377,7 +420,7 @@ function HighwayRibbons({ connections }) {
   const H = highways(), group = useRef(), { camera } = useThree(), pieces = useRef(new Map()), tick = useRef(1);
   const mats = useMemo(() => {
     const mk = makeTexture => applyGroundDetail(new THREE.MeshStandardMaterial({ map: makeTexture(), roughness: 0.93, vertexColors: true, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 }), { grain: 0.2, bump: 0.35, macro: 0.1 });   // vertex alpha: open ends fade
-    return { freeway: mk(blacktop('freeway')), major: mk(highwayTex), secondary: mk(highwayTex), ramp: mk(rampTex), dirt: mk(dirtTex), shoulder: applyGroundDetail(new THREE.MeshStandardMaterial({ map: shoulderTex(), roughness: 1, vertexColors: true, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }), { grain: 0.45, bump: 0.7, macro: 0.15 }) };
+    return { freeway: mk(blacktop('freeway')), major: mk(highwayTex), secondary: mk(highwayTex), ramp: mk(rampTex), dirt: REAL ? dirtRoadMaterial(dirtRoadTex()) : mk(dirtTex), shoulder: applyGroundDetail(new THREE.MeshStandardMaterial({ map: shoulderTex(), roughness: 1, vertexColors: true, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }), { grain: 0.45, bump: 0.7, macro: 0.15 }) };
   }, []);
   const list = useMemo(() => {
     const out = [];
@@ -396,6 +439,7 @@ function HighwayRibbons({ connections }) {
   }, [H, connections]);
   useEffect(() => () => { pieces.current.forEach(piece => piece.children.forEach(m => m.geometry.dispose())); pieces.current.clear(); }, []);
   useFrame((_, dt) => {
+    ROAD_WET.value = game.roadWet || 0;   // rain later (Phase 3); set by hand for now
     tick.current += dt; if (tick.current < 0.2) return; tick.current = 0;
     const started = perfStart();
     const p = game.onFoot ? camera.position : game.pos, g = group.current, map = pieces.current; let built = 0;
@@ -406,7 +450,7 @@ function HighwayRibbons({ connections }) {
       if (have && have.userData.lod && d < 300 && built < 6) { g.remove(have); have.children.forEach(m => m.geometry.dispose()); map.delete(s.key); built++; }
       if (d < view && !map.has(s.key) && built < 6) {
         const piece = new THREE.Group(); piece.userData.lod = lod;
-        if (!lod) { const shoulder = new THREE.Mesh(hwShoulderGeometry(s, H), mats.shoulder); shoulder.receiveShadow = true; shoulder.renderOrder = -1; piece.add(shoulder); }
+        if (!lod && !(REAL && s.r.kind === 'dirt')) { const shoulder = new THREE.Mesh(hwShoulderGeometry(s, H), mats.shoulder); shoulder.receiveShadow = true; shoulder.renderOrder = -1; piece.add(shoulder); }
         const pavement = mats[s.r.style.freeway ? 'freeway' : s.r.kind] || mats.secondary;
         const road = new THREE.Mesh(hwPieceGeometry(s, H, lod), pavement);
         road.receiveShadow = true; road.renderOrder = s.r.kind === 'dirt' ? 1 + 0.5 * (1 - s.r.index / H.roads.length) : 2 + 3 * (s.r.layer ?? 0); piece.add(road);   // paved: the higher-ranked road on top
@@ -866,7 +910,7 @@ export default function CountyScene() {
   return <>
     {/* sky, fog, sun and the day/night cycle are DriveWorld.jsx's DayNightSky, so the drive and on-foot cameras share one clock */}
     {REAL ? <><TerrainBackdrop /><StreamTerrain /><WaterSheet bit={1} y={SEA_Y} color="#2f7fa0" /><WaterSheet bit={2} y={border().lakeY} color="#4f8f9a" /></> : <Terrain />}
-    {ROADS.map((r, i) => { const look = ROAD_LOOK[r.kind], dirt = r.kind === 'dirt' || r.kind === 'gravel'; return <GRibbon key={'r' + i} path={r.path} half={ROAD_HALF[r.kind]} heightFn={height} {...look} hide={dirt ? p => pavedRoadAt(p.x, p.z, ROAD_HALF[r.kind] + 1) : null} lift={0.014 + (r.kind === 'highway' ? 0.004 : 0)} />; })}
+    {ROADS.map((r, i) => { const look = ROAD_LOOK[r.kind], dirt = r.kind === 'dirt' || r.kind === 'gravel'; return <GRibbon key={'r' + i} path={r.path} half={ROAD_HALF[r.kind]} heightFn={height} {...look} {...(REAL && dirt ? { material: dirtMat(r.kind), colorAt: roadSoil } : {})} hide={dirt ? p => pavedRoadAt(p.x, p.z, ROAD_HALF[r.kind] + 1) : null} lift={0.014 + (r.kind === 'highway' ? 0.004 : 0)} />; })}
     {REAL && <HighwayRibbons connections={roadConnections} />}
     {REAL && <JunctionMouths />}
     {roadConnections && <HighwayJunctionSurfaces connections={roadConnections} />}
@@ -878,7 +922,7 @@ export default function CountyScene() {
     {REAL && <RoadsideWrecks />}
     {REAL && <RoadsideDriveways />}
     {propertyDrives.map((d,i) => <GRibbon key={"access"+i} path={d.path} half={d.core} heightFn={height} makeTexture={d.material === "dirt" ? dirtTex : rampTex} tile={18} feather lift={0.012} segs={4} />)}
-    {TRAILS.map((t, i) => <GRibbon key={'t' + i} path={t.path} half={2.8} tile={22} makeTexture={looseTex} feather detail={{ grain: 0.5, bump: 1, macro: 0.15 }} lift={0.014} segs={4} heightFn={height} hide={p => pavedRoadAt(p.x, p.z, 4)} />)}
+    {TRAILS.map((t, i) => <GRibbon key={'t' + i} path={t.path} half={2.8} tile={22} makeTexture={looseTex} feather detail={{ grain: 0.5, bump: 1, macro: 0.15 }} lift={0.014} segs={4} heightFn={height} hide={p => pavedRoadAt(p.x, p.z, 4)} {...(REAL ? { material: dirtMat('dirt'), colorAt: roadSoil } : {})} />)}
     <GRibbon path={circuit} half={7.5} tile={24} makeTexture={circuitTex} detail={{ grain: 0.2, bump: 0.35, macro: 0.1 }} heightFn={height} />
     <GRibbon path={pitLane} half={4.6} tile={9.2} makeTexture={pitTex} detail={{ grain: 0.2, bump: 0.3, macro: 0.08 }} step={1} lift={0.012} segs={2} heightFn={height} />
     <GRibbon path={dirtStrip} half={4.6} tile={25} makeTexture={dirtTex} feather detail={{ grain: 0.4, bump: 0.7, macro: 0.15 }} lift={0.012} segs={4} heightFn={height} hide={p => pavedRoadAt(p.x, p.z, 6)} />

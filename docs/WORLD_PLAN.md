@@ -82,12 +82,29 @@ the garage), Lakebed Rd (diagonal, to where the old lake was), Canyon Rd (curvin
 
 Order (PROPOSAL, one at a time):
 - **D1. Clear the fields.** Race legs, desert trails, trail features and jumps keep out of the farmland. Done (below).
-- **D2.** Done (below).
 - **D2. The hand-built roads belong.** On the real map the old county roads become straight roads that run along field edges and
   meet the real roads at a T; each built place (Walt's, Dry Wells, Hollis farm, the warehouse, the Proving Grounds) keeps a road in.
-- **D3. One dirt road look.** Farm tracks, trails and the hand-built dirt roads share one look: a packed crown with two wheel
-  tracks, a crisp edge, a weedy verge (not a pale blurred band), and a proper mouth where they meet pavement.
+  Done (below).
+- **D3. One dirt road look, soil by region, wet.** Chris (Nov 29): "not all areas have the same dirt right? plus when wet they're
+  different." Every dirt road has the same shape (two wheel tracks, crown, windrow, crisp edge) but is made of the soil it
+  crosses, and is darker and shinier when wet. Done (below).
+- **D2b. Highway 9** (Chris, Nov 29: "not sure what makes sense"). RECOMMENDATION: on the real map, take it out and give each place
+  it serves its own short road off the nearest real highway, square to it: Dry Wells about 300 m, the warehouse about 0.9 km, the
+  Proving Grounds about 1.4 km. Old Mill Rd's east end then stops at CA-111. Off the real map it stays. Waiting for Chris's go.
 - **D4. Desert trails tidy:** ends that stop at nothing, loops that double back, teardrop dead ends.
+
+## Parked: other businesses and owning more (Chris, Nov 29)
+Chris: "there should be other businesses that need a slight overhaul that we can use for good of selling and buying" and "the
+player should also be able to buy another business - not Dusty's but any of the other non locked down lore ... buy a plot of land
+next to them and turn it into a vehicle storage or a new garage ... expansion after Walt's original is completely expanded".
+- Fits CANON: Phase 2 already lists "selling, simple garage expansion"; "other garages prosper, struggle and compete without the
+  player"; "no overnight rise from junkyard to empire" (so this comes after Walt's upgrade track is complete). Land claims
+  (`worlds/landClaims.js`, kind 'business') and the upgrade track (`worlds/upgrades.js`) are the starting points.
+- Buying a business is not in CANON yet: Chris to add it. Open questions for Chris: which businesses are for sale (CANON names
+  Walt's, Dusty's, Salvage & Surplus, Honest Al's, Baja Parts, Rosa's diner, the Rusty Piston, Hollis Farm and the co-driver's
+  son's shop in Iron Flats; the roadside barn, junkyard and off-road store are unnamed stand-ins); what "a slight overhaul" means
+  for each (the run-down look, or what they buy and sell); what owning one does (income, storage, a second workshop).
+- Not started: the current topic is the world. This waits for Chris to pick it.
 
 ## Rules
 - No invented lore; made-up names are PROPOSALs for Chris. `docs/CANON.md` is locked. No real brands.
@@ -96,6 +113,24 @@ Order (PROPOSAL, one at a time):
 - Measure frame rate at the same spot before and after each piece.
 
 ## Done
+### D3. One dirt road look, soil by region, wet (Nov 29)
+- **Shape:** one neutral texture for every dirt road on the real map (`worlds/dirtRoad.js`): two packed wheel tracks, a loose
+  lighter crown and shoulders, a windrow of graded-off stones along each edge, a crisp ragged edge. Gravel is the same with more
+  stones. Replaces the yellow-tan texture with dark blotches and wide blurred edges.
+- **Soil by region:** the road takes its colour per vertex from the bare soil it was cut through (`county.js` soilAt,
+  `worlds/dirtLook.js`, `County.jsx` roadSoil): the terrain's own colour with grass and crops taken off, averaged over about 30 m so
+  patchy ground does not stripe it, a touch lighter and greyer (dust). Pale pinkish desert, red earth in the red country, sand in
+  washes, clay on lakebeds, the valley's tan farm dirt. Measured along all the dirt roads: scrub 463 samples, dirt 372, sand 301,
+  rock 57, silt 56, soft sand 52, red earth 49, clay 21.
+- **Wet:** darker, more saturated, shinier. Out of a ford the road is wet for 40 m either side, fading (wheels carry the water).
+  `ROAD_WET` wets every dirt road at once for when weather exists (Phase 3); `window.__game.roadWet = 1` shows it now. Grip is
+  unchanged (wet grip comes with weather).
+- **Verge:** dirt roads lose the fixed tan shoulder strip (it was the pale halo beside desert roads).
+- **Bends:** a dirt road runs on 6 m past its end, fading, so where two dirt roads meet at a bend no wedge of ground shows.
+- Applies to the highway-network dirt roads (trails, race legs, desert loops), the hand-built county gravel/dirt roads and the old
+  trails, on the real map only. Farm tracks are drawn by the field shader and were left as they are. Water crossings unchanged.
+  725 tests pass. Frame rate at the same spots: 64-66 on Old Mill Rd before and after.
+
 ### D2. The hand-built roads belong (Nov 29)
 - On the real map the old county gravel and dirt roads run straight along the field lines and cross the real highways at grade
   (`county.js` REAL_CTRL). Same names, same jobs; the off-map county layout is unchanged.
