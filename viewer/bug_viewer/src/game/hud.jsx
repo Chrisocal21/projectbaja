@@ -41,6 +41,7 @@ export function HudOverlay() {
         {MAT_ORDER.map(k => (game.mats?.[k] || 0) > 0 && <span key={k} className="hs-chip plain">{HUD_MAT[k]} {game.mats[k]}</span>)}
       </div>}
     </div>
+    {game.choiceMenu && <div className="hud-choices">{game.choiceMenu.items.map((c, i) => <div key={i} className={i === game.choiceMenu.pick ? 'on' : ''}>{c.label}</div>)}<small>scroll to pick · hold left click</small></div>}
     {game.prompt && <div className="hud-prompt2">{promptParts(game.prompt).map(([k, t], i) => <span key={i} className="hp-part">{k && <Key k={k} />}<span>{t}</span></span>)}</div>}
     {game.toast && <div key={game.toast.t} className="hud-toast2"><i />{game.toast.msg}</div>}
   </>;

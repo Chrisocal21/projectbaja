@@ -112,6 +112,12 @@ function carAction(zone, ap, W) {   // W = the restorable vehicle you stand at (
   if (game.aim && toolInHand() && (W || activeType().kind === 'build') && (W ? W.build : game.build)) {
     const pd = planRemove(game.aim, W ? W.build : game.build, zone), n = pd.name;
     const D = W?.def || DEF, t = pd.ok ? `Hold left click — Take off the ${n}` : pd.openCover ? `Hold left click — Open the ${D.covers[pd.openCover].name} to get at the ${n}` : pd.why;
+    if (a.type === 'fit' && (pd.ok || pd.openCover)) {   // the left button could take this part off or bolt on the one from your pack: the scroll wheel picks which (Chris, Nov 29)
+      const items = [{ kind: 'remove', label: t.replace('Hold left click — ', '') }, { kind: 'fit', label: a0.label }], key = items.map(c => c.label).join('|');
+      if (game.carPick?.key !== key) game.carPick = { key, i: 0 };
+      const sel = items[game.carPick.i % items.length], rest = a.text.slice(a0.text.length);
+      return { ...a, type: sel.kind, choices: items, text: `Hold left click — ${sel.label}  ·  Scroll — other job${rest}` };
+    }
     return { ...a, text: t + (a.text ? '  ·  ' + a.text : '') };
   }
   return a;
@@ -122,7 +128,7 @@ function carAction0(zone, ap, W) {   // ap = the part of the car the crosshair i
   const D = W?.def || DEF, canEnter = !W || W.active;   // D: this vehicle's own definition (the Bug or the El Cajon); you can only sit in the car you drive
   const fc = fitCandidate(b, zone), h = toolInHand() ? null : held(), fcName = fc && (fc.plan.slotName || nameOfItem(fc.it) || 'part').toLowerCase();   // bolt-on upgrades blocked by a lid carry no slotName
   const where = zone === 'driver' || zone === 'passenger' ? '' : '';
-  if (fc?.plan.ok) return { type: 'fit', uid: fc.it.uid, text: `Hold left click — Bolt on the ${fcName}${fc.it.loc === 'pack' ? ' (from pack)' : ''}` };
+  if (fc?.plan.ok) { const label = `Bolt on the ${fcName}${fc.it.loc === 'pack' ? ' (from pack)' : ''}`; return { type: 'fit', uid: fc.it.uid, label, text: `Hold left click — ${label}` }; }
   if (fc?.plan.openCover) return { type: 'cover', id: fc.plan.openCover, text: `Press E — Open the ${D.covers[fc.plan.openCover].name} to fit the ${fcName}` };
   if (h) return { type: 'why', why: fc?.plan.why, text: `${fc?.plan.why || ''}${canEnter ? '  ·  F — put it in the car' : ''}` };
   const cover = D.covers[game.look] ? game.look : ap === 'lid' ? 'engineLid' : ap === 'hood' ? 'hoodPanel' : null;   // anything the crosshair is on that opens: lid, hood, doors, tailgate
@@ -317,7 +323,8 @@ export default function Walker({ world, sun }) {
       if (fp) { const q = game.props.find(o => o.uid === fp.uid); if (!q || !wallBlocks(eye, q.x, q.z, wallCache.list)) best = 'furn:' + fp.uid; }
     }
     game.target = best; setPrompt(game.buildMode ? '' : promptText(best));
-    } catch (err) { if (!promptErr) { promptErr = true; console.error('[walker] prompt failed (game keeps running):', err); } game.target = null; setPrompt(''); }
+    game.choiceMenu = !game.buildMode && best?.startsWith('car:') && game.carPlan?.choices ? { items: game.carPlan.choices, pick: game.carPick.i % game.carPlan.choices.length } : null;
+    } catch (err) { if (!promptErr) { promptErr = true; console.error('[walker] prompt failed (game keeps running):', err); } game.target = null; game.choiceMenu = null; setPrompt(''); }
   });
   return null;
 }
