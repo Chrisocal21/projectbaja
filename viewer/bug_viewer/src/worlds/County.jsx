@@ -8,7 +8,7 @@ import { SCENERY_WRECKS } from '../game/roadsideLoot.js';
 import { HM_SIZE, TERRAIN, REAL } from './world.js';
 import { WaterSheet } from './Border.jsx';
 import { border, SEA_Y } from './border.js';   // (old-square effects keep the old size: the macro colour map and the scatter)
-import { SIZE, HALF, height, surface, isRoad, onCore, baseHeight, biomeMasks, washAt, reliefAt, badlandReliefAt, ROADS, TRAILS, ROAD_HALF, propertyDrives, driveWidth, SIGNS, SITES, circuit, pitLane, dirtStrip, offroad, startLine, RXC, toWorld, highways, junctions, pavedRoadAt, SURFACES, soilAt, waterDepthAt } from './county.js';
+import { SIZE, HALF, height, surface, isRoad, onCore, baseHeight, biomeMasks, washAt, reliefAt, badlandReliefAt, ROADS, TRAILS, ROAD_HALF, propertyDrives, driveWidth, SIGNS, SITES, circuit, pitLane, dirtStrip, offroad, startLine, RXC, MXC, toWorld, highways, junctions, pavedRoadAt, SURFACES, soilAt, waterDepthAt } from './county.js';
 import { bareSoilKey, packed, fordWet } from './dirtLook.js';
 import { dirtRoadTex, gravelRoadTex, dirtRoadMaterial, ROAD_WET } from './dirtRoad.js';
 import { applyGroundDetail } from './groundDetail.js';
@@ -923,6 +923,26 @@ function Rallycross() {
   </FarGate>;
 }
 
+// ---------------- PG2: the MX / trophy-cross compound (worlds/mx.js): its dirt, the course stakes and the start arch ----------------
+/** the track's packed dirt, dark and wet through the mud pit */
+const mxSoil = (x, z) => (surface(x, z).id === 'mud' ? [0.075, 0.05, 0.032] : roadSoil(x, z));
+function MXCompound() {
+  const stakes = useRef(), arch = useMemo(() => labelTex('MX COMPOUND', 'trophy cross · start'), []), S = MXC.start, sy = height(S.x, S.z);
+  useEffect(() => {
+    const m = new THREE.Matrix4(), c = new THREE.Color();
+    MXC.stakes.forEach((t, i) => { m.makeTranslation(t.x, height(t.x, t.z) + 0.5, t.z); stakes.current.setMatrixAt(i, m); stakes.current.setColorAt(i, c.set(t.orange ? '#f06a1c' : '#efece4')); });
+    stakes.current.instanceMatrix.needsUpdate = true; if (stakes.current.instanceColor) stakes.current.instanceColor.needsUpdate = true;
+  }, []);
+  return <FarGate path={MXC.main}>
+    {[MXC.main, MXC.mid].map((path, i) => <Ribbon key={i} path={path} half={5} tile={25} feather detail={{ grain: 0.45, bump: 0.8, macro: 0.15 }} lift={0.014} segs={8} heightFn={height} {...(REAL ? { material: dirtMat('dirt'), colorAt: mxSoil } : { makeTexture: looseTex })} />)}
+    <instancedMesh ref={stakes} args={[null, null, Math.max(1, MXC.stakes.length)]}><cylinderGeometry args={[0.04, 0.05, 1, 6]} /><meshStandardMaterial roughness={0.7} /></instancedMesh>
+    <group position={[S.x, sy, S.z]} rotation={[0, S.h, 0]}>
+      {[-6.5, 6.5].map(x => <mesh key={x} position={[x, 3, 0]} castShadow><boxGeometry args={[0.4, 6, 0.4]} /><meshStandardMaterial color="#b9bbbc" metalness={0.4} roughness={0.6} /></mesh>)}
+      <mesh position={[0, 5.6, 0]} castShadow><boxGeometry args={[13.4, 1.4, 0.4]} /><meshStandardMaterial map={arch} /></mesh>
+    </group>
+  </FarGate>;
+}
+
 /** the county's own roads and trails (ROADS, TRAILS, the circuit): each is one mesh that was drawn all the time, so a road 2 km away showed on the horizon. Same range as the highway pieces. */
 function FarGate({ path, children }) {
   const g = useRef(), { camera } = useThree(), tick = useRef(1);
@@ -986,6 +1006,7 @@ export default function CountyScene() {
     {TOWN.map((b, i) => <Storefront key={i} b={b} />)}
     <Proving />
     <Rallycross />
+    <MXCompound />
     <Sites />
     <Home />
     <ShopWorkEffects />

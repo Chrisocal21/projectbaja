@@ -55,6 +55,10 @@ memory (race-reference-images). No real brands, series or track names. Layout PR
   start lights under the gantry. Still to do: tarp on the gap face, concrete barrier lines, grid boxes painted on the asphalt.
 - **PG2. MX / trophy-cross compound** (cut into the hillside west of the HQ): one big loop with many crossing lines, tall berms,
   tabletops and step-ups, a whoop section, a water/mud pit, a perimeter road, pit buildings on the flat below.
+  **Built Nov 30 (PROPOSAL layout, worlds/mx.js; dev teleport key ;):** a 1.25 km loop graded into the hillside (cut and fill, 30%
+  grade cap): start arch on the flat, big climb with two step-ups, banked top turn, esses and a 2 m tabletop on the top bench, the big
+  downhill (30 m drop, rollers) into a mud pit, home straight with whoops, a 2.2 m finish table and a chicane; a 238 m mid line across
+  the slope (step-down, double). Orange/white course stakes on the bends. Still to do: perimeter road, pit buildings (with PG6).
 - **PG3. Buggy stomping grounds**: an open free-ride area of bowls, hills and sand between the courses, no fixed line.
 - **PG4. Stadium short course**: a tight dirt loop with jumps inside a ring of grandstands (the "X Games" arena feel).
 - **PG5. Hill climb**: a switchback road up the nearest real slope, half gravel and half paved, with drop-offs, guardrails, a start
