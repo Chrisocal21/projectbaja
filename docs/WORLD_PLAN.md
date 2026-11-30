@@ -60,6 +60,9 @@ memory (race-reference-images). No real brands, series or track names. Layout PR
   downhill (30 m drop, rollers) into a mud pit, home straight with whoops, a 2.2 m finish table and a chicane; a 238 m mid line across
   the slope (step-down, double). Orange/white course stakes on the bends. Still to do: perimeter road, pit buildings (with PG6).
 - **PG3. Buggy stomping grounds**: an open free-ride area of bowls, hills and sand between the courses, no fixed line.
+  **Built Nov 30 (PROPOSAL, worlds/stomp.js; dev teleport key '):** a 480 x 500 m oval of loose sand east of the PG flat, taking in the
+  real 14 m escarpment down to the lower flat and the rocky knobs on its north edge; a 5 m sand bowl, four sand hills (3-5.5 m), three
+  kickers launching off the escarpment edge, a 60 m spine and a mogul field. Rocks, cacti and trees cleared out; no roads inside.
 - **PG4. Stadium short course**: a tight dirt loop with jumps inside a ring of grandstands (the "X Games" arena feel).
 - **PG5. Hill climb**: a switchback road up the nearest real slope, half gravel and half paved, with drop-offs, guardrails, a start
   line and spectator spots on the rocks.

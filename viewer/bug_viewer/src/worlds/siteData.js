@@ -1,5 +1,6 @@
 // Solid obstacles, loot spots and "press E" targets for the story sites and the scenery scattered over Baja County.
 import { RXC } from './county.js';
+import { stompMask } from './stomp.js';
 import { SITES, toWorld, height, isRoad, baseHeight, surface, biomeMasks, SIZE, TOWN_D } from './county.js';
 import { LOT_CIRCLES, LOT_SPOTS } from '../lot/CarLot.jsx';
 import { LOOT_COLLIDERS } from '../game/loot.js';
@@ -98,6 +99,8 @@ for (let tries = 0; CACTI.length < 1700 && tries < 90000; tries++) {
   if (m.lake > 0.2 || m.dunes > 0.3 || m.pg > 0.6 || m.town > 0.5 || m.farm > 0.4 || keepOut(x, z, 1) || baseHeight(x, z) > 45 || slopeAt(x, z) > 0.4) continue;
   CACTI.push({ x, z, s: sc, ry: r() * 6, arms: r() < 0.6 });
 }
+// the stomping grounds (worlds/stomp.js) are open ground to drive anywhere: no rocks or cacti in them
+for (const list of [BOULDERS, CACTI]) for (let i = list.length - 1; i >= 0; i--) if (stompMask(list[i].x, list[i].z) > 0) list.splice(i, 1);
 // the valley's farmland is cleared ground: take the rocks and cacti out of it (after the scatter, so everything else stays put)
 for (const list of [BOULDERS, CACTI]) for (let i = list.length - 1; i >= 0; i--) if (onFarmland(list[i].x, list[i].z) || (REAL && inTown(list[i].x, list[i].z, 4))) list.splice(i, 1);   // and El Centro's streets, yards and school fields
 const scenery = [...BOULDERS.map(b => [b.x, b.z, b.s * 1.05, height(b.x, b.z) + b.s * 0.9]), ...CACTI.map(c => [c.x, c.z, 0.45 * c.s, height(c.x, c.z) + c.s * 2])];

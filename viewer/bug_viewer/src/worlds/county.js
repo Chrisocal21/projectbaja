@@ -24,6 +24,7 @@ import { buildRaceCourses } from './raceCourses.js';
 import { townStreets, MAIN_Z as MAIN_Z_EC } from './elCentro.js';
 import { layoutRallycross } from './rallycross.js';
 import { layoutMX } from './mx.js';
+import { stompHeight, stompSurface, STOMP } from './stomp.js';
 import { tableHeight, planFeatures, planRoadFeatures, planHighwayFeatures, buildField } from './offroadFeatures.js';
 const ringMetric = REAL ? () => 0 : ringMetric0;   // the real map has real mountains: no made-up rim
 export { DRIVE as DRIVE_BOUNDS };
@@ -279,6 +280,7 @@ function realBase(x, z, grade = true) {
   h += (REAL_FLAT.town - h) * m.town;
   h += (REAL_FLAT.pg - h) * m.pg;
   h += (REAL_FLAT.lake - h) * m.lake;
+  h += stompHeight(x, z);   // PG3: the stomping grounds' bowl, hills, kickers and spine (worlds/stomp.js)
   return grade && HW ? HW.blend(x, z, h) : h;
 }
 /** 0..1: how far below the local average the ground is (a wash: sand collects there) */
@@ -294,6 +296,7 @@ function baseSurface(x, z, soil = false) {
   if (REAL) { const hk = HW && HW.surfaceKey(x, z); if (hk && !(soil && hk !== 'asphalt')) return hk === 'dirt' ? SURFACES.hardpack : SURFACES[hk]; const w = BD.waterAt(x, z); if (w != null) return base(x, z) < w - 0.4 ? SURFACES.water : SURFACES.sand; }
   const own = groundOverride?.(x, z); if (own) return SURFACES[own];
   const m = masks(x, z), h = base(x, z), slope = Math.abs(base(x + 1, z) - h) + Math.abs(base(x, z + 1) - h);
+  if (REAL) { const st = stompSurface(x, z, slope); if (st) return SURFACES[st]; }
   if (x < -3800 && h < 0.05) return SURFACES.water;   // below sea level on the coast (the ocean plane is drawn in biomes/Biomes.jsx)
   if (m.bio > 0.3) { const bs = BIO.surface(x, z, slope, 1 - m.lake); if (bs) return SURFACES[bs]; }
   if (slope < 0.42) { const built = m.town > 0.2 || m.pg > 0.3 || m.farm > 0.3 || m.home > 0.3, sk = softKind({ x, z, wash: built ? 0 : washAt(x, z), dunes: m.dunes, lake: m.lake, built, home: Math.hypot(x, z) }); if (sk) return SURFACES[sk]; }   // silt beds and soft sand: they bog a slow car down (worlds/softGround.js, bogDown.js)
@@ -612,6 +615,7 @@ export const spawns = [
   { key: '[', code: 'BracketLeft', name: 'Mountain river ford', x: 1625, z: 2330, h: -Math.PI * 0.6 },
   { key: ']', code: 'BracketRight', name: 'Summit lookout', x: 2040, z: 2024, h: 3.9 },
   { key: ';', code: 'Semicolon', name: 'MX compound start', x: MXC.start.x, z: MXC.start.z, h: MXC.start.h },
+  ...(REAL ? [{ key: "'", code: 'Quote', name: 'Stomping grounds', x: STOMP.x - 150, z: STOMP.z, h: Math.PI / 2 }] : []),
   { key: ';', code: 'Semicolon', name: 'Scrubland (south, on Highway 9)', x: hwX(3300), z: 3300, h: 0 },   // on the highway's centre line
   { key: 'Bksl', code: 'Backslash', name: 'The coast (west strip)', x: -4300, z: 0, h: -Math.PI / 2 },   // PROPOSAL: region 3
   { key: "'", code: 'Quote', name: 'Dry lakebed (east strip)', x: 3900, z: 750, h: Math.PI / 2 },   // PROPOSAL: region 2
