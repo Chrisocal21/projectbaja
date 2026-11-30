@@ -48,6 +48,11 @@ memory (race-reference-images). No real brands, series or track names. Layout PR
 - **PG1. Rallycross crossover** (on the flat): the paved circuit stays; a dirt sector runs through its infield and crosses the
   asphalt at grade twice, with a joker loop, a gap jump (tarp on the face), a start grid under a light gantry, tire walls, concrete
   barrier lines and red/white kerbs where dirt meets asphalt.
+  **Built Nov 30 (PROPOSAL layout, worlds/rallycross.js):** a 1.15 km dirt line leaves the start straight, loops the east flats
+  (rollers, a banked hairpin), crosses the circuit into the infield (gap jump with a chicken line on the right), crosses out to the
+  back flats (tabletop, 140 m joker cut) and back in, and rejoins the asphalt 15 m before the line; three at-grade crossings that
+  follow the circuit's banking. 212 tire-wall stacks (every 4th painted white) and apex stacks, all solid; a joker sign; five red
+  start lights under the gantry. Still to do: tarp on the gap face, concrete barrier lines, grid boxes painted on the asphalt.
 - **PG2. MX / trophy-cross compound** (cut into the hillside west of the HQ): one big loop with many crossing lines, tall berms,
   tabletops and step-ups, a whoop section, a water/mud pit, a perimeter road, pit buildings on the flat below.
 - **PG3. Buggy stomping grounds**: an open free-ride area of bowls, hills and sand between the courses, no fixed line.

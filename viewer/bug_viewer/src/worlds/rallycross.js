@@ -1,0 +1,95 @@
+// PG1 (PROPOSAL, Nov 30; Chris: "rally cross circuit crossover ... X Games rallycross plus circuit plus off-road"): the rallycross course at the
+// Proving Grounds. A lap starts on the circuit's start straight (asphalt), leaves it for a dirt loop on the east flats, crosses the circuit at grade
+// into the infield (gap jump), crosses it again out to the back flats (rollers, a tabletop, the joker), crosses back into the infield and rejoins the
+// asphalt just before the start line. Layout and names are proposals until Chris has seen them. Pure: county.js paints it and places the props.
+import { makePath, smooth } from './kit.js';
+import { tableHeight, tableLengths } from './offroadFeatures.js';
+
+/** the dirt line: leaves the circuit 100 m after the start line and rejoins it 15 m before it (world metres) */
+export const RX_LINE_CTRL = [
+  [1898, -1665], [1925, -1666], [1960, -1672], [2000, -1678], [2045, -1674], [2082, -1655], [2104, -1620], [2110, -1582], [2100, -1550],
+  [2075, -1532], [2045, -1535], [2020, -1548], [2003, -1556], [1980, -1563], [1950, -1567], [1930, -1568], [1900, -1568], [1865, -1566],
+  [1830, -1560], [1800, -1548], [1782, -1528], [1774, -1505], [1771, -1485], [1771, -1462], [1764, -1438], [1745, -1416], [1718, -1410],
+  [1690, -1412], [1668, -1428], [1660, -1452], [1672, -1478], [1690, -1494], [1706, -1502], [1716, -1520], [1718, -1550], [1720, -1585],
+  [1728, -1620], [1742, -1648], [1762, -1662], [1785, -1665],
+];
+/** the joker: a tight inside cut across the back flats, taken once a race (leaves the line after the second crossing, rejoins before the third) */
+export const RX_JOKER_CTRL = [[1771, -1478], [1769, -1462], [1752, -1452], [1725, -1451], [1700, -1456], [1684, -1466], [1681, -1481], [1690, -1494]];
+
+export const RX = { core: 6, shoulder: 6 };
+const GAP_H = 1.8, GAP_UP = 12;
+/** the gap jump along the line, u metres from the lip: a kicker, a 5 m gap, a landing deck and a long down ramp (faces no steeper than 0.68) */
+export function gapJump(u) {
+  if (u < -GAP_UP || u > 29) return 0;
+  if (u <= 0) { const t = (u + GAP_UP) / GAP_UP; return GAP_H * t * t; }
+  if (u <= 4) return GAP_H * (1 - smooth(0, 4, u));
+  if (u <= 9) return 0;
+  if (u <= 13) return GAP_H * smooth(9, 13, u);
+  if (u <= 15) return GAP_H;
+  return GAP_H * (1 - smooth(15, 29, u));
+}
+/** the gap spans the left 8 m of the track; the right edge is a flat chicken line round it */
+export const gapLane = d => 1 - smooth(2, 4, d);
+/** three rollers on the east straight */
+export const rollers = u => (u > 0 && u < 30 ? 0.5 * (0.5 - 0.5 * Math.cos((2 * Math.PI * u) / 10)) : 0);
+const TAB_H = 1.4, TAB = tableLengths(TAB_H);
+
+const nearestS = (path, x, z) => { let b = Infinity, s = 0; for (const p of path.pts) { const d = Math.hypot(p.x - x, p.z - z); if (d < b) { b = d; s = p.s; } } return s; };
+const clampK = (v, a) => Math.max(-a, Math.min(a, v));
+
+/**
+ * Lays the course out against the circuit. `circuit` is the circuit path, `PG_H` its level, `ground(x, z)` the ground before the course,
+ * `clear(x, z)` false where props must not stand (roads, pads, buildings). Every point of both paths gets:
+ *   c: nearest circuit point, dc: signed offset from the circuit's centre line, nd: how the course's sideways runs along the circuit's,
+ *   tl: the circuit's banking there, feat: the jump / roller height at that point.
+ */
+export function layoutRallycross({ circuit, PG_H, ground, clear }) {
+  const line = makePath(RX_LINE_CTRL, false), joker = makePath(RX_JOKER_CTRL, false);
+  const sLip = nearestS(line, 1930, -1568), sRoll = nearestS(line, 1985, -1676), sTab = nearestS(line, 1718, -1410) - (TAB.up + TAB.top / 2);
+  for (const path of [line, joker]) for (const p of path.pts) {
+    let best = Infinity, c = null;
+    for (const q of circuit.pts) { const d = (q.x - p.x) ** 2 + (q.z - p.z) ** 2; if (d < best) { best = d; c = q; } }
+    p.cd = Math.sqrt(best); p.dc = (p.x - c.x) * c.tz - (p.z - c.z) * c.tx; p.nd = p.tz * c.tz + p.tx * c.tx;
+    p.tl = clampK(-c.k * 14, 0.12); p.away = smooth(20, 34, p.cd);
+    p.gap = path === line ? gapJump(p.s - sLip) : 0;
+    p.lump = path === line ? rollers(p.s - sRoll) + tableHeight(TAB_H, p.s - sTab) : 0;
+  }
+  /** the circuit's own painted height at the course's centre (its banking, then its soft edge), so the crossings meet it without a step */
+  const wC = p => (Math.abs(p.dc) <= 10 ? 1 : 1 - smooth(10, 17, Math.abs(p.dc)));
+  const paintOpts = {
+    core: RX.core, shoulder: RX.shoulder,
+    centerH: p => { const w = wC(p); return (PG_H + p.tl * p.dc) * w + ground(p.x, p.z) * (1 - w); },
+    tilt: p => p.tl * p.nd * wC(p) + clampK(-p.k * 16, 0.2) * p.away,
+    extra: (p, d) => (p.gap * gapLane(d) + p.lump) * p.away,
+    classify: (ad, p, d) => {
+      if (p.cd < 32) { const a = Math.abs(p.dc + d * p.nd); if (a <= 6.5) return 'asphalt'; if (a <= 7.5) return 'curb'; if (a <= 9.4) return 'concrete'; }
+      return ad <= 4.5 ? 'dirt' : 'looseDirt';
+    },
+  };
+  /** the ribbon is not drawn where the circuit's own asphalt ribbon is */
+  const onCircuit = p => p.cd < 9.5 + 6 * Math.abs(p.nd);
+
+  // tire walls on the outside of every bend tighter than 55 m, and a stack of tires at the apex of each hairpin
+  const all = [...line.pts, ...joker.pts], tires = [], apex = [];
+  const free = (x, z, gap) => {
+    for (const q of all) if (Math.abs(q.x - x) < gap && Math.abs(q.z - z) < gap && Math.hypot(q.x - x, q.z - z) < gap) return false;
+    for (const q of circuit.pts) if (Math.abs(q.x - x) < 19 && Math.abs(q.z - z) < 19 && Math.hypot(q.x - x, q.z - z) < 19) return false;
+    return clear(x, z);
+  };
+  const near = (list, x, z, r) => list.some(t => Math.abs(t.x - x) < r && Math.abs(t.z - z) < r);
+  for (const path of [line, joker]) {
+    const pts = path.pts;
+    for (let i = 0; i < pts.length; i += 2) {
+      const p = pts[i]; if (Math.abs(p.k) < 1 / 55 || p.cd < 22) continue;
+      const d = -Math.sign(p.k) * 10.5, x = p.x + p.tz * d, z = p.z - p.tx * d;
+      if (!near(tires, x, z, 0.8) && free(x, z, 10)) tires.push({ x, z, paint: tires.length % 4 === 0 });
+    }
+    for (let i = 6; i < pts.length - 6; i++) {
+      const p = pts[i], k = Math.abs(p.k); if (k < 1 / 22 || p.cd < 22) continue;
+      if (k < Math.abs(pts[i - 6].k) || k < Math.abs(pts[i + 6].k)) continue;
+      const d = Math.sign(p.k) * 7.4, x = p.x + p.tz * d, z = p.z - p.tx * d;
+      if (!near(apex, x, z, 12) && free(x, z, 6.9)) apex.push({ x, z });
+    }
+  }
+  return { line, joker, paintOpts, onCircuit, tires, apex, sLip, sTab, jokerSign: { x: 1784, z: -1458, ry: Math.PI } };
+}

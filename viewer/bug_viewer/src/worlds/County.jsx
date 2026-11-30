@@ -8,7 +8,7 @@ import { SCENERY_WRECKS } from '../game/roadsideLoot.js';
 import { HM_SIZE, TERRAIN, REAL } from './world.js';
 import { WaterSheet } from './Border.jsx';
 import { border, SEA_Y } from './border.js';   // (old-square effects keep the old size: the macro colour map and the scatter)
-import { SIZE, HALF, height, surface, isRoad, onCore, baseHeight, biomeMasks, washAt, reliefAt, badlandReliefAt, ROADS, TRAILS, ROAD_HALF, propertyDrives, driveWidth, SIGNS, SITES, circuit, pitLane, dirtStrip, offroad, startLine, toWorld, highways, junctions, pavedRoadAt, SURFACES, soilAt, waterDepthAt } from './county.js';
+import { SIZE, HALF, height, surface, isRoad, onCore, baseHeight, biomeMasks, washAt, reliefAt, badlandReliefAt, ROADS, TRAILS, ROAD_HALF, propertyDrives, driveWidth, SIGNS, SITES, circuit, pitLane, dirtStrip, offroad, startLine, RXC, toWorld, highways, junctions, pavedRoadAt, SURFACES, soilAt, waterDepthAt } from './county.js';
 import { bareSoilKey, packed, fordWet } from './dirtLook.js';
 import { dirtRoadTex, gravelRoadTex, dirtRoadMaterial, ROAD_WET } from './dirtRoad.js';
 import { applyGroundDetail } from './groundDetail.js';
@@ -877,6 +877,8 @@ function Proving() {
     <group position={[sf.x, sy, sf.z]} rotation={[0, sf.h, 0]}>
       {[-8, 8].map(x => <mesh key={x} position={[x, 3.5, 0]} castShadow><boxGeometry args={[0.5, 7, 0.5]} /><meshStandardMaterial color="#b9bbbc" metalness={0.4} roughness={0.6} /></mesh>)}
       <mesh position={[0, 7, 0]} castShadow><boxGeometry args={[17, 1.6, 0.6]} /><meshStandardMaterial map={gantry} /></mesh>
+      <mesh position={[0, 5.75, 0]} castShadow><boxGeometry args={[4.6, 0.8, 0.5]} /><meshStandardMaterial color="#151617" roughness={0.7} /></mesh>
+      {[-1.8, -0.9, 0, 0.9, 1.8].map(x => [-0.27, 0.27].map(z => <mesh key={x + '/' + z} position={[x, 5.75, z]}><sphereGeometry args={[0.24, 12, 8]} /><meshStandardMaterial color="#3a0806" emissive="#ff2a12" emissiveIntensity={0.6} /></mesh>))}
     </group>
     <mesh position={[pit.x, height(pit.x, pit.z) + 3, pit.z - 18]} castShadow receiveShadow><boxGeometry args={[150, 6, 12]} /><meshStandardMaterial color="#b9b6ad" roughness={0.9} /></mesh>
     {[0, 1, 2, 3].map(i => <mesh key={i} position={[sf.x, height(sf.x, sf.z + 27) + 0.7 + i * 1.1, sf.z + 27 + i * 2.2]} castShadow receiveShadow><boxGeometry args={[60, 1.4, 4]} /><meshStandardMaterial color={['#6e7e86', '#8c9aa1'][i % 2]} roughness={0.9} /></mesh>)}
@@ -889,6 +891,36 @@ function Proving() {
       <pointLight position={[0, 4, -10]} intensity={18} distance={12} decay={1.6} color="#e8eadc" />
     </group>
   </>;
+}
+
+// ---------------- PG1: the rallycross course (worlds/rallycross.js): its dirt, tire walls, apex stacks and the joker sign ----------------
+/** n tires stacked flat, as one geometry (outer radius 0.42 m, 0.27 m apart) */
+function tireStack(n, y0 = 0) {
+  const parts = []; for (let i = 0; i < n; i++) { const g = new THREE.TorusGeometry(0.29, 0.13, 7, 14); g.rotateX(Math.PI / 2); g.translate(0, y0 + 0.13 + i * 0.27, 0); parts.push(g); }
+  return mergeGeometries(parts);
+}
+function TireSet({ list, n, y0 = 0, color }) {
+  const ref = useRef(), geo = useMemo(() => tireStack(n, y0), [n, y0]);
+  useEffect(() => {
+    const m = new THREE.Matrix4(), c = new THREE.Color();
+    list.forEach((t, i) => { m.makeTranslation(t.x, height(t.x, t.z), t.z); ref.current.setMatrixAt(i, m); ref.current.setColorAt(i, c.set(color(t))); });
+    ref.current.instanceMatrix.needsUpdate = true; if (ref.current.instanceColor) ref.current.instanceColor.needsUpdate = true;
+  }, [list, color]);
+  return <instancedMesh ref={ref} args={[geo, null, Math.max(1, list.length)]} castShadow receiveShadow><meshStandardMaterial roughness={0.92} /></instancedMesh>;
+}
+const black = () => '#1c1d1e', topPaint = t => (t.paint ? '#e9e6de' : '#1c1d1e'), apexPaint = () => '#c49a5c';
+function Rallycross() {
+  const joker = useMemo(() => labelTex('JOKER', 'once a race'), []), S = RXC.jokerSign, sy = height(S.x, S.z);
+  return <FarGate path={RXC.line}>
+    {[RXC.line, RXC.joker].map((path, i) => <Ribbon key={i} path={path} half={6} tile={25} makeTexture={dirtTex} feather detail={{ grain: 0.45, bump: 0.8, macro: 0.15 }} lift={0.014} segs={8} heightFn={height} hide={RXC.onCircuit} {...(REAL ? { material: dirtMat("dirt"), colorAt: roadSoil } : {})} />)}
+    <TireSet list={RXC.tires} n={2} color={black} />
+    <TireSet list={RXC.tires} n={1} y0={0.54} color={topPaint} />
+    <TireSet list={RXC.apex} n={5} color={apexPaint} />
+    <group position={[S.x, sy, S.z]} rotation={[0, S.ry, 0]}>
+      {[-1.4, 1.4].map(x => <mesh key={x} position={[x, 1.2, 0]} castShadow><boxGeometry args={[0.12, 2.4, 0.12]} /><meshStandardMaterial color="#8a8d8f" metalness={0.4} roughness={0.6} /></mesh>)}
+      <mesh position={[0, 2.2, 0.08]}><planeGeometry args={[3.2, 1.6]} /><meshStandardMaterial map={joker} side={THREE.DoubleSide} /></mesh>
+    </group>
+  </FarGate>;
 }
 
 /** the county's own roads and trails (ROADS, TRAILS, the circuit): each is one mesh that was drawn all the time, so a road 2 km away showed on the horizon. Same range as the highway pieces. */
@@ -953,6 +985,7 @@ export default function CountyScene() {
     {REAL && <ElCentro />}
     {TOWN.map((b, i) => <Storefront key={i} b={b} />)}
     <Proving />
+    <Rallycross />
     <Sites />
     <Home />
     <ShopWorkEffects />

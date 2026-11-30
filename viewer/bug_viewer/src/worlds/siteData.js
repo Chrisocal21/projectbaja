@@ -1,4 +1,5 @@
 // Solid obstacles, loot spots and "press E" targets for the story sites and the scenery scattered over Baja County.
+import { RXC } from './county.js';
 import { SITES, toWorld, height, isRoad, baseHeight, surface, biomeMasks, SIZE, TOWN_D } from './county.js';
 import { LOT_CIRCLES, LOT_SPOTS } from '../lot/CarLot.jsx';
 import { LOOT_COLLIDERS } from '../game/loot.js';
@@ -114,7 +115,9 @@ export const TOWN = [
 for (const t of TOWN) { const s = { x: t.x, z: t.z, rot: t.rot }, w = t.w / 2, d = t.d / 2; solid.push(...wall(s, [-w, -d], [w, -d]), ...wall(s, [-w, d], [w, d]), ...wall(s, [-w, -d], [-w, d]), ...wall(s, [w, -d], [w, d])); }
 
 /** [x, z, radius, top] circles the car and the walker collide with */
-export const OBSTACLES = [...solid, ...scenery, ...TREE_COLLIDERS];
+// the rallycross tire walls and apex stacks (worlds/rallycross.js): a stack of three tires stands 0.8 m, an apex stack of five 1.3 m
+const rxTires = [...RXC.tires.map(t => [t.x, t.z, 0.42, height(t.x, t.z) + 0.8]), ...RXC.apex.map(t => [t.x, t.z, 0.42, height(t.x, t.z) + 1.3])];
+export const OBSTACLES = [...solid, ...scenery, ...TREE_COLLIDERS, ...rxTires];
 
 // ---- things you can walk / drive up to and press E on. car: usable from the driver's seat; face: must be looking at it ----
 const T = (id, s, lx, lz, rad, opt = {}) => { const [x, z] = toWorld(s, lx, lz); return { id, x, z, r: rad, face: true, car: false, ...opt }; };

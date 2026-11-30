@@ -22,6 +22,7 @@ import { buildShops } from './shopSites.js';
 import { REAL_PLACES, projectPlace } from '../game/realPlaces.js';
 import { buildRaceCourses } from './raceCourses.js';
 import { townStreets, MAIN_Z as MAIN_Z_EC } from './elCentro.js';
+import { layoutRallycross } from './rallycross.js';
 import { tableHeight, planFeatures, planRoadFeatures, planHighwayFeatures, buildField } from './offroadFeatures.js';
 const ringMetric = REAL ? () => 0 : ringMetric0;   // the real map has real mountains: no made-up rim
 export { DRIVE as DRIVE_BOUNDS };
@@ -479,6 +480,11 @@ R.paint(offroad, { core: 5, shoulder: 8,
   tilt: p => clampK(-p.k * 20, 0.3),
   extra: (p, d) => 0.10 * Math.sin(p.s * 0.85) * Math.sin(d * 1.3 + 1) * win(p.s / T, 0.72, 0.82),
   classify: (ad, p) => { const f = p.s / T; return win(f, 0.72, 0.82, 0.004) > 0.5 ? SID.rock : win(f, 0.88, 0.96, 0.004) > 0.5 ? SID.mud : SID.looseDirt; } });
+// PG1 (PROPOSAL, Nov 30): the rallycross crossover, worlds/rallycross.js. Props are placed before it is painted (its own shoulders count as road).
+const rxGround = REAL ? (x, z) => realBase(x, z, false) : base;
+/** the rallycross course: { line, joker, tires, apex, jokerSign, onCircuit } */
+export const RXC = layoutRallycross({ circuit, PG_H, ground: rxGround, clear: (x, z) => !R.isRoad(x, z) && !(REAL && HW.isNear(x, z, 6)) });
+for (const path of [RXC.line, RXC.joker]) R.paint(path, { ...RXC.paintOpts, classify: (ad, p, d) => SID[RXC.paintOpts.classify(ad, p, d)] });
 // Paint paved lanes last so tracks and test trails cannot replace their height or surface.
 for (const r of ROADS.filter(r => r.kind === 'street' || r.kind === 'highway')) R.paint(r.path, { ...ROAD_STYLE[r.kind], centerH: p => p.hs });
 export const startLine = { x: -200 + PG_OFF[0], z: -285 + PG_OFF[1], h: Math.PI / 2 };

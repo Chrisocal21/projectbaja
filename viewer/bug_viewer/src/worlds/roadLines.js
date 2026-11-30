@@ -1,5 +1,5 @@
 // Every road, track and drive in the county as one list, for the things that must keep clear of them (the farmland, build sites).
-import { ROADS, TRAILS, circuit, pitLane, dirtStrip, offroad, propertyDrives, highways, junctions } from './county.js';
+import { ROADS, TRAILS, circuit, pitLane, dirtStrip, offroad, propertyDrives, highways, junctions, RXC } from './county.js';
 import { makeRoadIndex } from './farmRoads.js';
 
 const ROADS_HALF = { highway: 5.5, street: 5, gravel: 4, dirt: 3.2 };   // PROPOSAL half widths for the hand-built roads
@@ -10,6 +10,7 @@ export function roadLines() {
   (highways()?.roads || []).forEach(r => add(r.pts, r.style.half, r.kind === 'dirt', r.name || r.kind));
   TRAILS.forEach(t => add(t.path.pts, 3.3, true, t.kind + ' trail'));
   add(circuit.pts, 7.5, false, 'circuit'); add(pitLane.pts, 4.6, false, 'pit lane'); add(dirtStrip.pts, 4.6, true, 'dirt strip'); add(offroad.pts, 5, true, 'off-road track');
+  add(RXC.line.pts, 6, true, 'rallycross'); add(RXC.joker.pts, 6, true, 'rallycross joker');
   propertyDrives.forEach(d => add(d.pts, d.core, d.material === 'dirt', 'property drive'));
   (junctions()?.roadside?.sites || []).forEach(s => s.drive && add(s.drive.pts, 4.5, s.drive.material !== 'asphalt', 'roadside drive'));
   return out;
