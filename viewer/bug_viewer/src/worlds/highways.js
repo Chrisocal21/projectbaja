@@ -141,9 +141,12 @@ export function makeHighways(roads, ground, { avoid = [], water = () => null, le
     const base = r.kind !== 'ramp' && /^I-\d+$/.test(r.name) ? HW_STYLE.freeway : HW_STYLE[r.kind] || HW_STYLE.secondary;
     const st = r.width ? { ...base, ...r.width } : base;   // a road may set its own width (El Centro's Main St: parking lanes)
     let ctrl = r.pts;
-    for (let pass = 0; pass < 2; pass++) ctrl = r.kind === 'ramp' ? soften(ctrl, 12, 1) : (r.kind === 'dirt' ? pushOutPoints : pushOut)(soften(ctrl, 40, (pass ? 2 : 4) + (r.kind === 'dirt' && !r.course ? 2 : 0)), avoid);   // paved: one smooth arc per bypass
+    // (a town street skips this: it stays dead straight on its grid, not bent round obstacles)
+    for (let pass = 0; pass < 2 && !r.town; pass++) ctrl = r.kind === 'ramp' ? soften(ctrl, 12, 1) : (r.kind === 'dirt' ? pushOutPoints : pushOut)(soften(ctrl, 40, (pass ? 2 : 4) + (r.kind === 'dirt' && !r.course ? 2 : 0)), avoid);   // paved: one smooth arc per bypass
     if (ctrl.length < 2) continue;
-    const path = makePath(ctrl, false, STEP), p = path.pts, n = p.length; if (n < 3) continue;
+    const path = makePath(ctrl, false, STEP), p = path.pts;
+    if (r.town) { const e = ctrl[ctrl.length - 1], last = p[p.length - 1], gap = Math.hypot(e[0] - last.x, e[1] - last.z); if (gap > 0.05) { p.push({ ...last, x: e[0], z: e[1], s: last.s + gap }); path.total += gap; } }   // the sampling stops short of the far end: a town street reaches its corner
+    const n = p.length; if (n < 3) continue;
     if (r.kind === 'ramp') {   // the smoothed highways drift from the raw lines: pull each end onto the road it joins, easing the shift out over 60 m
       for (const [end, dir] of [[0, 1], [n - 1, -1]]) {
         const e = p[end]; let bd = 30, bx = 0, bz = 0;
@@ -194,7 +197,7 @@ export function makeHighways(roads, ground, { avoid = [], water = () => null, le
          for (let i = 0; i < n; i++) h[i] = t0 + (t1 - t0) * smooth(0, 1, i / (n - 1)); }   // too steep to be a ramp here: leave it out
       else continue;   // does not join two roads (one was dropped or bent away)
     }
-    if (r.kind !== 'ramp' && !r.pavedEnds && !r.joins) {   // the source lines sometimes stop just short of an existing road
+    if (r.kind !== 'ramp' && !r.pavedEnds && !r.joins && !r.town) {   // the source lines sometimes stop just short of an existing road (a town grid's corners already meet)
       for (const [end, dir] of [[0, 1], [n - 1, -1]]) {
         let nearest = null, best = 65;
         const tip = p[end], inner = p[end + dir], ox = tip.x - inner.x, oz = tip.z - inner.z, olen = Math.hypot(ox, oz) || 1;
@@ -241,7 +244,7 @@ export function makeHighways(roads, ground, { avoid = [], water = () => null, le
   // construction order must not decide whether the last few metres exist.
   // Join an approaching paved end to the nearest point ON a through segment.
   for (const road of list) {
-    if (road.kind === 'dirt' || road.kind === 'ramp') continue;
+    if (road.kind === 'dirt' || road.kind === 'ramp' || road.town) continue;   // a town grid's corners already meet
     for (const [end, dir] of [[0, 1], [road.pts.length - 1, -1]]) {
       const tip = road.pts[end], inner = road.pts[end + dir];
       const ox = tip.x - inner.x, oz = tip.z - inner.z, olen = Math.hypot(ox, oz) || 1;
