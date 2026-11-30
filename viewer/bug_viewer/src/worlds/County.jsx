@@ -1052,7 +1052,7 @@ function StompSigns() {
     post: new THREE.MeshStandardMaterial({ color: '#6d6a64', roughness: 0.8 }),
     tex: MAP_STOMPS.map(a => { const m = Math.max(50, Math.round((Math.hypot(a.sign[0] - a.x, a.sign[1] - a.z) - 200) / 50) * 50); return tex(1024, 256, (g, w, h) => {
       g.fillStyle = '#1d2a2f'; g.fillRect(0, 0, w, h); g.fillStyle = '#f2c14e'; g.fillRect(0, 0, w, 14); g.fillRect(0, h - 14, w, 14);
-      g.fillStyle = '#fff'; g.font = 'bold 92px sans-serif'; g.textAlign = 'center'; g.fillText('STOMPING GROUNDS', w / 2, 125); g.fillStyle = '#9fc0c8'; g.font = '46px sans-serif'; g.fillText(`${m} m straight on · open sand`, w / 2, 200);
+      g.fillStyle = '#fff'; g.font = 'bold 80px sans-serif'; g.textAlign = 'center'; g.fillText('STOMPING GROUNDS', w / 2, 125); g.fillStyle = '#9fc0c8'; g.font = '46px sans-serif'; g.fillText(`${m} m straight on · open sand`, w / 2, 200);
     }); }),
   }), []);
   return MAP_STOMPS.map((a, i) => {
