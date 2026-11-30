@@ -12,7 +12,9 @@ test('the instrument cluster shows real wear readings and warning states', () =>
     { label: 'TEMP', frac: .8, note: '118°C', level: 'warn' },
     { label: 'TIRES', frac: .2, note: '1 FLAT · 22 PSI', level: 'bad' },
   ] });
-  assert.match(h, /dg-health-item warn/);
-  assert.match(h, /dg-health-item bad/);
+  assert.match(h, /dg-hi warn/);
+  assert.match(h, /dg-hi bad/);
+  // compact: icons only, no words on the tiles or the fuel bar (the phone's Vehicle app has them)
+  assert.doesNotMatch(h.replace(/<[^>]*>/g, ' '), /TEMP|TIRES|FUEL|PSI/);
   assert.match(h, /TIRES: 1 FLAT · 22 PSI/);
 });

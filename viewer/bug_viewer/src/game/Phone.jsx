@@ -25,6 +25,10 @@ import { coordText, postedFeed } from './photologic.js';
 import { compassPoint } from './compass.js';
 import { InventoryBody } from './ui.jsx';
 import { callTow, towNow } from './tow.js';
+import { vehicleReport } from './condition.js';
+import { HUD_ICON } from './driveHud.js';
+import { FRESH, CORNERS } from '../wear.js';
+import { tankOf, startFuel, gaugeWord } from '../rules/fuel.js';
 
 const SOON = { web: 'Browse the internet (parts, cars, news)', bank: 'Money: bills, sales, balance history', texts: 'Messages from suppliers and clients', contacts: 'Who you know in town', jobs: 'Odd jobs and orders', story: 'Story log: letters, photos, notes', camera: 'Take photos for the wall', music: 'Radio and music', weather: 'Weather and time', orders: 'Order parts, watch the delivery on the map', cars: 'Cars for sale' };
 const ICONS = {
@@ -34,13 +38,13 @@ const ICONS = {
   texts: 'M4 5h16v11H9l-5 4V5z', contacts: 'M12 4a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM4 20c1-4 4-6 8-6s7 2 8 6', jobs: 'M4 8h16v11H4zM9 8V5h6v3', story: 'M6 3h9l4 4v14H6zM14 3v5h5M9 12h7M9 16h7',
   inv: 'M5 8h14l-1 12H6zM9 8V6a3 3 0 0 1 6 0v2',
   camera: 'M4 8h4l2-3h4l2 3h4v11H4zM12 11a3 3 0 1 0 0 6 3 3 0 0 0 0-6z', music: 'M9 18V6l10-2v12M9 18a3 3 0 1 1-3-3 3 3 0 0 1 3 3zM19 16a3 3 0 1 1-3-3 3 3 0 0 1 3 3z', weather: 'M7 18a4 4 0 0 1 0-8 5 5 0 0 1 9.5-1A4.5 4.5 0 0 1 17 18z',
-  orders: 'M3 6h3l2 10h10l2-7H7', tow: 'M2 16V9h9v7M11 12h5l3 3v1M2 16h17M6 19a1.5 1.5 0 1 0 .01 0M15 19a1.5 1.5 0 1 0 .01 0', cars: 'M4 15v-3l2-5h12l2 5v3M4 15h16M7 18v2M17 18v2M7 12h10', explorer: 'M12 21s-6-5.5-6-10a6 6 0 0 1 12 0c0 4.500-6 10-6 10zM12 8.500a2.500 2.500 0 1 0 0 5 2.500 2.500 0 0 0 0-5z', admin: 'M14.7 6.3a4 4 0 0 0-5.4 5.4L4 17l3 3 5.3-5.3a4 4 0 0 0 5.4-5.4l-2.5 2.5-2.2-.7-.7-2.2z', save: 'M5 4h12l2 2v14H5zM8 4v5h7V4M8 20v-6h8v6', index: 'M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3zM9 8h6', upgrades: 'M12 20V6M6 12l6-6 6 6', fly: 'M3 13l8-2 4-7 2 1-2 7 6 3v2l-7-1-3 4-2-1 1-5-7 1z', power: 'M12 3v8M6.5 6.5a8 8 0 1 0 11 0', full: 'M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5',
+  orders: 'M3 6h3l2 10h10l2-7H7', tow: 'M2 16V9h9v7M11 12h5l3 3v1M2 16h17M6 19a1.5 1.5 0 1 0 .01 0M15 19a1.5 1.5 0 1 0 .01 0', cars: 'M4 15v-3l2-5h12l2 5v3M4 15h16M7 18v2M17 18v2M7 12h10', vehicle: 'M3 17a9 9 0 1 1 18 0M12 17l4.5-5M3 17h18', explorer: 'M12 21s-6-5.5-6-10a6 6 0 0 1 12 0c0 4.500-6 10-6 10zM12 8.500a2.500 2.500 0 1 0 0 5 2.500 2.500 0 0 0 0-5z', admin: 'M14.7 6.3a4 4 0 0 0-5.4 5.4L4 17l3 3 5.3-5.3a4 4 0 0 0 5.4-5.4l-2.5 2.5-2.2-.7-.7-2.2z', save: 'M5 4h12l2 2v14H5zM8 4v5h7V4M8 20v-6h8v6', index: 'M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3zM9 8h6', upgrades: 'M12 20V6M6 12l6-6 6 6', fly: 'M3 13l8-2 4-7 2 1-2 7 6 3v2l-7-1-3 4-2-1 1-5-7 1z', power: 'M12 3v8M6.5 6.5a8 8 0 1 0 11 0', full: 'M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5',
 };
 const Ico = ({ d }) => <svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d={d} /></svg>;
 
 export function PhonePanel({ start, onResume, onSettings, onWiki, onUpgrades, onMap, onExit, onFly, onTeleport, teleports, fullscreen, onFullscreen, canMap }) {
   useGame();
-  const [contactsView, setContactsView] = useState(false), [explorerView, setExplorerView] = useState(false), [soon, setSoon] = useState(null), [saveView, setSaveView] = useState(false), [story, setStory] = useState(null), [jobsView, setJobsView] = useState(false), [bankView, setBankView] = useState(false), [netView, setNetView] = useState(false), [ordersView, setOrdersView] = useState(false), [wxView, setWxView] = useState(false), [carsView, setCarsView] = useState(false), [camView, setCamView] = useState(false), [adminView, setAdminView] = useState(false), [invView, setInvView] = useState(start === 'inv');   // story: null | 'list' | 'letter'
+  const [contactsView, setContactsView] = useState(false), [explorerView, setExplorerView] = useState(false), [soon, setSoon] = useState(null), [saveView, setSaveView] = useState(false), [story, setStory] = useState(null), [jobsView, setJobsView] = useState(false), [bankView, setBankView] = useState(false), [netView, setNetView] = useState(false), [ordersView, setOrdersView] = useState(false), [wxView, setWxView] = useState(false), [carsView, setCarsView] = useState(false), [camView, setCamView] = useState(false), [adminView, setAdminView] = useState(false), [carView, setCarView] = useState(false), [invView, setInvView] = useState(start === 'inv');   // story: null | 'list' | 'letter'
   const real = (key, label, fn, sub) => ({ key, label, fn, sub });
   const apps = [
     ...(game.onFoot ? [real('inv', 'Inventory', () => setInvView(true), 'Tab')] : []),
@@ -48,12 +52,12 @@ export function PhonePanel({ start, onResume, onSettings, onWiki, onUpgrades, on
     real('web', 'Internet', () => setNetView(true)), real('bank', `$${game.cash}`, () => setBankView(true)),
     real('save', 'Save', () => setSaveView(true)), real('settings', 'Settings', onSettings), real('admin', 'Admin', () => setAdminView(true), 'test tool'), real('index', 'Index', onWiki, 'I'), real('explorer', 'Explorer', () => setExplorerView(true)),
     ...(game.onFoot ? [real('upgrades', 'Upgrades', onUpgrades, 'U')] : []),
-    { key: 'texts', label: 'Texts', soon: true }, real('jobs', 'Jobs', () => setJobsView(true)), real('orders', 'Orders', () => setOrdersView(true)), real('cars', 'Car sales', () => setCarsView(true)),
+    { key: 'texts', label: 'Texts', soon: true }, real('jobs', 'Jobs', () => setJobsView(true)), real('orders', 'Orders', () => setOrdersView(true)), real('cars', 'Car sales', () => setCarsView(true)), real('vehicle', 'Vehicle', () => setCarView(true), 'condition'),
     real('contacts', 'Contacts', () => setContactsView(true)), real('story', 'Story log', () => setStory('list')), real('camera', 'Camera', () => setCamView(true)), { key: 'music', label: 'Radio', soon: true }, real('weather', 'Weather', () => setWxView(true)),
     real('fly', game.flyMode ? 'Stop flying' : 'Fly', onFly),
     real('full', fullscreen ? 'Exit full' : 'Fullscreen', onFullscreen), real('power', 'Exit', onExit, 'to title'),
   ];
-  const SECTIONS = [['Garage', ['inv', 'orders', 'web', 'jobs', 'cars', 'upgrades']], ['Town', ['map', 'weather', 'bank', 'story', 'camera', 'texts', 'contacts', 'music']], ['Phone', ['index', 'explorer', 'settings', 'save', 'full', 'fly', 'admin', 'power']]];
+  const SECTIONS = [['Garage', ['vehicle', 'inv', 'orders', 'web', 'jobs', 'cars', 'upgrades']], ['Town', ['map', 'weather', 'bank', 'story', 'camera', 'texts', 'contacts', 'music']], ['Phone', ['index', 'explorer', 'settings', 'save', 'full', 'fly', 'admin', 'power']]];
   const byKey = Object.fromEntries(apps.map(a => [a.key, a])), grouped = SECTIONS.map(([t, ks]) => [t, ks.map(k => byKey[k]).filter(Boolean)]).filter(([, l]) => l.length);
   const appBtn = a => <button key={a.key} className={`ph-app k-${a.key}${a.soon ? ' soon' : ''}`} onClick={() => a.soon ? setSoon(a) : a.fn()}><span className="ph-ico"><Ico d={ICONS[a.key]} /></span><span>{a.label}</span>{a.sub && <small>{a.sub}</small>}</button>;
   return <div className="overlay" onMouseDown={e => { if (e.target === e.currentTarget) onResume(); }}><div className="phone">
@@ -63,6 +67,7 @@ export function PhonePanel({ start, onResume, onSettings, onWiki, onUpgrades, on
       : contactsView ? <ContactsApp onBack={() => setContactsView(false)} onDone={onResume} onInternet={() => { setContactsView(false); setNetView(true); }} />
       : explorerView ? <ExplorerApp onBack={() => setExplorerView(false)} />
       : adminView ? <AdminApp onBack={() => setAdminView(false)} />
+      : carView ? <VehicleApp onBack={() => setCarView(false)} />
       : camView ? <CameraApp onBack={() => setCamView(false)} />
       : carsView ? <CarSalesApp onBack={() => setCarsView(false)} />
       : wxView ? <WeatherApp onBack={() => setWxView(false)} />
@@ -74,9 +79,23 @@ export function PhonePanel({ start, onResume, onSettings, onWiki, onUpgrades, on
       : saveView ? <div className="phone-soon"><h3>Save</h3><SaveTools /><AccountBox /><button onClick={() => setSaveView(false)}>Back</button></div>
       : soon ? <div className="phone-soon"><div className="ph-ico"><Ico d={ICONS[soon.key]} /></div><h3>{soon.label}</h3><p>{SOON[soon.key] || 'Coming soon'}</p><small>Placeholder: not built yet</small><button onClick={() => setSoon(null)}>Back</button></div>
       : <div className="phone-grid">{grouped.map(([t, l]) => <React.Fragment key={t}><div className="ph-sec">{t}</div>{l.map(appBtn)}</React.Fragment>)}</div>}
-    {teleports?.length > 0 && !soon && !invView && !adminView && !explorerView && !camView && !wxView && !carsView && !ordersView && !saveView && !story && !jobsView && !bankView && !netView && <details className="phone-tp"><summary>Testing teleport (developer)</summary>{teleports.map(t => <button key={t.key} onClick={() => onTeleport(t.key)}>{t.key} · {t.name}</button>)}</details>}
+    {teleports?.length > 0 && !soon && !invView && !adminView && !carView && !explorerView && !camView && !wxView && !carsView && !ordersView && !saveView && !story && !jobsView && !bankView && !netView && <details className="phone-tp"><summary>Testing teleport (developer)</summary>{teleports.map(t => <button key={t.key} onClick={() => onTeleport(t.key)}>{t.key} · {t.name}</button>)}</details>}
     <button className="phone-home" onClick={onResume}>Close (P / Tab)</button><div className="phone-pill" />
   </div></div>;
+}
+
+/** the Vehicle app (Chris, Nov 29): what the HUD's icon tiles mean, in words: each reading, the mechanic's notes from wear.js, which corner is hurt.
+ *  Reads the car you drive (or last drove): wear and tire pressure from the save, heat and fuel from the last drive frame (DriveWorld sets game.carLive). */
+function VehicleApp({ onBack }) {
+  const id = game.active, L = game.carLive?.id === id ? game.carLive : {}, fuel = L.fuel ?? game.home?.fuel?.[id] ?? startFuel(id), tank = tankOf(id);
+  const rows = vehicleReport({ temp: L.temp ?? 70, damage: L.damage || 0, wear: game.home?.wear?.[id] || FRESH(), psi: game.home?.tirePsi ?? 30, tempUnit: game.settings.tempUnit, fuel, tank, fuelWord: gaugeWord(fuel, tank) });
+  return <div className="phone-soon veh-app"><h3>{VEHICLE_TYPES[id]?.name || 'Vehicle'}</h3>
+    <div className="veh-list">{rows.map(r => <div key={r.key} className={`veh-row ${r.level}`}>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d={HUD_ICON[r.key]} /></svg>
+      <div className="veh-main"><div className="veh-top"><b>{r.name}</b><span>{r.value}</span></div><i><em style={{ width: `${Math.round(r.frac * 100)}%` }} /></i>
+        {r.lines.map((l, k) => <p key={k}>{l}</p>)}
+        {r.corners && <div className="veh-corners">{CORNERS.map(c => <span key={c} className={r.corners[c]}>{c}</span>)}</div>}</div></div>)}</div>
+    <button onClick={onBack}>Back</button></div>;
 }
 
 /** the story log (real app, PROPOSAL layout): keepsakes and letters you have found. Walt's letter can be re-read here. */

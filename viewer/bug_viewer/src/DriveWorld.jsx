@@ -447,6 +447,7 @@ function Vehicle({ children, hud, dims, race, sun }) {
       const foot = GATES.length ? `Gate ${rc.next + 1}/${GATES.length} &nbsp; ${rc.t.toFixed(1)}s &nbsp; Best ${f(rc.best)}${rc.flash > 0 ? ` &nbsp; LAP ${f(rc.last)}${rc.last === rc.best ? ' NEW BEST!' : ''}` : ''}` : `${world.area(st.x, st.z)}${game.dev ? ' | keys 0-9 - = [ ] teleport' : ''}`;
       const html = game.onFoot ? '' : driveHudHtml({ speedUnit: game.settings.speedUnit, mph: Math.abs(st.v) * 2.23694, topMph: MAXV * 2.23694, gear: st.gear, rpm: st.rpm, redline: 5600, fuel: fu, tank: tankOf(game.active), fuelWord: fw, surface: st.surface, flags: fl, foot, cond: condRows({ temp: st.engTemp ?? 70, damage: st.engDamage || 0, wear: wr, psi: game.home?.tirePsi ?? 30, tempUnit: game.settings.tempUnit }) });
       if (hud.current.__h !== html) { hud.current.__h = html; hud.current.innerHTML = html; }
+      if (!game.onFoot) { const L = (game.carLive ||= {}); L.id = game.active; L.temp = st.engTemp ?? 70; L.damage = st.engDamage || 0; L.fuel = fu; L.tank = tankOf(game.active); L.fuelWord = fw; }   // the phone's Vehicle app reads this
     }
   };
   // fixed 120 Hz physics: frame-rate independent springs/tires; at most 5 catch-up steps per frame (no spiral of death)
