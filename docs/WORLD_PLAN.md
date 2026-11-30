@@ -35,8 +35,8 @@ Seen in screenshots from the garage to El Centro. Causes are not yet investigate
 - **B. Sky and light:** colour in the day sky, soft clouds, haze toward the mountains, warm mornings and evenings.
 - **C. El Centro, first version:** a main street with storefronts, blocks of homes with yards, a water tower with the town name, street lights where people are. Check real references first. No real business names. First version done (below).
 - **D. Walt's place:** replace the stamped circle with a real yard: edges, driveway, fence line, trees.
-- **E. Signs of life:** parked vehicles, mailboxes, fences, irrigation gates, lit windows at night, birds, ambient sound.
-- **F. Landmarks:** check the southern skyline against real references; border fence, rail line, packing sheds, hay yards.
+- **E. Signs of life:** parked vehicles (El Centro: done, Nov 29; few on purpose, no people on the sidewalks), mailboxes, fences, irrigation gates, lit windows at night, birds, ambient sound.
+- **F. Landmarks:** check the southern skyline against real references; border fence, rail line, packing sheds, hay yards. Chris (Nov 29): landmarks come soon, and ball fields (baseball, football or soccer) belong round most towns as standard structures, like El Centro's school fields: make them a reusable piece any town can place, not a one-off.
 - **G. Better building and tree models.**
 
 ## Roads (Chris, Nov 29): "smooth transitions, connections, endings, gradual height gain, terrain smoothing, road intersections"
