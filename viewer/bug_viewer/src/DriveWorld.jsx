@@ -6,6 +6,8 @@ import { activeBuild } from './game/lights.js';
 import { wearMods, FRESH, onLanding, onBottomOut, onHit, drive, effects, clues } from './wear.js';
 import { bugAsleep } from './game/home.js';
 import { driveHudHtml } from './game/driveHud.js';
+import { createTiming } from './worlds/raceTiming.js';
+import { showRaceHud, hideRaceHud } from './game/raceHud.js';
 import { condRows } from './game/condition.js';
 import { chipVehicle, hitPanels, hitHardness, eligiblePanels } from './finishJobs.js';
 import { partById, bodyById } from './build.js';
@@ -203,6 +205,9 @@ function Headlights({ dims }) {
 
 function Vehicle({ children, hud, dims, race, sun }) {
   const world = useContext(WorldCtx), HALF = world.half, GATES = world.gates;
+  /** PG7: lap and stage timing on the Proving Grounds courses (county only) */
+  const timing = useMemo(() => (world.id === 'county' && CO.PG_COURSES?.length ? createTiming(CO.PG_COURSES, { car: () => game.active || '' }) : null), [world.id]);
+  useEffect(() => hideRaceHud, []);
   const spawnState = () => { const st = createVehicleState(); st.rb = null; st.x = world.spawn.x; st.z = world.spawn.z; st.h = world.spawn.h; st.y = world.height(st.x, st.z) + 0.3; return st; };
   game.groundAt = world.height;   // the FPS box's position line reads the ground height here (game/PerfHud.jsx)
   const WHEELBASE = dims.wheelbase, CAB_EYE = dims.cabEye;
@@ -436,6 +441,7 @@ function Vehicle({ children, hud, dims, race, sun }) {
       }
     }
     rc.flash = Math.max(0, rc.flash - dt);
+    if (timing) timing.step(st.x, st.z, dt, game.onFoot || !!game.flyMode);
     const f = n => (n ? n.toFixed(1) + 's' : '--');
     game.speed = st.v;
     { const st = s.current, spinNow = game.onFoot ? 0 : Math.max(0, ...(st.wheels || []).map(looseness)); updateAudio({ on: !game.onFoot && !game.paused && !game.travelling, rpm: st.rpm, throttle: st.thr || 0, speed: Math.max(Math.abs(st.v), spinNow * 14), slip: Math.min(1, Math.max(st.slip || 0, spinNow)), loose: dustiness(st.sfKey), air: st.air, wade: st.wade || 0 }); }
@@ -457,6 +463,7 @@ function Vehicle({ children, hud, dims, race, sun }) {
   const acc = useRef(0);
   useFrame((_, rawDt) => {
     if (!rig.current || game.paused) return;
+    if (timing) showRaceHud(game.onFoot || game.flyMode || game.travelling ? null : timing.view());
     if (game.flyMode && fly.current.active && (game.teleportTo || game.carTo)) { const t = game.teleportTo || game.carTo; game.teleportTo = game.carTo = null; camera.position.set(t.x, Math.max(camera.position.y, world.height(t.x, t.z) + 15), t.z); }
     if (game.carTo) { const t = game.carTo; game.carTo = null; Object.assign(s.current, spawnState(), { x: t.x, z: t.z, h: t.h, y: world.height(t.x, t.z) + 0.5, v: 0 }); camPos.current.set(t.x - Math.sin(t.h) * 10, 4, t.z - Math.cos(t.h) * 10); }   // Admin > Teleport: bring the car along while you are on foot
     if (game.teleportTo && !game.onFoot) { const t = game.teleportTo; game.teleportTo = null; Object.assign(s.current, spawnState(), { x: t.x, z: t.z, h: t.h, y: world.height(t.x, t.z) + 0.5, v: 0 }); camPos.current.set(t.x - Math.sin(t.h) * 10, 4, t.z - Math.cos(t.h) * 10); }   // Admin > Races: go to a course

@@ -28,6 +28,7 @@ import { stompHeight, stompSurface, STOMP } from './stomp.js';
 import { layoutStadium, stadiumSurface } from './stadium.js';
 import { layoutHillClimb } from './hillclimb.js';
 import { layoutPaddock } from './paddock.js';
+import { pgCourses } from './raceTiming.js';
 import { tableHeight, planFeatures, planRoadFeatures, planHighwayFeatures, buildField } from './offroadFeatures.js';
 const ringMetric = REAL ? () => 0 : ringMetric0;   // the real map has real mountains: no made-up rim
 export { DRIVE as DRIVE_BOUNDS };
@@ -514,6 +515,8 @@ for (const P of Object.values(PDC.pads)) R.paintRect(P.x0, P.x1, P.z0, P.z1, 6, 
 // Paint paved lanes last so tracks and test trails cannot replace their height or surface.
 for (const r of ROADS.filter(r => r.kind === 'street' || r.kind === 'highway')) R.paint(r.path, { ...ROAD_STYLE[r.kind], centerH: p => p.hs });
 export const startLine = { x: -200 + PG_OFF[0], z: -285 + PG_OFF[1], h: Math.PI / 2 };
+/** PG7 (PROPOSAL, Nov 30): the timed courses (start lines, checkpoints, pace notes), worlds/raceTiming.js */
+export const PG_COURSES = pgCourses({ circuit, startLine, RXC, MXC, SCC, HCC });
 
 // ---------------- public lookups ----------------
 const localHeight = R.heightAt(REAL ? (x, z) => realBase(x, z, false) : base), localSurface = R.surfaceAt(baseSurface);

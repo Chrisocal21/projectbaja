@@ -92,6 +92,15 @@ memory (race-reference-images). No real brands, series or track names. Layout PR
   joins the camping loop. 17 light poles and four signs (PADDOCK, PARKING, RV CAMPING, MX PITS). Every prop is solid. Rocks,
   cacti and trees are cleared off it all. Empty of people until races run (PG7).
 - **PG7. Race timing** (once races run): a timer, lap, position and gaps on the HUD, and pace-note arrows on stages.
+  Built Nov 30 (PROPOSAL, `worlds/raceTiming.js`, panel `game/raceHud.js`): every Proving Grounds course is timed: the circuit, the
+  rallycross, the MX and the stadium as laps, the hill climb as a stage. Crossing a start line starts the clock; invisible checkpoints
+  across the track (every 80-130 m, none on the joker or the MX mid line, so either line counts) must be taken in order, or the lap is
+  not counted. The circuit and the rallycross share their start line: the clock runs for both until the car leaves one. A panel at the
+  top centre shows the course, lap, running time, last and best, checkpoints, the joker (rallycross) and the gap to your best at each
+  checkpoint (green ahead, red behind). There are no other racers yet, so "position" is where a finished time lands among your own ten
+  best on that course (saved in the browser per course). The hill climb shows pace notes: the next two corners as arrows with their
+  grade (1 slowest to 6 fastest, or HAIRPIN), read off the road. A teleport, getting out, flying or 5 s more than 45 m off the course
+  stops the clock. Near a start line the panel says so. People and other racers in the stands and paddock: still to come.
 - **Then the map:** the same pieces (hill climbs, stages, stomping grounds) placed round the map wherever the ground suits, off the
   land claims, to make the map more of an explore mode.
 Done before it (Nov 29): the Proving Grounds' tracks sit on the real ground (they were in 37 m cuts); the trail drivability audit
