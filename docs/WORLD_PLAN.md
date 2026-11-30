@@ -116,6 +116,16 @@ next to them and turn it into a vehicle storage or a new garage ... expansion af
 - Measure frame rate at the same spot before and after each piece.
 
 ## Done
+### Lake shore, field lanes, fewer clumps (Nov 29)
+- **Salton Sea shore:** a smooth beach instead of the data's 20 m staircase (`border.js` lake field); no chequerboard ripples;
+  Lakebed Rd ends on the beach (it ran 600 m on under the water); the shack there moved 60 m up the shore onto dry ground.
+- **Lanes between fields** (Chris: "a dirt road between them so a car can easily get through"): every two fields side by side in
+  a piece now have a 4.5 m dirt lane between them (firm hardpack to drive), not just the farm tracks every 336 / 256 m. Not round a
+  farmyard or pens, and they stop 30 m short of built places and creeks. Fields that reach the water or the beach are left out
+  whole, so the farmland ends in straight edges there.
+- **Grass clumps** (Chris: "get rid of these in most places"): no clumps on low crops (the ground draws their rows); tall crops
+  and ripe grain keep half; open ground keeps 42% (ditch banks and verges keep all); the old map's grass patchwork round the
+  Hollis barn is gone from the real map (it put green clumps on golden ground).
 ### D4. Every dirt road tidy (Nov 29)
 Measured over the whole real map (35 x 50 km): 258 dirt roads, 265 km before; 214 roads, 237 km after.
 - **Desert washes:** each of the 21 wash loops had a second "shelf" trail humped beside it, both leaving and rejoining the same

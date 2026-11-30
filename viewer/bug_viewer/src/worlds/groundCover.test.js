@@ -40,11 +40,11 @@ test('cover: bare on rock and paving, thin on open desert, greener in washes and
   assert.ok(open.dry > 0.2 && open.green < 0.05);
   assert.ok(wash.green > open.green + 0.3 && ditch.dry > open.dry);
   assert.ok(coverFrom(5, 5, { surface: 'scrub', slope: 0.6 }).dry < 0.05);   // steep: almost nothing
-  const alfalfa = inner.find(p => p.crop === 'alfalfa' && landAt(L, ...frameToWorld(p.piece.block, p.u0 + 1, (p.v0 + p.v1) / 2))?.parcel === p);
+  const alfalfa = inner.find(p => p.crop === 'alfalfa' && landAt(L, ...frameToWorld(p.piece.block, p.u0 + 1 + (p.inner[0] ? 2.25 : 0), (p.v0 + p.v1) / 2))?.parcel === p);
   const june = Array.from({ length: 40 }, (_, k) => 150 + k).find(d => fieldState(alfalfa, d).look === 'alfalfa');
   const field = coverFrom(alfalfa.x, alfalfa.z, { surface: 'scrub', slope: 0, valley: 1, day: june });
   assert.equal(field.crop, 'alfalfa'); assert.ok(field.green > 0.8);
-  const [ex, ez] = frameToWorld(alfalfa.piece.block, alfalfa.u0 + 1, (alfalfa.v0 + alfalfa.v1) / 2);
+  const [ex, ez] = frameToWorld(alfalfa.piece.block, alfalfa.u0 + 1 + (alfalfa.inner[0] ? 2.25 : 0), (alfalfa.v0 + alfalfa.v1) / 2);   // (past the lane to the next field)
   const bank = coverFrom(ex, ez, { surface: 'scrub', slope: 0, valley: 1 });
   assert.ok(bank.edge && !bank.crop && bank.dry > 0.5);
 });
@@ -59,7 +59,8 @@ test('clumps are deterministic, sit in their cell (or on a crop row) and only wh
   }
   assert.ok(n > 300 && n < 1600, String(n));
   assert.equal(clumpAt(3, 3, () => EMPTY), null);
-  const crop = () => ({ dry: 0, green: 0.9, crop: 'alfalfa', state: cropState('alfalfa', 160) });
+  assert.equal(clumpAt(5, 5, () => ({ dry: 0, green: 0.9, crop: 'alfalfa', state: cropState('alfalfa', 160) })), null);   // low crops: the ground draws them, no clumps
+  const crop = () => ({ dry: 0, green: 0.9, crop: 'wheat', state: cropState('wheat', 200) });   // tall sudan grass in July stands up
   const [fx, fz] = [inner[0].x, inner[0].z]; let row = null;
   for (let ix = Math.floor(fx / 1.6); !row; ix++) row = clumpAt(ix, Math.floor(fz / 1.6), crop);
   const f = fieldAt(row.x, row.z), across = f.rowsAlongU ? f.v : f.u;   // on a row of the field's own frame

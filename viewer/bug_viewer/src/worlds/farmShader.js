@@ -4,7 +4,7 @@
 // the farm tracks and canals along its piece's sides, and the dirt shoulder and ditch bank along every road. Past the farmland's
 // straight edge it draws nothing (the desert shows). Fine lines fade into their average with distance, so nothing shimmers from far
 // off. All colours and sizes are PROPOSALs.
-import { TRACK, CANAL, BANK, SHOULDER, VERGE, FALLOW } from './landLayout.js';
+import { TRACK, CANAL, BANK, SHOULDER, VERGE, FALLOW, LANE, LANE_CLEAR } from './landLayout.js';
 import { PER_ROW, TEXELS } from './farmTexture.js';
 
 const f = n => n.toFixed(2);
@@ -48,7 +48,12 @@ export const FARM_GLSL = `
       on = max(on, 1.0 - past);
 
       vec2 sz = max(P2.zw - P2.xy, vec2(1.0)), loc = vec2(u, v) - P2.xy;
-      float edge = min(min(loc.x, sz.x - loc.x), min(loc.y, sz.y - loc.y));
+      vec4 de = vec4(loc.x, sz.x - loc.x, loc.y, sz.y - loc.y);   // to the field's own sides
+      float flane = 0.0, frut = 0.0;   // a dirt lane down each side it shares with the next field (each field draws its half)
+      for (int s = 0; s < 4; s++) if ((flags & (256 << s)) != 0) {
+        flane = max(flane, clamp((${f(LANE / 2)} - de[s]) / px + 0.5, 0.0, 1.0) * clamp((siteE - ${f(LANE_CLEAR)}) / px + 0.5, 0.0, 1.0)); frut = max(frut, farmBand(de[s], 0.55, 1.25, px)); de[s] -= ${f(LANE / 2)};
+      }
+      float edge = min(min(de.x, de.y), min(de.z, de.w));
       edge = min(edge, min(roadE - ${f(VERGE)}, siteE - 2.0));
       float tone = P4.y, cover = A.a;
       float across = alongU ? v : u;
@@ -127,6 +132,7 @@ export const FARM_GLSL = `
           wet = max(wet, farmBand(ds[s], ${f(TRACK / 2 + 1.1)}, ${f(TRACK / 2 + CANAL - 1.1)}, px));
         }
       }
+      lane = max(lane, flane); rut = max(rut, frut);
       if (canal > 0.0) fc = mix(fc, mix(farmRGB(184.0, 176.0, 158.0), farmRGB(78.0, 112.0, 108.0) * (0.9 + 0.2 * n2.g), wet), canal);
       fc = mix(fc, trackCol * (1.0 - 0.17 * rut * farmFine(px, 2.4)), lane);
       fg *= (1.0 - lane) * (1.0 - canal);

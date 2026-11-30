@@ -13,6 +13,7 @@ import { SHOULDER, ROAD_BANK } from './farmRoads.js';
 
 export const RES = 2;                        // m: one cell
 export const TRACK = 4.5, CANAL = 4.5, BANK = 2.8;
+export const LANE = 4.5, LANE_CLEAR = 30;   // LANE_CLEAR: m a lane stops short of a built place or creek, as the farm tracks do                     // m: the dirt lane between two fields of a piece (Chris, Nov 29: a way through, as on real farms)
 export const VERGE = SHOULDER + ROAD_BANK;   // m from a road's edge to the first field: the dirt shoulder, then the ditch bank
 export { SHOULDER };
 export const SPACING = { u: 336, v: 256 };   // farm tracks about this far apart
@@ -317,6 +318,13 @@ export function buildLand({ bounds, valley, roads = [], wet = [], sites = [], wa
     const out = !p.cells || openDesert || coarse(CV, p.sx / p.cells, p.sz / p.cells) < KEEP, small = p.cells * res * res < Math.max(MIN_FIELD, area * 0.25);
     p.dropped = out || small; p.fallow = small && !out;
   }
+  // 10a. a field that reaches the water or the beach is left out whole (open ground, not weeds): the farmland ends in straight field
+  //      edges there, not in the water's 16 m steps
+  for (const p of parcels) {
+    if (p.dropped) continue;
+    const B = p.piece.block;
+    wet: for (let u = p.u0 + 1; u < p.u1; u += 4) for (let v = p.v0 + 1; v < p.v1; v += 4) { const c = cellAt(u * B.ca - v * B.sa, u * B.sa + v * B.ca); if (c >= 0 && cls[c] === WATER) { p.dropped = true; p.fallow = false; break wet; } }
+  }
   for (const p of parcels) {
     if (p.dropped) continue;
     const B = p.piece.block, m = res, corners = [[p.u0 - m, p.v0 - m], [p.u1 + m, p.v0 - m], [p.u0 - m, p.v1 + m], [p.u1 + m, p.v1 + m]].map(([u, v]) => [u * B.ca - v * B.sa, u * B.sa + v * B.ca]);
@@ -337,6 +345,13 @@ export function buildLand({ bounds, valley, roads = [], wet = [], sites = [], wa
   const kept = parcels.filter(p => !p.dropped), ids = new Int32Array(parcels.length);
   if (kept.length >= FALLOW) throw new Error('landLayout: too many fields');
   kept.forEach((p, i) => { p.id = i + 1; ids[p.index] = p.id; });
+  // the sides a field shares with the next field of its piece get a dirt lane (each field has half); not round a farmyard or pens
+  const shut = q => !q || q.type === 'yard' || q.type === 'pens';
+  for (const p of kept) {
+    const pc = p.piece, { gx, gz, cw, cd, grid } = pc, i0 = Math.round((p.u0 - pc.u0) / cw), i1 = Math.round((p.u1 - pc.u0) / cw), j0 = Math.round((p.v0 - pc.v0) / cd), j1 = Math.round((p.v1 - pc.v0) / cd);
+    const across = (s) => { const out = []; if (s < 2) { const i = s ? i1 : i0 - 1; if (i < 0 || i >= gx) return null; for (let j = j0; j < j1; j++) out.push(grid[j * gx + i]); } else { const j = s === 3 ? j1 : j0 - 1; if (j < 0 || j >= gz) return null; for (let i = i0; i < i1; i++) out.push(grid[j * gx + i]); } return out; };
+    p.inner = [0, 1, 2, 3].map(s => { if (shut(p)) return false; const n = grid && across(s); return !!n && n.length > 0 && !n.some(shut); });
+  }
   for (const p of parcels) if (p.fallow) ids[p.index] = FALLOW;
   const id = new Uint16Array(N);
   for (let k = 0; k < N; k++) { const pi = lab[k]; if (pi >= 0) id[k] = ids[pi]; else if (cls[k] === FARM) id[k] = FALLOW; }   // (a corner too small for a field)
@@ -355,7 +370,8 @@ export function buildLand({ bounds, valley, roads = [], wet = [], sites = [], wa
   return { x0, z0, nx, nz, res, id, cls, roadD, siteD, parcels: kept, pieces: live, blocks, tiles, tile: T, ms: Date.now() - started };
 }
 
-/** what is at (x, z): null off the farmland, else { parcel (null on a road's verge), part: track / canal / verge / bank / corner /
+/** what is at (x, z): null off the farmland, else { parcel (null on a road's verge), part: track (lane: true on a lane between two
+ *  fields) / canal / verge / bank / corner /
  *  field, edge (m to the field's edge), u, v (the block's frame), roadE, siteE (m to a road's edge, to a built place or creek) } */
 export function landAt(L, x, z) {
   const i = Math.floor((x - L.x0) / L.res), j = Math.floor((z - L.z0) / L.res);
@@ -371,10 +387,12 @@ export function landAt(L, x, z) {
   for (let s = 0; s < 4; s++) if (pc.track[s] && Math.abs(ds[s]) < TRACK / 2) part = 'track';
   if (!part) for (let s = 0; s < 4; s++) if (pc.canal[s] && ds[s] < TRACK / 2 + CANAL) part = 'canal';
   if (!part && roadE < VERGE) part = 'verge';
-  let edge = Math.min(u - p.u0, p.u1 - u, v - p.v0, p.v1 - v, roadE - VERGE, siteE - 2);
+  const de = [u - p.u0, p.u1 - u, v - p.v0, p.v1 - v]; let lane = false;
+  if (p.inner) for (let s = 0; s < 4; s++) if (p.inner[s]) { if (!part && de[s] < LANE / 2 && siteE >= LANE_CLEAR) { part = 'track'; lane = true; } de[s] -= LANE / 2; }   // the lane to the next field (not up to a yard or creek)
+  let edge = Math.min(de[0], de[1], de[2], de[3], roadE - VERGE, siteE - 2);
   if (!part && p.type === 'pivot') { const r = Math.min(p.u1 - p.u0, p.v1 - p.v0) / 2 - 6; edge = r - Math.hypot(u - (p.u0 + p.u1) / 2, v - (p.v0 + p.v1) / 2); if (edge < 0) part = 'corner'; }
   if (!part) part = edge < BANK && p.type !== 'yard' ? 'bank' : 'field';
-  return { parcel: p, part, edge, u, v, roadE, siteE };
+  return { parcel: p, part, edge, u, v, roadE, siteE, lane };
 }
 /** is there farmland (a field, or a road's verge in the fields) within r m of (x, z)? (for the terrain's per-vertex farm weight) */
 export function landNear(L, x, z, r = 6) {

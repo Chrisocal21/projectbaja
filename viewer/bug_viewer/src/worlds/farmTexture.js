@@ -29,7 +29,7 @@ export function showLand(L, day) {
     for (const p of L.parcels) {
       const pc = p.piece, B = pc.block, o = ((p.id % PER_ROW) * TEXELS + Math.floor(p.id / PER_ROW) * PER_ROW * TEXELS) * 4;
       const shape = p.type === 'orchard' && p.crop === 'dates' ? 5 : SHAPE[p.type];
-      let flags = 0; for (let s = 0; s < 4; s++) { if (pc.track[s]) flags |= 1 << s; if (pc.canal[s]) flags |= 16 << s; }
+      let flags = 0; for (let s = 0; s < 4; s++) { if (pc.track[s]) flags |= 1 << s; if (pc.canal[s]) flags |= 16 << s; if (p.inner?.[s]) flags |= 256 << s; }
       table.set([B.ca, B.sa, shape + (p.rowsAlongU ? 8 : 0), flags, pc.U0, pc.V0, pc.U1, pc.V1, p.u0, p.v0, p.u1, p.v1], o);
       table[o + 17] = (p.seed % 256) / 255;   // its tone, and where a pivot's arm stands
     }

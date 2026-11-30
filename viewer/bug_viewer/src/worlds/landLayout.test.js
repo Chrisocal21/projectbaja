@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { buildLand, landAt, yardFrame, TRACK, VERGE, SPACING } from './landLayout.js';
+import { buildLand, landAt, yardFrame, TRACK, VERGE, SPACING, LANE, LANE_CLEAR } from './landLayout.js';
 import { ROTATIONS } from './farmCrops.js';
 import { yardItems, footprint } from './farmYards.js';
 import { TEST_WORLD, testLand } from './landLayout.fixture.js';
@@ -40,14 +40,15 @@ test('farm tracks keep the spacing, carry on across a road, and never run into a
   const across = east.lines[1].map(t => t.at).filter(v => west.lines[1].some(t => t.at === v));
   assert.ok(across.length > 0, 'an east-west track lines up either side of the highway');
   for (let x = 1450; x < 1640; x += 2) for (let z = 450; z < 640; z += 2) {
-    const f = landAt(L, x, z); if (f?.part === 'track') assert.fail(`track at ${x},${z} beside the yard`);
+    const f = landAt(L, x, z); if (f?.part === 'track' && !f.lane) assert.fail(`track at ${x},${z} beside the yard`);
+    if (f?.lane && f.siteE < LANE_CLEAR) assert.fail(`lane at ${x},${z} runs up to the yard`);   // lanes between fields stop short of it
   }
   // pieces between tracks: none of them a sliver
   for (const pc of L.pieces) assert.ok(Math.min(pc.U1 - pc.U0, pc.V1 - pc.V0) > 40, `${pc.U1 - pc.U0} x ${pc.V1 - pc.V0}`);
 });
 
 test('what is at a spot: field, bank, track, verge, nothing', () => {
-  const p = L.parcels.find(q => q.type === 'field' && q.u1 - q.u0 > 60 && q.v1 - q.v0 > 60 && q.piece.block.deg === 0 && q.piece.track[2]);
+  const p = L.parcels.find(q => q.type === 'field' && q.u1 - q.u0 > 60 && q.v1 - q.v0 > 60 && q.piece.block.deg === 0 && q.piece.track[2] && !q.inner[2]);
   const B = p.piece.block, at = (u, v) => landAt(L, u * B.ca - v * B.sa, u * B.sa + v * B.ca);
   assert.equal(at((p.u0 + p.u1) / 2, (p.v0 + p.v1) / 2).part, 'field');
   assert.equal(at((p.u0 + p.u1) / 2, (p.v0 + p.v1) / 2).parcel, p);
@@ -58,6 +59,12 @@ test('what is at a spot: field, bank, track, verge, nothing', () => {
   assert.equal(landAt(L, 1100, 700).part, 'verge');
   assert.equal(landAt(L, -500, 700), null);
   assert.ok(TRACK > 3);
+  // two fields side by side in one piece: a dirt lane between them (each field has half), then the bank (Chris, Nov 29)
+  const q = L.parcels.find(r => r.type === 'field' && r.inner[0] && r.v1 - r.v0 > 80 && r.piece.block.deg === 0), QB = q.piece.block, qat = (u, v) => landAt(L, u * QB.ca - v * QB.sa, u * QB.sa + v * QB.ca);
+  const mv = (q.v0 + q.v1) / 2;
+  assert.equal(qat(q.u0 + 0.5, mv).part, 'track'); assert.equal(qat(q.u0 - 1.5, mv).part, 'track');
+  assert.notEqual(qat(q.u0 - 1.5, mv).parcel, q);
+  assert.equal(qat(q.u0 + LANE / 2 + 1, mv).part, 'bank');
 });
 
 test('the farmland ends in whole fields with straight edges', () => {

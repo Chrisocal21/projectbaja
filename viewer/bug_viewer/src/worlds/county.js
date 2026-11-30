@@ -292,7 +292,7 @@ function baseSurface(x, z, soil = false) {
   if (slope > 0.6) return SURFACES.rock;
   if (m.dunes > 0.3) return SURFACES.sand;
   if (m.canyon > 0.3) return slope > 0.32 ? SURFACES.rock : SURFACES.redDirt;
-  if (m.farm > 0.4 && ((Math.floor((x - B.farm.x) / 70) + 2 * Math.floor((z - B.farm.z) / 48)) % 3 + 3) % 3 !== 0) return SURFACES.grass;   // a patchwork of fields
+  if (!REAL && m.farm > 0.4 && ((Math.floor((x - B.farm.x) / 70) + 2 * Math.floor((z - B.farm.z) / 48)) % 3 + 3) % 3 !== 0) return SURFACES.grass;   // a patchwork of fields   // ?realmap: the real fields are the farm (the old patchwork put green clumps on golden ground round the Hollis barn)
   if (m.town < 0.3 && m.home < 0.5 && washAt(x, z) > 0.45) return SURFACES.sand;   // dry washes
   if (slope > 0.42 && m.town < 0.2) return SURFACES.rock;
   if (n > 0.55) return SURFACES.dirt;

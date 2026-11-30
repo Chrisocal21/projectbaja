@@ -100,14 +100,18 @@ export function coverFrom(x, z, e) {
 export const CLUMP_CELL = 1.6;
 const DESERT_DRY = ['G_DRY_TALL', 'G_DRY_LOW', 'G_DRY_LOW', 'G_DRY_MAT'], WET_GREEN = ['G_GREEN_1', 'G_GREEN_2', 'G_WEED'];
 /** per kind of plant: [share of cells with a clump, models, tints] */
+// Chris (Nov 29): "get rid of these in most places". Low crops (sprouts, leafy rows, young grain blades, dead fields) are drawn by the
+// ground's own crop rows and get no clumps; only tall crops and ripe grain stand up, at half the old share.
 const CROP_CLUMPS = {
-  sprout: [0.3, ['G_WEED'], ['#cfe39a', '#bcd886']],
-  leaf: [0.6, ['G_GREEN_3', 'G_GREEN_3', 'G_GREEN_2'], ['#d2e0a0', '#c4d692', '#dfe8b0']],
-  blade: [0.6, ['G_GREEN_2', 'G_GREEN_1'], ['#cbdc94', '#e0e6a8']],
-  tall: [0.75, ['G_GREEN_1', 'G_GREEN_2'], ['#d6dc8c', '#c8d684']],
-  grain: [0.75, ['G_DRY_TALL', 'G_DRY_LOW'], ['#ffe9a0', '#f4d884']],
-  dry: [0.3, ['G_DRY_MAT', 'G_DRY_LOW'], ['#f4e8c0', '#ffffff']],
+  sprout: [0, ['G_WEED'], ['#cfe39a', '#bcd886']],
+  leaf: [0, ['G_GREEN_3', 'G_GREEN_3', 'G_GREEN_2'], ['#d2e0a0', '#c4d692', '#dfe8b0']],
+  blade: [0, ['G_GREEN_2', 'G_GREEN_1'], ['#cbdc94', '#e0e6a8']],
+  tall: [0.38, ['G_GREEN_1', 'G_GREEN_2'], ['#d6dc8c', '#c8d684']],
+  grain: [0.38, ['G_DRY_TALL', 'G_DRY_LOW'], ['#ffe9a0', '#f4d884']],
+  dry: [0, ['G_DRY_MAT', 'G_DRY_LOW'], ['#f4e8c0', '#ffffff']],
 };
+/** share of the open-ground clumps kept away from ditch banks and road verges (those keep all theirs) */
+const WILD_KEEP = 0.42;
 /** the clump growing in one cell, or null. cover(x, z) -> coverFrom result. Deterministic: the same clump always grows in the same place. */
 export function clumpAt(ix, iz, cover) {
   const x = (ix + 0.1 + 0.8 * hash(ix, iz, 11)) * CLUMP_CELL, z = (iz + 0.1 + 0.8 * hash(ix, iz, 12)) * CLUMP_CELL;
@@ -115,13 +119,13 @@ export function clumpAt(ix, iz, cover) {
   const r = hash(ix, iz, 13), pick = (a, k) => a[Math.floor(hash(ix, iz, k) * a.length)], ry = hash(ix, iz, 16) * Math.PI * 2;
   if (cv.crop) {   // crops grow in rows: keep the clumps near the row lines
     const [dens, models, tints] = CROP_CLUMPS[cv.state.clump], f = fieldAt(x, z); if (!f?.parcel) return null;
-    if (r > dens * Math.min(1, 0.35 + cv.state.cover)) return null;
+    if (!dens || r > dens * Math.min(1, 0.35 + cv.state.cover)) return null;
     const across = f.rowsAlongU ? f.v : f.u, row = Math.round(across / 1.6) * 1.6;   // the rows run in the field's own frame
     const [rx, rz] = frameToWorld(f.parcel.piece.block, f.rowsAlongU ? f.u : row, f.rowsAlongU ? row : f.v);
     return { model: pick(models, 14), x: rx, z: rz, s: Math.min(1.8, 0.3 + cv.state.height * 1.35) * (0.85 + hash(ix, iz, 15) * 0.3), ry, tint: pick(tints, 17) };   // the plants get taller as the crop grows
   }
   const patch = 0.35 + 0.95 * vnoise(x, z, 14, 7);   // clumps gather in patches, with bare ground between
-  const g = cv.green * patch, d = cv.dry * patch;
+  const keep = cv.edge ? 1 : WILD_KEEP, g = cv.green * patch * keep, d = cv.dry * patch * keep;
   if (r < g) return { model: pick(WET_GREEN, 14), x, z, s: 0.8 + hash(ix, iz, 15) * 0.7, ry, tint: pick(['#ffffff', '#e6ecc4', '#d8e2a8'], 17) };
   if (r < g + d) {
     const tall = cv.edge ? r < g + d * 0.6 : r < g + d * 0.15;   // ditch banks and the odd big bunch grow tall
