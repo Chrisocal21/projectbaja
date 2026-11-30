@@ -7,7 +7,7 @@ import * as THREE from 'three';
 import { useFrame } from '@react-three/fiber';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { height, EC_SPINE } from './county.js';
-import { townPlan, lotToWorld, WATER_TOWER, STREET_HALF, WALK } from './elCentro.js';
+import { townPlan, lotToWorld, WATER_TOWER, STREET_HALF, WALK, schoolPlan, schoolLines } from './elCentro.js';
 import { TRUNKS } from './biomes/trunks.js';
 import { clockHour } from '../game/clock.js';
 import { dayPhase } from './clock.js';
@@ -33,7 +33,7 @@ const hip = (w, d, rise, y, color) => strip(paint(new THREE.ConeGeometry(Math.SQ
 const place = (g, x, y, z, ry) => g.rotateY(ry).translate(x, y, z);
 
 // ---------------- the shop signs: one canvas, a row per shop word ----------------
-const SIGN_ROWS = 24;
+const SIGN_ROWS = 26;   // the shop words, and SCHOOL
 function signAtlas(words) {
   const c = document.createElement('canvas'); c.width = 512; c.height = 64 * SIGN_ROWS;
   const g = c.getContext('2d');
@@ -84,7 +84,7 @@ const lit = l => ((Math.abs(Math.round(l.x * 7 + l.z * 13)) % 10) / 10) < (l.kin
 function buildTown(P) {
   const solid = [], glass = [], signs = [], chain = [], extra = [];
   for (const w of P.walks) solid.push(walkSlab(w));
-  const words = [...new Set(P.lots.filter(l => l.kind === 'store').map(l => l.word))];
+  const words = [...new Set(P.lots.filter(l => l.kind === 'store').map(l => l.word)), 'SCHOOL'];
   for (const l of P.lots) {
     const y = Math.min(...[[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([a, b]) => { const [x, z] = lotToWorld(l, a * l.w / 2, b * l.d / 2); return height(x, z); })) - 0.05;
     if (l.kind === 'store') {
@@ -132,6 +132,46 @@ function buildTown(P) {
       for (const [ox, oy, oz, r] of [[0, 3.6, 0, 2.3], [1.1, 3.0, 0.6, 1.6], [-0.9, 3.2, -0.8, 1.7]]) { const g = new THREE.IcosahedronGeometry(r * s, 1); g.scale(1, 0.8, 1); g.translate(t.x + ox * s, gy + oy * s, t.z + oz * s); solid.push(strip(paint(g, '#4f6a34'))); }
       extra.push([t.x, t.z, 0.45, 99]);
     }
+  }
+  // the school and its fields (worlds/elCentro.js schoolPlan)
+  {
+    const S = schoolPlan(), B = S.building, by = height(B.x, B.z) - 0.1, f = B.d / 2, gyAt = (x, z) => height(x, z) - 0.05;
+    const parts = [box(B.w, B.h + 0.4, B.d, 0, -0.4, 0, '#d8ccb4'), box(B.w + 0.3, 0.6, B.d + 0.3, 0, B.h, 0, '#8a5a3c'), box(B.w + 0.1, 0.18, B.d + 0.1, 0, 3.55, 0, '#8a5a3c'),
+      box(7, 0.25, 3.2, 0, 3.0, f + 1.6, '#8a5a3c'), quad(3.2, 2.5, 0, 0, f + 0.04, '#34444e')];
+    for (const s of [-1, 1]) parts.push(tube(0.12, 0.12, 3.0, s * 3.2, 0, f + 3.0, '#8a5a3c', 6));
+    const win = [];
+    for (let k = 0; k < 9; k++) { const x = -B.w / 2 + (k + 0.5) * B.w / 9; if (Math.abs(x) < 4.5) continue; win.push(quad(2.3, 1.5, x, 1.1, f + 0.04, '#5a707c'), quad(2.3, 1.5, x, 4.6, f + 0.04, '#5a707c')); }
+    for (let k = 0; k < 9; k++) { const x = -B.w / 2 + (k + 0.5) * B.w / 9; win.push(place(quad(2.3, 1.5, x, 4.6, 0.04, '#5a707c'), 0, 0, -f, Math.PI)); }   // the back, upstairs
+    signs.push(place(signQuad(7.5, 1.0, 0, 3.75, f + 0.06, words.indexOf('SCHOOL') % SIGN_ROWS), B.x, by, B.z, B.ry));
+    solid.push(...parts.map(g => place(g, B.x, by, B.z, B.ry))); glass.push(...win.map(g => place(g, B.x, by, B.z, B.ry)));
+    // the flagpole, its flag of stripes and the blue corner
+    { const { x, z } = S.flag, gy = gyAt(x, z); solid.push(tube(0.05, 0.08, 9, x, gy, z, '#cfd3d6', 6), box(0.4, 0.3, 0.4, x, gy, z, '#9d9a92'));
+      for (let i = 0; i < 13; i++) solid.push(box(0.02, 0.077, 1.9, x, gy + 7.9 + i * 0.077, z - 1.0, i % 2 ? '#f1eee6' : '#a8262c'));
+      solid.push(box(0.03, 0.54, 0.8, x, gy + 8.46, z - 0.45, '#24345c')); }
+    // the baseball field: backstop, outfield fence, bases, mound, benches
+    const H = S.home, at = (u, v) => [H.x + u, H.z + v];
+    const fenceRun = (pts, hgt, color) => {   // posts and a top rail along a polyline, chain-link between
+      pts.forEach(([x, z], i) => { const gy = gyAt(x, z); solid.push(tube(0.05, 0.05, hgt, x, gy, z, color, 5));
+        if (i) { const [px, pz] = pts[i - 1], len = Math.hypot(x - px, z - pz), mx = (x + px) / 2, mz = (z + pz) / 2, a = -Math.atan2(z - pz, x - px), my = gyAt(mx, mz);
+          const rail = new THREE.BoxGeometry(len, 0.06, 0.06); rail.rotateY(a); rail.translate(mx, my + hgt, mz); solid.push(strip(paint(rail, color)));
+          const net = new THREE.PlaneGeometry(len, hgt); net.rotateY(a); net.translate(mx, my + hgt / 2, mz); chain.push(strip(net)); } });
+    };
+    fenceRun(Array.from({ length: 9 }, (_, i) => { const a = Math.PI + i / 8 * Math.PI / 2; return [H.x + Math.cos(a) * 5, H.z + Math.sin(a) * 5]; }), 5, '#8a8f90');
+    fenceRun(Array.from({ length: 21 }, (_, i) => { const a = i / 20 * Math.PI / 2; return [H.x + Math.cos(a) * S.fence, H.z + Math.sin(a) * S.fence]; }), 1.8, '#c9b44a');
+    for (const [u, v] of [[S.base, 0], [S.base, S.base], [0, S.base]]) { const [x, z] = at(u, v); solid.push(box(0.4, 0.08, 0.4, x, gyAt(x, z) + 0.02, z, '#f4f2ea')); }
+    { const [x, z] = at(0, 0); solid.push(box(0.45, 0.04, 0.45, x, gyAt(x, z) + 0.02, z, '#f4f2ea')); }
+    { const [x, z] = at(S.base * 0.48, S.base * 0.48); solid.push(tube(2.4, 2.6, 0.22, x, gyAt(x, z), z, '#9a7552', 12), box(0.6, 0.05, 0.15, x, gyAt(x, z) + 0.22, z, '#f4f2ea')); }
+    for (const [u, v, w, d] of [[9, -3, 6, 0.45], [-3, 9, 0.45, 6]]) { const [x, z] = at(u, v), gy = gyAt(x, z); solid.push(box(w, 0.45, d, x, gy, z, '#6d5a44')); }   // team benches along the lines
+    // bleachers: aluminium steps facing the field
+    for (const Bl of S.bleachers) { const gy = gyAt(Bl.x, Bl.z), steps = 5;
+      for (let i = 0; i < steps; i++) solid.push(place(box(Bl.len, 0.42 * (i + 1), 0.8, 0, 0, -0.8 * i + 1.6, i % 2 ? '#b3b7ba' : '#9fa4a7'), Bl.x, gy, Bl.z, Bl.ry)); }
+    // the football field: goal posts at both ends, four light poles
+    const cx = (S.field.x0 + S.field.x1) / 2;
+    for (const z of S.posts) { const gy = gyAt(cx, z), Y = '#e8c53a'; solid.push(tube(0.12, 0.14, 3.1, cx, gy, z, Y, 8), box(5.6, 0.14, 0.14, cx, gy + 3.0, z, Y)); for (const s of [-1, 1]) solid.push(tube(0.06, 0.06, 6, cx + s * 2.8, gy + 3.0, z, Y, 6)); }
+    for (const [x, z] of S.lights) { const gy = gyAt(x, z), face = Math.atan2(cx - x, (S.field.z0 + S.field.z1) / 2 - z); solid.push(tube(0.16, 0.26, 16, x, gy, z, '#8d9194', 8), place(box(2.6, 1.1, 0.35, 0, 15.6, 0.2, '#3f4448'), x, gy, z, face)); }
+    // white lines (worlds/elCentro.js schoolLines), laid a few cm over the ground in short pieces so they follow it
+    for (const [x0, z0, x1, z1, w] of schoolLines()) { const len = Math.hypot(x1 - x0, z1 - z0), n = Math.max(1, Math.ceil(len / 3)), a = -Math.atan2(z1 - z0, x1 - x0);
+      for (let i = 0; i < n; i++) { const mx = x0 + (x1 - x0) * (i + 0.5) / n, mz = z0 + (z1 - z0) * (i + 0.5) / n; const g = new THREE.PlaneGeometry(len / n + 0.02, w); g.rotateX(-Math.PI / 2); g.rotateY(a); g.translate(mx, height(mx, mz) + 0.08, mz); solid.push(strip(paint(g, '#f1f1ec'))); } }
   }
   // the water tower: four legs with braces, the tank with the town's name, a cone roof and a catwalk
   const T = WATER_TOWER, ty = height(T.x, T.z) - 0.1, top = T.h - 7, leg = T.r * 0.8;

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { townPlan, townLots, townStreets, TOWN_BOX, WATER_TOWER, STREET_HALF, MAIN_HALF, WALK, MAIN_Z, inTown, lotToWorld, CAR_MODELS, carportAt } from './elCentro.js';
+import { townPlan, townLots, townStreets, TOWN_BOX, WATER_TOWER, STREET_HALF, MAIN_HALF, WALK, MAIN_Z, inTown, lotToWorld, CAR_MODELS, carportAt, SCHOOL, schoolPlan, schoolGround, schoolLines } from './elCentro.js';
 
 const SPINE = -70.7;
 const P = townPlan(SPINE);
@@ -120,4 +120,29 @@ test('a carport car stands under its carport', () => {
 
 test('parked cars are solid', () => {
   for (const c of P.cars) assert.ok(P.colliders.some(([x, z, r]) => Math.hypot(x - c.x, z - c.z) < r));
+});
+
+test('the school and its fields: east of the last side street, short of CA-111 and the water tower, inside the town', () => {
+  const S = schoolPlan(), F = S.field, H = S.home;
+  const CA111_WEST_EDGE = 175 - 4.4;   // CA-111's line runs x 175-187 past the town (probed Nov 29), half-width 4.4
+  assert.ok(SCHOOL.x1 < CA111_WEST_EDGE - 2 && SCHOOL.x0 > 98 + STREET_HALF + WALK, 'between the side street sidewalk and CA-111');
+  assert.ok(Math.hypot(WATER_TOWER.x - WATER_TOWER.x, SCHOOL.z1 - WATER_TOWER.z) > 14, 'short of the water tower');
+  for (const [x, z] of [[SCHOOL.x0, SCHOOL.z0], [SCHOOL.x1, SCHOOL.z1]]) assert.ok(inTown(x, z));
+  // the diamond's fence and the football field fit the grounds; the building stands between them
+  assert.ok(H.x + S.fence <= SCHOOL.x1 + 0.01 && H.z + S.fence < S.lot.z0 && H.x - 5 >= SCHOOL.x0 - 0.01 && H.z - 5 >= SCHOOL.z0 - 0.01);
+  assert.ok(F.x0 > SCHOOL.x0 && F.x1 < SCHOOL.x1 && F.z0 > S.building.z + S.building.w / 2 && F.z1 < SCHOOL.z1);
+  // ground: dirt on the skin and mound, grass in the field, concrete in the lot; nothing outside
+  assert.equal(schoolGround(H.x + S.base * 0.48, H.z + S.base * 0.48), 'dirt');
+  assert.equal(schoolGround(H.x + S.base / 2, H.z + 4), 'grass');
+  assert.equal(schoolGround(H.x + S.base * 1.2, H.z + S.base * 0.3), 'dirt', 'between first and second, on the skin');
+  assert.equal(schoolGround(H.x + 35, H.z + 30), 'grass', 'the outfield');
+  assert.equal(schoolGround((F.x0 + F.x1) / 2, (F.z0 + F.z1) / 2), 'grass');
+  assert.equal(schoolGround(S.lot.x0 + 2, (S.lot.z0 + S.lot.z1) / 2), 'concrete');
+  assert.equal(schoolGround(0, 0), null); assert.equal(P.ground(F.x0 + 4, F.z0 + 10), 'grass');
+  assert.ok(schoolLines().length >= 15);
+  // solid: the building's walls, the fences, goal posts, light poles; the school lot's cars stay off the building and the flagpole
+  assert.ok(P.colliders.some(([x, z]) => Math.abs(x - (S.building.x - S.building.d / 2 + 0.3)) < 0.5 && Math.abs(z - S.building.z) < 2));
+  for (const [x, z] of S.lights) assert.ok(P.colliders.some(c => Math.hypot(c[0] - x, c[1] - z) < 0.01));
+  const B = S.building, bx0 = B.x - B.d / 2, bx1 = B.x + B.d / 2, bz0 = B.z - B.w / 2, bz1 = B.z + B.w / 2;
+  for (const c of P.cars.filter(c => c.x > SCHOOL.x0 - 1)) { const A = aabb(carBox(c)); assert.ok(!(A.x1 > bx0 && A.x0 < bx1 && A.z1 > bz0 && A.z0 < bz1), 'car in the school'); assert.ok(Math.hypot(c.x - S.flag.x, c.z - S.flag.z) > 2.5, 'car on the flagpole'); }
 });

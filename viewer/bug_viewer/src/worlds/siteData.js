@@ -5,6 +5,8 @@ import { LOOT_COLLIDERS } from '../game/loot.js';
 import { TREE_COLLIDERS } from './flora.js';
 import './cover.js';   // (lays out the farmland)
 import { onFarmland } from './farmLayout.js';
+import { REAL } from './world.js';
+import { inTown } from './elCentro.js';
 import { OFFICE, BREAKER } from './office.js';
 import { SIDE_BAY, BUG_BAY } from './sideBay.js';
 import { STORE, DOOR, COUNTER, SHELVES, COOLER } from './dustyLayout.js';
@@ -96,7 +98,7 @@ for (let tries = 0; CACTI.length < 1700 && tries < 90000; tries++) {
   CACTI.push({ x, z, s: sc, ry: r() * 6, arms: r() < 0.6 });
 }
 // the valley's farmland is cleared ground: take the rocks and cacti out of it (after the scatter, so everything else stays put)
-for (const list of [BOULDERS, CACTI]) for (let i = list.length - 1; i >= 0; i--) if (onFarmland(list[i].x, list[i].z)) list.splice(i, 1);
+for (const list of [BOULDERS, CACTI]) for (let i = list.length - 1; i >= 0; i--) if (onFarmland(list[i].x, list[i].z) || (REAL && inTown(list[i].x, list[i].z, 4))) list.splice(i, 1);   // and El Centro's streets, yards and school fields
 const scenery = [...BOULDERS.map(b => [b.x, b.z, b.s * 1.05, height(b.x, b.z) + b.s * 0.9]), ...CACTI.map(c => [c.x, c.z, 0.45 * c.s, height(c.x, c.z) + c.s * 2])];
 
 // ---- Dry Wells: storefronts along main street (z = 300). front faces the street ----

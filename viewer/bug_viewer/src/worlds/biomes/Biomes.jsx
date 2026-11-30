@@ -8,6 +8,8 @@ import { Ribbon, looseTex } from '../TestCenter.jsx';
 import { scatterChunk, CHUNK } from './scatter.js';
 import { ribbonStrip } from './pathmath.js';
 import { TRUNKS, colliderOf } from './trunks.js';
+import { REAL } from '../world.js';
+import { inTown } from '../elCentro.js';
 
 const NEAR = { conifer: 520, broadleaf: 460, bush: 150, rock: 260 }, SHADOW_R = 110, REFRESH = 0.15;
 
@@ -32,7 +34,7 @@ const assets = () => shared || (shared = {
 });
 
 const ctx = {
-  weight: (def, x, z) => BIO.weight(def, x, z), height, onRoad: isRoad,
+  weight: (def, x, z) => BIO.weight(def, x, z), height, onRoad: (x, z) => isRoad(x, z) || (REAL && inTown(x, z, 4)),   // ?realmap: and nothing grows in El Centro
   trailDist: (x, z) => BIO.trailDist(x, z), riverDist: (x, z) => BIO.riverDist(x, z), trailHalf: 2.2, riverHalf: 6,
 };
 

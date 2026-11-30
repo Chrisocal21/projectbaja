@@ -46,6 +46,7 @@ import { mouthCover } from './roadNetwork.js';
 import WildScenery, { ValleyTrees } from './WildScenery.jsx';
 import { coverLite, farmGround } from './cover.js';
 import { onFarmland } from './farmLayout.js';
+import { inTown } from './elCentro.js';   // El Centro grows no desert rocks or scrub
 import FarmScenery from './FarmScenery.jsx';
 import LandClaims from './LandClaims.jsx';
 import BuildSites from './BuildSites.jsx';
@@ -942,7 +943,7 @@ export default function CountyScene() {
     <React.Suspense fallback={null}><Flora /></React.Suspense>
     {REAL && <WildScenery />}
     <React.Suspense fallback={null}><Desert /></React.Suspense>
-    {REAL && <React.Suspense fallback={null}><RealScenery heightAt={height} surfaceAt={surface} regionAt={border().regionAt} roadAt={(x, z) => highways().near(x, z)} avoid={(x, z) => onCore(x, z) || isRoad(x, z) || highways().isNear(x, z, 14) || onFarmland(x, z)} /></React.Suspense>}
+    {REAL && <React.Suspense fallback={null}><RealScenery heightAt={height} surfaceAt={surface} regionAt={border().regionAt} roadAt={(x, z) => highways().near(x, z)} avoid={(x, z) => onCore(x, z) || isRoad(x, z) || highways().isNear(x, z, 14) || onFarmland(x, z) || inTown(x, z, 4)} /></React.Suspense>}
     {REAL && <ValleyTrees />}
     {REAL && <FarmGroundUpdater />}
     <LandClaims />

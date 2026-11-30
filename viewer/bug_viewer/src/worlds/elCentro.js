@@ -16,7 +16,7 @@ export const MAIN_Z = 690;        // Main Street, east-west
 const ROWS = [550, 620, MAIN_Z];  // east-west streets (z)
 const COLS = [-232, -152, 18, 98];// north-south streets (x); CA-86 runs between the second and third
 /** everything the town owns, with its edge (the farmland, desert scatter and farm buildings keep out of it) */
-export const TOWN_BOX = { x0: COLS[0] - 22, x1: COLS[3] + 22, z0: ROWS[0] - 42, z1: MAIN_Z + 44 };
+export const TOWN_BOX = { x0: COLS[0] - 22, x1: 172, z0: ROWS[0] - 42, z1: MAIN_Z + 44 };   // x1: the school and its fields, east of the last side street, short of CA-111
 /** the water tower: on the farmland south-east of town, by I-8 (real: on farmland in the south-east quadrant, seen from I-8) */
 export const WATER_TOWER = { x: 128, z: 742, h: 30, r: 5.2 };
 
@@ -152,6 +152,7 @@ export function makeTownGround(lots) {
   R.forEach((r, i) => { for (let cx = Math.floor(r.x0 / GC); cx <= Math.floor(r.x1 / GC); cx++) for (let cz = Math.floor(r.z0 / GC); cz <= Math.floor(r.z1 / GC); cz++) { const k = cx * 65536 + cz; (cells.get(k) || cells.set(k, []).get(k)).push(i); } });
   return (x, z) => {
     if (!inTown(x, z)) return null;
+    const sg = schoolGround(x, z); if (sg) return sg;
     const list = cells.get(Math.floor(x / GC) * 65536 + Math.floor(z / GC)); if (!list) return 'dryGrass';
     for (const i of list) { const r = R[i]; if (x >= r.x0 && x <= r.x1 && z >= r.z0 && z <= r.z1) return r.key; }
     return 'dryGrass';
@@ -205,6 +206,7 @@ export function townCars(lots, spine = -72) {
       for (let k = 0; k < n; k++) { const x = l.x - l.w / 2 + 0.75 + (k + 0.5) * (l.w - 1.5) / n; if (hash(x, front, 45) < 0.3) add('lot', kind(hash(x, front, 46)), x, front + side * (18 - 3.2), side > 0 ? 0 : Math.PI); }
     }
   }
+  { const L = schoolPlan().lot; for (const k of [1, 4, 5, 8]) add('lot', kind(hash(k, 7, 47)), L.x0 + 3 + k * 2.9, L.z1 - 3.2, 0); }   // a few in the school lot, nose in toward the building's side
   return out;
 }
 /** solid circles [x, z, r, top] along each parked car */
@@ -214,11 +216,71 @@ export function carColliders(cars) {
   return out;
 }
 
+// ---------------- the school and its ball fields (Chris, Nov 29: "make it a baseball field and probably a school there") ----------------
+// The open strip east of the last side street, between it and CA-111 (x ~175-185), north of the water tower. North to south: a baseball
+// diamond, the school (two storeys, facing the side street, a paved lot in front), a football field with bleachers and lights.
+// PROPOSAL: no name; sizes scaled down to fit (a youth diamond, a short football field), like the rest of the town.
+export const SCHOOL = { x0: 108, x1: 168, z0: 514, z1: 722 };
+const HOME = { x: 117, z: 520 }, BASE = 21, FENCE = 49;   // home plate; the diamond's foul lines run +x (first base) and +z (third base)
+const FIELD = { x0: 118, x1: 162, z0: 630, z1: 716 };    // the football field, end line to end line (north-south)
+export function schoolPlan() {
+  const S = SCHOOL, yard = (FIELD.z1 - FIELD.z0) / 12;   // 10 'yards' of play plus an end zone each end
+  return {
+    home: HOME, base: BASE, fence: FENCE, field: FIELD, yard,
+    building: { x: 150, z: 600, w: 34, d: 22, h: 7.4, ry: -Math.PI / 2 },   // front faces -x (the side street); w along z, d along x
+    lot: { x0: S.x0, x1: 138, z0: 584, z1: 616 },
+    flag: { x: 136, z: 600 },
+    bleachers: [{ x: 166, z: (FIELD.z0 + FIELD.z1) / 2, len: 40, ry: -Math.PI / 2 }, { x: HOME.x + 30, z: S.z0 + 0.5, len: 14, ry: 0 }],   // facing the field: east sideline; behind first base
+    posts: [FIELD.z0 - 1, FIELD.z1 + 1],   // the goal posts, just behind each end line
+    lights: [[FIELD.x0 - 4, FIELD.z0 + 8], [FIELD.x1 + 4, FIELD.z0 + 8], [FIELD.x0 - 4, FIELD.z1 - 8], [FIELD.x1 + 4, FIELD.z1 - 8]],
+  };
+}
+/** the diamond's local frame: u along the first-base line (+x), v along the third-base line (+z) */
+const uv = (x, z) => [x - HOME.x, z - HOME.z];
+/** the school grounds' own surface at (x, z), or null: the diamond's skin and mound are dirt, the fields and the yard lawn, the lot concrete */
+export function schoolGround(x, z) {
+  const S = SCHOOL; if (x < S.x0 || x > S.x1 || z < S.z0 || z > S.z1) return null;
+  const [u, v] = uv(x, z), r = Math.hypot(u, v);
+  if (u > -4 && v > -4 && r < FENCE) {   // the baseball field
+    if (Math.hypot(u - BASE * 0.48, v - BASE * 0.48) < 2.6) return 'dirt';   // the mound
+    if (u > 2.2 && v > 2.2 && u < BASE - 2.2 && v < BASE - 2.2) return 'grass';   // the infield grass, inside the base paths
+    if (r < BASE * 1.42 + 2 && u > -1.5 && v > -1.5) return 'dirt';   // the skin: base paths and the arc behind them
+    if (r < 3.5) return 'dirt';   // round home plate
+    return 'grass';
+  }
+  const P = schoolPlan(), L = P.lot;
+  if (x >= L.x0 && x <= L.x1 && z >= L.z0 && z <= L.z1) return 'concrete';
+  if (x >= FIELD.x0 - 3 && x <= FIELD.x1 + 3 && z >= FIELD.z0 - 4 && z <= FIELD.z1 + 4) return 'grass';
+  return null;   // the rest stays the town's dry grass
+}
+/** white lines over the fields: [[x0, z0, x1, z1, width], ...] (foul lines, batter's boxes, the football field's sidelines, end lines and yard lines) */
+export function schoolLines() {
+  const P = schoolPlan(), F = P.field, out = [];
+  out.push([HOME.x, HOME.z, HOME.x + FENCE, HOME.z, 0.12], [HOME.x, HOME.z, HOME.x, HOME.z + FENCE, 0.12]);
+  out.push([F.x0, F.z0, F.x0, F.z1, 0.25], [F.x1, F.z0, F.x1, F.z1, 0.25]);
+  for (let k = 0; k <= 12; k++) { const z = F.z0 + k * P.yard; out.push([F.x0, z, F.x1, z, k === 0 || k === 12 || k === 1 || k === 11 ? 0.3 : 0.15]); }
+  return out;
+}
+/** solid circles [x, z, r, top] for the school: its walls, the backstop and outfield fence posts, the bleachers, goal posts and light poles */
+export function schoolColliders() {
+  const P = schoolPlan(), out = [], b = P.building, c = Math.cos(b.ry), s = Math.sin(b.ry);
+  const W = (u, v) => [b.x + u * c + v * s, b.z - u * s + v * c];
+  const edge = (a, d) => { const n = Math.ceil(Math.hypot(d[0] - a[0], d[1] - a[1]) / 1.1); for (let i = 0; i <= n; i++) { const [x, z] = W(a[0] + (d[0] - a[0]) * i / n, a[1] + (d[1] - a[1]) * i / n); out.push([x, z, 0.65, 99]); } };
+  const w = b.w / 2 - 0.3, d = b.d / 2 - 0.3; for (const [a, e] of [[[-w, -d], [w, -d]], [[w, -d], [w, d]], [[w, d], [-w, d]], [[-w, d], [-w, -d]]]) edge(a, e);
+  for (let a = Math.PI; a <= Math.PI * 1.5 + 0.01; a += 0.2) out.push([HOME.x + Math.cos(a) * 5, HOME.z + Math.sin(a) * 5, 0.3, 99]);   // the backstop
+  for (let a = 0; a <= Math.PI / 2 + 0.01; a += 0.04) out.push([HOME.x + Math.cos(a) * FENCE, HOME.z + Math.sin(a) * FENCE, 0.3, 99]);   // the outfield fence
+  for (const B of P.bleachers) { const fx = Math.sin(B.ry), fz = Math.cos(B.ry); for (let t = -B.len / 2; t <= B.len / 2; t += 1.5) out.push([B.x + fz * t, B.z - fx * t, 1.4, 3]); }
+  for (const z of P.posts) out.push([(P.field.x0 + P.field.x1) / 2, z, 0.3, 99]);
+  for (const [x, z] of P.lights) out.push([x, z, 0.4, 99]);
+  out.push([P.flag.x, P.flag.z, 0.2, 99]);
+  return out;
+}
+
 /** the whole plan (cached per spine) */
 let cached = null;
 export function townPlan(spine = -72) {
   if (cached?.spine === spine) return cached;
   const lots = townLots(spine);
   const cars = townCars(lots, spine);
-  return (cached = { spine, lots, trees: townTrees(lots), cars, streets: townStreets(), walks: townWalks(spine), ground: makeTownGround(lots), colliders: [...townColliders(lots), ...carColliders(cars)] });
+  return (cached = { spine, lots, trees: townTrees(lots), cars, streets: townStreets(), walks: townWalks(spine), ground: makeTownGround(lots), colliders: [...townColliders(lots), ...carColliders(cars), ...schoolColliders()] });
 }
