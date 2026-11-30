@@ -9,7 +9,25 @@ const SEA_FLOOR = -30;    // outside the data box: open sea
 /** meta = border.json, H = Float32Array heights (m), M = Uint8Array mask (bit0 sea, bit1 Salton Sea) */
 export function makeBorder(meta, H, M) {
   const { nx, nz, cell, x0, z0 } = meta, lakeY = meta.lakeLevel;
-  for (let k = 0; k < M.length; k++) if (M[k] & 2) H[k] = Math.min(H[k], lakeY - 1.5);   // the data's Salton Sea is flat at its own surface: sink the bed so it is really under water
+  // The Salton Sea's mask is whole data cells, so its edge is a staircase and the waterline zigzags. Spread each lake cell over its
+  // neighbours (a Gaussian about 1.2 cells wide) into a smooth 0..1 "how much lake" field LK: the shore is where it is one half.
+  // The data's lake is flat at its own surface, so the ground follows the field: the bed 1.5 m down in open water (as before),
+  // rising through the water level on the half line to a shallow beach that meets the real land (all of it 0.9 m+ above the water).
+  const LK = new Uint8Array(nx * nz), LR = 3, LS = 1.2, lw = [];
+  let lsum = 0; for (let dj = -LR; dj <= LR; dj++) for (let di = -LR; di <= LR; di++) { const w = Math.exp(-(di * di + dj * dj) / (2 * LS * LS)); lw.push(w); lsum += w; }
+  // only the sea itself: the data's few stray lake specks elsewhere (a handful of cells each, some in the LA harbour) stay as they were
+  const seen = new Uint8Array(nx * nz), big = [];
+  for (let k0 = 0; k0 < M.length; k0++) if ((M[k0] & 2) && !seen[k0]) {
+    const comp = [k0]; seen[k0] = 1;
+    for (let n = 0; n < comp.length; n++) { const k = comp[n], i = k % nx; for (const q of [i > 0 && k - 1, i < nx - 1 && k + 1, k - nx, k + nx]) if (q !== false && q >= 0 && q < M.length && (M[q] & 2) && !seen[q]) { seen[q] = 1; comp.push(q); } }
+    if (comp.length >= 200) big.push(...comp); else for (const k of comp) { LK[k] = 255; H[k] = Math.min(H[k], lakeY - 1.5); }
+  }
+  const acc = new Map();
+  for (const k of big) {
+    const i = k % nx, j = (k - i) / nx; let n = 0;
+    for (let dj = -LR; dj <= LR; dj++) for (let di = -LR; di <= LR; di++, n++) { const a = i + di, c = j + dj; if (a >= 0 && c >= 0 && a < nx && c < nz) { const q = c * nx + a; acc.set(q, (acc.get(q) || 0) + lw[n] / lsum); } }
+  }
+  for (const [k, v] of acc) { const s = Math.min(1, v); LK[k] = Math.round(s * 255); H[k] = Math.min(H[k], lakeY + 3 * (0.5 - s)); }
   const x1 = x0 + (nx - 1) * cell, z1 = z0 + (nz - 1) * cell;
   const at = (i, j) => H[j * nx + i];
   // Distance to marine water in map metres. Build once so vegetation and
@@ -46,11 +64,20 @@ export function makeBorder(meta, H, M) {
     if (i < 0 || j < 0 || i >= nx || j >= nz) return 1;
     return M[j * nx + i];
   }
-  /** the water surface over (x, z), or null: the ocean at SEA_Y, the Salton Sea at its own level (below sea level) */
+  /** 0..1, bilinear: how much of (x, z) is the Salton Sea (one half on the shoreline) */
+  function lakeAt(x, z) {
+    const fx = (x - x0) / cell, fz = (z - z0) / cell;
+    if (fx < 0 || fz < 0 || fx > nx - 1 || fz > nz - 1) return 0;
+    const i = Math.min(nx - 2, fx | 0), j = Math.min(nz - 2, fz | 0), k = j * nx + i, tx = fx - i, tz = fz - j;
+    if (!(LK[k] | LK[k + 1] | LK[k + nx] | LK[k + nx + 1])) return 0;
+    return ((LK[k] * (1 - tx) + LK[k + 1] * tx) * (1 - tz) + (LK[k + nx] * (1 - tx) + LK[k + nx + 1] * tx) * tz) / 255;
+  }
+  /** the water surface over (x, z), or null: the ocean at SEA_Y, the Salton Sea at its own level (below sea level). The lake's
+   *  edge follows the smoothed ground, so it is under water inside the shoreline and wet sand for a few metres up the beach */
   function waterAt(x, z) {
     const m = maskAt(x, z), h = heightAt(x, z);
     if ((m & 1) && h < SEA_Y) return SEA_Y;
-    if ((m & 2) && h < lakeY + 0.3) return lakeY;
+    if (h < lakeY + 0.3 && ((m & 2) || lakeAt(x, z) > 0.05)) return lakeY;
     return null;
   }
   /** Sand carried inland from a mapped shoreline, fading with distance and elevation. */
@@ -91,7 +118,7 @@ export function makeBorder(meta, H, M) {
     if (h > 180) return slope > 0.3 ? SURFACES.rock : SURFACES.dirt;
     return SURFACES.scrub;
   }
-  return { meta, bounds: { x0, x1, z0, z1 }, heightAt, maskAt, waterAt, shoreAt, coastalGrowth, regionAt, surfaceAt, lakeY };
+  return { meta, bounds: { x0, x1, z0, z1 }, heightAt, maskAt, waterAt, lakeAt, lakeField: LK, shoreAt, coastalGrowth, regionAt, surfaceAt, lakeY };
 }
 
 let data = null, pending = null;

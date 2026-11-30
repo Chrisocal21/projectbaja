@@ -137,7 +137,7 @@ const MILL_Z = 125, corner = (a, b, c, r = 30) => { const l1 = Math.hypot(b[0] -
 const straight = (a, b, step = 400) => { const n = Math.max(1, Math.round(Math.hypot(b[0] - a[0], b[1] - a[1]) / step)); return Array.from({ length: n + 1 }, (_, i) => [a[0] + (b[0] - a[0]) * i / n, a[1] + (b[1] - a[1]) * i / n]); };
 const REAL_CTRL = REAL && {
   mill: straight([hwX(MILL_Z), MILL_Z], [-1500, MILL_Z]),
-  lakebed: straight([-300, MILL_Z], [-300, -1300]),
+  lakebed: straight([-300, MILL_Z], [-300, (() => { let z = MILL_Z; while (z > -1300 && BD.lakeAt(-300, z - 5) < 0.12) z -= 5; return z; })()]),   // ends on the Salton Sea beach (it ran 600 m on into the water)
   canyon: [[35, 945], [0, 1015], [-80, 1200], [-140, 1650], [-200, 1800], canyonEnd],
   farmLane: straight([0, 1015], [-934, 952], 300),
   millEnd: [[-1500, MILL_Z], ...corner([-1500, MILL_Z], [-1500, 372], [-1790, 372]), [-1790, 372]],
@@ -315,7 +315,7 @@ export const SITES = {
   proving:   site('proving', at(PG_D, 700, -700), -Math.PI / 2, 30, 'concrete'),
   shack1:    site('shack1', at(CANYON_D, -330, 1180), 0.4, 9, 'dirt'),
   shack2:    site('shack2', [-1815, 372], Math.PI / 2, 9, 'dirt'),
-  shack3:    site('shack3', [-1430, -1580], 0.8, 9, 'dirt'),
+  shack3:    REAL ? site('shack3', [-1480, -1547], -0.98, 9, 'dirt') : site('shack3', [-1430, -1580], 0.8, 9, 'dirt'),   // ?realmap: on the Salton Sea's west shore, 55 m up the beach, facing CA-86 (it stood on the waterline)
 };
 /** the player's land around grandpa's garage: the build-mode grid lives inside it */
 export const PROPERTY = { x: 0, z: 0, w: 60, d: 50 };
@@ -418,6 +418,12 @@ for (const site of Object.values(SITES)) {
   for (const road of ROADS) for (const p of road.path.pts) {
     const d = Math.hypot(p.x - start.x, p.z - start.z);
     if (d < best) { best = d; target = p; half = ROAD_HALF[road.kind]; }
+  }
+  // ?realmap: a drive that would cross the Salton Sea goes to the nearest real highway instead (the lakeside shack, onto CA-86)
+  if (REAL && best > half) for (let i = 0; i <= 20; i++) if (BD.waterAt(start.x + (target.x - start.x) * i / 20, start.z + (target.z - start.z) * i / 20) != null) {
+    best = Infinity;
+    for (const road of HW.roads) if (road.kind !== 'dirt') for (const p of road.pts) { const d = Math.hypot(p.x - start.x, p.z - start.z); if (d < best) { best = d; target = p; half = road.style?.half ?? 4; } }
+    break;
   }
   if (best <= half) continue;
   const path = makePath([[start.x,start.z],[target.x,target.z]], false, 1);

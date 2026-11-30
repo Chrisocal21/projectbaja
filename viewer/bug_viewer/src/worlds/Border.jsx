@@ -111,7 +111,8 @@ export function WaterSheet({ bit, y, color }) {
   const B = border(), ref = useRef(), { camera } = useThree();
   const mat = useMemo(() => {
     const { nx, nz, cell, x0, z0 } = B.meta, data = new Uint8Array(nx * nz);
-    for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) data[j * nx + i] = (B.maskAt(x0 + i * cell, z0 + j * cell) & bit) ? 255 : 0;
+    if (bit === 2 && B.lakeField) data.set(B.lakeField);   // the Salton Sea: the smoothed lake field (0.5 on the shore), so the edge is a curve, not data cells
+    else for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) data[j * nx + i] = (B.maskAt(x0 + i * cell, z0 + j * cell) & bit) ? 255 : 0;
     const tex = new THREE.DataTexture(data, nx, nz, THREE.RedFormat, THREE.UnsignedByteType); tex.magFilter = tex.minFilter = THREE.LinearFilter; tex.needsUpdate = true;
     // the ocean also gets the seabed height (half resolution, half floats) so the water can be deeper-coloured offshore and break into surf lines on the shelf
     let hTex = null;
@@ -131,6 +132,21 @@ export function WaterSheet({ bit, y, color }) {
           {
             vec2 uv = (vWXZ - uBox.xy + 0.5 * uCell) / uBox.zw;
             float mask = (uv.x < 0.0 || uv.y < 0.0 || uv.x > 1.0 || uv.y > 1.0) ? ${bit === 1 ? '1.0' : '0.0'} : texture2D(tMask, uv).r;
+            ${bit === 2 ? `
+            // the lake: the ground meets the water on the field's half line, so the sheet only has to cover it (no fade at its edge).
+            // Ripples are three swells at odd angles (one sine times another made a chequerboard), a lighter shallow band and a
+            // broken line of foam along the shore
+            if (mask < 0.3) discard;
+            float wave = 0.5 * sin(vWXZ.x * 0.061 + vWXZ.y * 0.034 - uWaterTime * 0.8)
+                       + 0.3 * sin(vWXZ.y * 0.093 - vWXZ.x * 0.029 + uWaterTime * 0.6)
+                       + 0.2 * sin(vWXZ.x * 0.17 - vWXZ.y * 0.13 - uWaterTime * 1.1);
+            diffuseColor.rgb *= 0.96 + 0.06 * wave;
+            float shallow = 1.0 - smoothstep(0.5, 0.85, mask);
+            diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.45, 0.66, 0.62), shallow * 0.55);
+            float lip = 1.0 - smoothstep(0.5, 0.58, mask);
+            float foam = lip * smoothstep(-0.2, 0.5, wave) * 0.6;
+            diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.86, 0.9, 0.88), foam);
+            diffuseColor.a = mix(0.92, 0.7, shallow);` : `
             if (mask < 0.08) discard;
             float wave = sin(vWXZ.x * 0.075 + vWXZ.y * 0.045 - uWaterTime * 0.8)
                        * sin(vWXZ.y * 0.11 - vWXZ.x * 0.025 + uWaterTime * 0.55);
@@ -138,7 +154,7 @@ export function WaterSheet({ bit, y, color }) {
             float shore = 1.0 - smoothstep(0.55, 0.9, mask);
             float foam = smoothstep(0.2, 0.65, wave) * shore * 0.32;
             diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.72, 0.82, 0.81), foam);
-            diffuseColor.a *= smoothstep(0.08, 0.72, mask);
+            diffuseColor.a *= smoothstep(0.08, 0.72, mask);`}
             ${bit === 1 ? `
             // depth tint and surf lines (ocean only): shallow turquoise over the shelf, deep blue offshore, white lines that run up the beach
             float bed = (uv.x < 0.0 || uv.y < 0.0 || uv.x > 1.0 || uv.y > 1.0) ? -30.0 : texture2D(tHeight, uv).r;

@@ -49,7 +49,7 @@ if (VALLEY) setLandMaker(() => {
   const wet = wildCreeks().map(c => ({ pts: c.pts.map(q => ({ x: q[0], z: q[1] })), half: c.hw * 2.4 + 4 })).filter(inside);
   const sites = [YARD, ...Object.values(SITES).filter(s => s.id !== 'garage').map(s => ({ x: s.x, z: s.z, r: s.r + 10 })), ...(junctions()?.roadside?.sites || []).map(s => ({ x: s.x, z: s.z, r: 34 }))];
   const quiet = Object.values(SITES).map(s => ({ x: s.x, z: s.z, r: s.r + 130 + 70 }));   // FarmScenery.jsx keeps farm buildings 130 m off them
-  const L = buildLand({ bounds: b, valley: valleyAt, roads, wet, sites, quiet, water: (x, z) => border().waterAt(x, z) != null });
+  const L = buildLand({ bounds: b, valley: valleyAt, roads, wet, sites, quiet, water: (x, z) => border().waterAt(x, z) != null || (border().lakeAt?.(x, z) || 0) > 0.15 });   // fields stop ~25 m short of the Salton Sea: a beach
   Object.assign(landStats, { ms: L.ms, cells: L.nx * L.nz, blocks: L.blocks.length, pieces: L.pieces.length, fields: L.parcels.length, turned: L.blocks.filter(B => B.deg).length });
   return L;
 });
