@@ -477,3 +477,35 @@ See `docs/GARAGE_BUSINESS_PLAN.md`. No art is needed yet. Later pieces will like
 - Customers now arrive in a pickup, sedan, van, dirt bike or street motorcycle. All five are simple shape stand-ins (`viewer/bug_viewer/src/worlds/CustomerRides.jsx`).
 - Nov 26 update: the dirt bike and a second (old, blue) pickup now use real models from Chris's asset drop. Still wanted later: real GLB models of a 4-door sedan (~4.7 m), a work van (~4.9 m) and a street motorcycle (~2.2 m), +z forward, ground at y=0, plain paint the game can recolour. Wait for filenames and sizes from Claude before making them.
 - Nov 26 update: Claude added crop fields, grass and windbreak tree rows around the garage valley. Still wanted later: low-poly GLB trees (salt cedar/tamarisk, eucalyptus, fan palm), under about 1,500 triangles each, y up, trunk base at y=0. Wait for filenames from Claude before making them.
+
+## Nov 29: controller haptics, Step 1 audit (Claude; no code written yet)
+For the Forge's "Controller Haptics Handoff". Read-only audit; building waits for Chris's go.
+
+**Gamepad input today**
+- `viewer/bug_viewer/src/game/gamepad.js` `startGamepad()` (started from main.jsx): a requestAnimationFrame loop polls `navigator.getGamepads()`, turns buttons into key events, sticks/triggers into `pad.steer` / `pad.throttle` (RT throttle, LT brake). This is what DriveWorld uses.
+- `src/vehicle/input.js` `createInput().read()` also reads the pad, for the separate test sim under `src/vehicle/` (ProDebug), not the game car.
+
+**Rumble that already exists**
+- `game/gamepad.js` `terrainPulse(surface, speed, contacts, impact, compression)`: `dual-rumble`, 105 ms effects at most every 90 ms. Weak motor = a per-surface roughness table x speed; strong = landing speed / 12 + roughness x suspension compression. Called from `DriveWorld.jsx` (landings block, ~line 344) inside every physics substep, self-throttled. No trigger rumble, no on/off, no strength setting, no debug readout. Partly table-driven (roughness by surface name), not from suspension motion.
+
+**Physics values (car = one rigid body, `src/rigid.js` `stepBody` -> `b.wheels[]`, copied to the drive state by `readBody`)**
+| Value | Status | Where |
+|---|---|---|
+| Suspension compression per wheel | exists | `wheels[i].travel`, `rb.travel[]` |
+| Suspension velocity per wheel | partial | computed inside stepBody (`xdot`) but not exposed; derivable read-only from travel change per step |
+| Contact (grounded/airborne) per wheel | exists | `wheels[i].touching`; `rb.contacts`; `st.air` |
+| Normal load per wheel | exists | `wheels[i].load` |
+| Slip ratio per wheel | partial | wheel surface speed `u` and ground speed `vl` exist (ratio derivable); `state` '' / 'spin' / 'lock'; `looseness(w)` in wheelSpin.js |
+| Slip angle per wheel | exists | `wheels[i].sa` (tan of slip angle); `rb.slip` = worst rear |
+| Surface per wheel | exists | `wheels[i].ground` (tire ground lookup); car-centre surface key in DriveWorld |
+| Bump stop / bottom-out | exists (event) | DriveWorld: travel > 96% of stroke -> `st.bottomT`, clunk sound, wear |
+| Landing impact | exists | DriveWorld `imp` = vertical speed at touchdown (m/s, not an impulse), `st.impact` |
+| Engine RPM | exists | `st.rpm` (from `b.eng`) |
+| Wheel lock (braking) | exists | `wheels[i].state === 'lock'` |
+| Chassis acceleration | missing as a value | derivable read-only from `rb.vel` change per step |
+
+**Timing**: fixed physics step `STEP = 1/120 s` (`suspension.js`), up to 5 substeps per frame, run inside DriveWorld's `useFrame` (`simGuarded`), rendering after them in the same frame. The pad poll is its own requestAnimationFrame loop (~60 Hz).
+
+**Proposed build (after Chris's OK)**: new `src/game/controllerFeedback.js` (the repo is JS with no `src/simulation/` folder). Signals collected after each substep from the values above (read only), sent from the pad loop at <= 60 Hz with 80 ms effects. Strong = impact (suspension-velocity spikes, bottom-outs, landings); weak = roughness from per-wheel suspension velocity of grounded wheels x surface, plus a small RPM layer; left trigger = brake lock; right trigger = rear wheelspin; trigger rumble folds into the grips when unsupported. Settings (on/off, strength, trigger strength) in the phone's Settings; live values in the perf overlay.
+
+**Needs Chris's OK**: the existing `terrainPulse` would be retired (two writers would fight over one motor). It is the only change to existing code; nothing in physics is touched.
