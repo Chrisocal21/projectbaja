@@ -38,6 +38,28 @@ Seen in screenshots from the garage to El Centro. Causes are not yet investigate
 - **E. Signs of life:** parked vehicles (El Centro: done, Nov 29; few on purpose, no people on the sidewalks), mailboxes, fences, irrigation gates, lit windows at night, birds, ambient sound.
 - **F. Landmarks:** check the southern skyline against real references; border fence, rail line, packing sheds, hay yards. Chris (Nov 29): landmarks come soon, and ball fields (baseball, football or soccer) belong round most towns as standard structures, like El Centro's school fields: make them a reusable piece any town can place, not a one-off.
 - **G. Better building and tree models.**
+- **PG. The Proving Grounds playground** (Chris, Nov 29; plan below).
+
+## PG. The Proving Grounds playground (Chris, Nov 29): "Glen Helen on crack", "100% proving grounds"
+One racing playground round the Proving Grounds (x 1900 z -1760, level ground 38.7 m, hills rising west and south). It mixes
+rallycross with a circuit, a trophy-cross / dirt-bike MX compound and buggy stomping grounds, using both the flats and the hills.
+It is to racing and off-road testing what Glamis is to dunes. Chris's reference pictures are described one by one in Claude's
+memory (race-reference-images). No real brands, series or track names. Layout PROPOSAL, a screenshot of each step.
+- **PG1. Rallycross crossover** (on the flat): the paved circuit stays; a dirt sector runs through its infield and crosses the
+  asphalt at grade twice, with a joker loop, a gap jump (tarp on the face), a start grid under a light gantry, tire walls, concrete
+  barrier lines and red/white kerbs where dirt meets asphalt.
+- **PG2. MX / trophy-cross compound** (cut into the hillside west of the HQ): one big loop with many crossing lines, tall berms,
+  tabletops and step-ups, a whoop section, a water/mud pit, a perimeter road, pit buildings on the flat below.
+- **PG3. Buggy stomping grounds**: an open free-ride area of bowls, hills and sand between the courses, no fixed line.
+- **PG4. Stadium short course**: a tight dirt loop with jumps inside a ring of grandstands (the "X Games" arena feel).
+- **PG5. Hill climb**: a switchback road up the nearest real slope, half gravel and half paved, with drop-offs, guardrails, a start
+  line and spectator spots on the rocks.
+- **PG6. The place round it**: paddock tents, pit garages, haulers, grandstands, light poles, an RV/camping field, parking.
+- **PG7. Race timing** (once races run): a timer, lap, position and gaps on the HUD, and pace-note arrows on stages.
+- **Then the map:** the same pieces (hill climbs, stages, stomping grounds) placed round the map wherever the ground suits, off the
+  land claims, to make the map more of an explore mode.
+Done before it (Nov 29): the Proving Grounds' tracks sit on the real ground (they were in 37 m cuts); the trail drivability audit
+(49 problem paths down to 7).
 
 ## Roads (Chris, Nov 29): "smooth transitions, connections, endings, gradual height gain, terrain smoothing, road intersections"
 Seen in Chris's screenshots (Ocotillo I-8, Tijuana Mex 1D / Mex 2D, San Diego I-8) and measured over the whole map:
