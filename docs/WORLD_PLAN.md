@@ -102,7 +102,23 @@ memory (race-reference-images). No real brands, series or track names. Layout PR
   grade (1 slowest to 6 fastest, or HAIRPIN), read off the road. A teleport, getting out, flying or 5 s more than 45 m off the course
   stops the clock. Near a start line the panel says so. People and other racers in the stands and paddock: still to come.
 - **Then the map:** the same pieces (hill climbs, stages, stomping grounds) placed round the map wherever the ground suits, off the
-  land claims, to make the map more of an explore mode.
+  land claims, to make the map more of an explore mode. Steps (PROPOSAL order, Nov 30):
+  - **M1. Stomping grounds round the map.** Built Nov 30 (PROPOSAL, `worlds/stomp.js` `MAP_STOMPS`): eight more 200 m circles
+    of loose sand with the Proving Grounds kit (a bowl, 3-4 sand hills, 3 kickers, a spine, a mogul field; shapes laid out from a
+    seed, so a site keeps its layout). The sites came from a search of the whole real map every 400 m: open desert with no road,
+    water, farmland, town, built place, roadside jump or tree inside, 3-40 m of relief, gentle on average, little bare rock, and a
+    road 40-600 m from the edge; the best of each 4 km kept. They are 3.6 to 11.7 km from Walt's: x -2000 z 3000 (nearest),
+    -5600 -1400, 2000 -5800, -2800 -5800, 9600 1800, 8400 -5800, 8800 5800, 11600 -1800. Each has a STOMPING GROUNDS board
+    about 14 m off the nearest road, facing it, saying how far straight on (50-450 m). Rocks and cacti are cleared out of them;
+    nothing on the classic map. Chris's own staked claims live only in his browser, so they were not checked: if one sits on a
+    site, say so and it moves.
+  - **M2. Hill climbs on more real slopes:** the PG5 builder (graded road, hairpins, guardrails, start and finish arches, timing
+    and pace notes) run on 2-4 more slopes a search picks, each joined to the nearest road.
+  - **M3. Rally stages:** a search of every dirt road on the map (Nov 30) found them too straight for a stage: the best 1.5-3 km
+    stretch had three gentle bends (all grade 5-6). So stages need new roads, built like the hill climb: a twisting gravel road
+    graded through hills, 2-4 km, start and finish arches, timed with pace notes. Every new road is checked drivable.
+  - **M4. Explore:** each piece marked on the big map and the GPS once you have found it (driven within sight of it), its name
+    on the HUD area line, and your best times on the phone.
 Done before it (Nov 29): the Proving Grounds' tracks sit on the real ground (they were in 37 m cuts); the trail drivability audit
 (49 problem paths down to 7).
 

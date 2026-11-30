@@ -1,9 +1,24 @@
-# RESUME HERE (start page; rewritten Nov 27, 2026, night)
+# RESUME HERE (start page; top section rewritten Nov 30, 2026)
 
-## CURRENT TOPIC (Nov 28): the world, lovable / livable / recognizable
-Plan and progress: [WORLD_PLAN.md](./WORLD_PLAN.md). Stay on this topic. Codex is out for the week.
-- **Done:** A (broken-looking things), and the roads R1 to R4 Chris asked for on Nov 29 (junctions at one height, real-looking intersections, road ends, smoother banks). New code: `worlds/roadNetwork.js`.
-- **Open for Chris:** how the highways should pass Walt's garage (CA-86 now passes west; CA-111 stops south-east of it). Next in the plan: B (sky and light).
+## CURRENT TOPIC (Nov 30): the world, and the Proving Grounds playground carried round the map
+Plan and progress: [WORLD_PLAN.md](./WORLD_PLAN.md) (section "PG", then "Then the map"). Stay on this topic. Everything below is on `main`
+and pushed. Tests: **775 pass**; build clean; the classic map loads.
+- **Done Nov 29-30:** roads R1-R4, land layout L1-L2, dirt roads D1-D4, El Centro first version, and the whole Proving Grounds
+  playground PG1-PG7: rallycross through the circuit, the MX compound on the hillside, buggy stomping grounds, the stadium short
+  course, the hill climb, the paddock / parking / RV camping / MX pits, and race timing (laps, checkpoints, gaps to your best, your
+  top 10, hill climb pace notes). Dev teleports: `;` MX, `'` stomping grounds, `/` stadium, `,` hill climb, `.` paddock.
+- **Then the map, M1 done (Nov 30):** eight more stomping grounds round the real map (3.6-11.7 km from Walt's), each with a board by
+  the nearest road. **Next: M2**, hill climbs on more real slopes (Claude's rec: Opus). Then M3 rally stages (new roads: the existing
+  dirt roads are too straight), M4 explore marks on the maps.
+- **Play-test (Chris):** drive each PG course for a timed lap (the clock starts at the start line; the panel is top centre); the
+  hill climb's pace notes; jump the stomping grounds' kickers; find a stomping ground from its road sign.
+- **Open for Chris:** how the highways should pass Walt's garage (CA-86 passes west; CA-111 stops south-east of it). If any of your
+  staked claims sits on a new stomping ground, say so (staked claims live only in your browser). Water crossing depth (below) still open.
+- **Leftovers (not now):** PG1 tarp on the gap face, concrete barrier lines, grid boxes; people and racers in the stands and paddock;
+  the controller haptics rework; the river crossings on Baja 1000 #140 and Dirt road #155; steps on the rock trail. World plan B
+  (sky and light) is next after the map pieces.
+- **What to paste to ChatGPT:** `Pull main, read docs/CHATGPT_HANDOFF.md from the top (it is short now), and do the jobs in order,
+  one at a time. Run git status first, don't edit Claude's files, show me renders, then commit and push only your own files.`
 
 ## Nov 28: fly mode, valley farms, land claims
 - **Fly mode:** minimap stays on, M opens the big map, stopping drops you (or your car) where you are. No fall damage (PROPOSAL).

@@ -3,6 +3,7 @@
 // knobs at its north edge, and adds a sand bowl, sand hills, kickers off the escarpment edge, a spine and a mogul field, all in loose sand.
 // Everything is a height added to the real ground (county.js realBase), so the car, the terrain mesh and the walkers agree on it.
 // Heading convention is the game's: angle 0 faces +z, positive turns toward +x.
+import { REAL } from './world.js';
 
 /** the area: an oval round (x, z) */
 export const STOMP = { x: 2420, z: -1660, rx: 240, rz: 250 };
@@ -21,8 +22,56 @@ export const STOMP_FEATURES = [
 ];
 
 const smooth = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
-/** 0 outside the area, 1 well inside (the shapes fade out over the outer fifth) */
-export const stompMask = (x, z) => { const e = Math.hypot((x - STOMP.x) / STOMP.rx, (z - STOMP.z) / STOMP.rz); return e >= 1 ? 0 : 1 - smooth(0.8, 1, e); };
+
+// "Then the map" (PROPOSAL, Nov 30; docs/WORLD_PLAN.md): more stomping grounds round the real map, to find while exploring. The sites came
+// from a search of the whole map (every 400 m): a 220 m circle of open desert with no road, water, farmland, town, built place, roadside
+// jump or tree in it, 3 to 40 m of relief, gentle on average (no slope over 0.5), little bare rock, and a road 40 to 600 m from its edge.
+// The best of each 4 km were kept (sandy ground and nearness to Walt's scored higher). sign: where a board stands, about 14 m off the nearest
+// road, facing it. The shapes are made from the seed (stompFeatures), so a site keeps its layout from one load to the next.
+export const MAP_STOMPS = [
+  { id: 'sg1', x: 8800, z: 5800, seed: 1, sign: [8557, 5748] },
+  { id: 'sg2', x: -2800, z: -5800, seed: 2, sign: [-2702, -6167] },
+  { id: 'sg3', x: -2000, z: 3000, seed: 3, sign: [-1812, 2422] },
+  { id: 'sg4', x: 8400, z: -5800, seed: 4, sign: [8913, -6133] },
+  { id: 'sg5', x: 9600, z: 1800, seed: 5, sign: [9982, 1840] },
+  { id: 'sg6', x: 2000, z: -5800, seed: 6, sign: [2036, -5105] },
+  { id: 'sg7', x: 11600, z: -1800, seed: 7, sign: [11723, -2260] },
+  { id: 'sg8', x: -5600, z: -1400, seed: 8, sign: [-5940, -1309] },
+];
+const MAP_R = 200;
+const rng = seed => { let a = (seed * 2654435761) >>> 0; return () => { a = (a + 0x6d2b79f5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; };
+/** how far a shape reaches from its centre (a kicker's reach includes 25 m of clear landing past its lip) */
+const reach = f => (f.kind === 'kicker' ? 30 : f.kind === 'spine' ? f.len / 2 : f.r);
+/**
+ * One site's shapes, from its seed (PROPOSAL mix, the same kit as the Proving Grounds' area): a sand bowl, three or four sand hills,
+ * three kickers, a spine and a mogul field, set at random inside the inner 72% of the circle and 12 m clear of each other.
+ */
+export function stompFeatures({ x, z, seed }, r = MAP_R) {
+  const rnd = rng(seed), out = [], R = r * 0.72;
+  const want = [
+    { kind: 'bowl', r: 22 + rnd() * 6, h: 4 + rnd() },
+    ...Array.from({ length: 3 + Math.round(rnd()) }, () => ({ kind: 'mound', r: 16 + rnd() * 10, h: 3 + rnd() * 2.5 })),
+    ...Array.from({ length: 3 }, () => ({ kind: 'kicker', a: rnd() * Math.PI * 2, h: 1.4 + rnd() * 0.5 })),
+    { kind: 'spine', a: rnd() * Math.PI, len: 50 + rnd() * 10, w: 22, h: 3 },
+    { kind: 'moguls', r: 32 + rnd() * 6, h: 0.6, lam: 9 },
+  ];
+  for (const f of want) for (let k = 0; k < 500; k++) {
+    const d = R * Math.sqrt(rnd()), t = rnd() * Math.PI * 2, c = { ...f, x: Math.round(x + Math.sin(t) * d), z: Math.round(z + Math.cos(t) * d) };
+    if (out.every(o => Math.hypot(o.x - c.x, o.z - c.z) > reach(o) + reach(c) + 12)) { out.push(c); break; }
+  }
+  return out;
+}
+/** every stomping ground: the Proving Grounds' own (PG3), then the ones round the map (real map only: ?classicmap keeps its scenery) */
+const withBox = a => ({ ...a, box: { x0: a.x - a.rx, x1: a.x + a.rx, z0: a.z - a.rz, z1: a.z + a.rz } });
+/** the areas round the map, with their shapes (built everywhere, so the tests check them; only the real map uses them) */
+export const MAP_AREAS = MAP_STOMPS.map(a => withBox({ ...a, rx: MAP_R, rz: MAP_R, features: stompFeatures(a) }));
+export const STOMP_AREAS = [withBox({ id: 'pg', x: STOMP.x, z: STOMP.z, rx: STOMP.rx, rz: STOMP.rz, features: STOMP_FEATURES }), ...(REAL ? MAP_AREAS : [])];
+const areaAt = (x, z) => STOMP_AREAS.find(a => x >= a.box.x0 && x <= a.box.x1 && z >= a.box.z0 && z <= a.box.z1) || null;
+/** 0 outside area `a`, 1 well inside it */
+export const areaMask = (a, x, z) => { const e = Math.hypot((x - a.x) / a.rx, (z - a.z) / a.rz); return e >= 1 ? 0 : 1 - smooth(0.8, 1, e); };
+const maskOf = areaMask;
+/** 0 outside every area, 1 well inside one (the shapes fade out over the outer fifth) */
+export const stompMask = (x, z) => { const a = areaAt(x, z); return a ? maskOf(a, x, z) : 0; };
 
 function shape(f, x, z) {
   const dx = x - f.x, dz = z - f.z;
@@ -47,13 +96,13 @@ function shape(f, x, z) {
   }
   return 0;
 }
-const B = { x0: STOMP.x - STOMP.rx, x1: STOMP.x + STOMP.rx, z0: STOMP.z - STOMP.rz, z1: STOMP.z + STOMP.rz };
-/** metres added to the real ground at (x, z) */
-export function stompHeight(x, z) {
-  if (x < B.x0 || x > B.x1 || z < B.z0 || z > B.z1) return 0;
-  const m = stompMask(x, z); if (m <= 0) return 0;
-  let h = 0; for (const f of STOMP_FEATURES) h += shape(f, x, z);
+/** metres area `a` adds to the ground at (x, z) */
+export function areaHeight(a, x, z) {
+  const m = maskOf(a, x, z); if (m <= 0) return 0;
+  let h = 0; for (const f of a.features) h += shape(f, x, z);
   return h * m;
 }
-/** the area's ground: loose sand, except bare rock where the real knobs are steep (`slope`: the summed 1 m height change there) */
-export const stompSurface = (x, z, slope) => (x < B.x0 || x > B.x1 || z < B.z0 || z > B.z1 || stompMask(x, z) < 0.5 ? null : slope > 0.6 ? 'rock' : 'sand');
+/** metres added to the real ground at (x, z) */
+export function stompHeight(x, z) { const a = areaAt(x, z); return a ? areaHeight(a, x, z) : 0; }
+/** an area's ground: loose sand, except bare rock where the real ground is steep (`slope`: the summed 1 m height change there) */
+export const stompSurface = (x, z, slope) => { const a = areaAt(x, z); return !a || maskOf(a, x, z) < 0.5 ? null : slope > 0.6 ? 'rock' : 'sand'; };

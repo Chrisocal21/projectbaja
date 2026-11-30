@@ -23,6 +23,7 @@ import { GAS_BRANDS } from './brands.js';
 import { stationLayout } from './stationLayout.js';
 import { ARENA } from './stadium.js';
 import { hayBales } from './hillclimb.js';
+import { MAP_STOMPS } from './stomp.js';
 import { padAt, CAMP } from './paddock.js';
 import { shopName, isShop } from './shopSites.js';
 import { SHOP_SIGN } from './shopLayout.js';
@@ -1045,6 +1046,24 @@ function HillClimb() {
   </FarGate>;
 }
 
+// ---------------- "Then the map": a board by the road at each stomping ground round the map (worlds/stomp.js MAP_STOMPS) ----------------
+function StompSigns() {
+  const r = useMemo(() => ({
+    post: new THREE.MeshStandardMaterial({ color: '#6d6a64', roughness: 0.8 }),
+    tex: MAP_STOMPS.map(a => { const m = Math.max(50, Math.round((Math.hypot(a.sign[0] - a.x, a.sign[1] - a.z) - 200) / 50) * 50); return tex(1024, 256, (g, w, h) => {
+      g.fillStyle = '#1d2a2f'; g.fillRect(0, 0, w, h); g.fillStyle = '#f2c14e'; g.fillRect(0, 0, w, 14); g.fillRect(0, h - 14, w, 14);
+      g.fillStyle = '#fff'; g.font = 'bold 92px sans-serif'; g.textAlign = 'center'; g.fillText('STOMPING GROUNDS', w / 2, 125); g.fillStyle = '#9fc0c8'; g.font = '46px sans-serif'; g.fillText(`${m} m straight on · open sand`, w / 2, 200);
+    }); }),
+  }), []);
+  return MAP_STOMPS.map((a, i) => {
+    const [x, z] = a.sign, ry = Math.atan2(x - a.x, z - a.z);
+    return <group key={a.id} position={[x, height(x, z), z]} rotation={[0, ry + Math.PI, 0]}>
+      {[-2.6, 2.6].map(px => <mesh key={px} position={[px, 1.3, 0]} material={r.post}><boxGeometry args={[0.14, 2.6, 0.14]} /></mesh>)}
+      <mesh position={[0, 2.1, 0.08]} rotation={[0, Math.PI, 0]}><planeGeometry args={[6, 1.5]} /><meshStandardMaterial map={r.tex[i]} side={THREE.DoubleSide} /></mesh>
+    </group>;
+  });
+}
+
 // ---------------- PG6: the place round it (worlds/paddock.js): pit garages, haulers and awnings, pop-up tents, the MX grandstand and race
 // control, spectator parking, RV camping, the MX pits, light poles and the lanes. Every prop is a few instanced boxes (one draw per part).
 const PD_BOX = new THREE.BoxGeometry(1, 1, 1);
@@ -1259,6 +1278,7 @@ export default function CountyScene() {
     <MXCompound />
     <Stadium />
     {HCC && <HillClimb />}
+    {REAL && <StompSigns />}
     <Paddock />
     <Sites />
     <Home />
