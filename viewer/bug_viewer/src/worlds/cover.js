@@ -15,6 +15,7 @@ import { farmDay } from '../game/farmDate.js';
 import { townPlan, inTown, TOWN_BOX, WATER_TOWER } from './elCentro.js';
 import { EC_SPINE } from './county.js';
 import { stadiumSurface } from './stadium.js';   // PG4: the arena floor is kept bare
+import { yardDressing } from './waltsYard.js';
 
 const VALLEY = REAL && border() ? makeValley(border().meta) : null;
 const G = SITES.garage;
@@ -58,12 +59,23 @@ if (VALLEY) setLandMaker(() => {
 });
 /** is (x, z) on a road or its dirt shoulder? */
 export const onShoulder = (x, z, extra = 0) => roadIndex().edgeDistance(x, z, SHOULDER + extra + 1) < SHOULDER + extra;
+const vnoise = (x, z) => {   // smooth value noise 0..1 (cell 1)
+  const ix = Math.floor(x), iz = Math.floor(z), fx = x - ix, fz = z - iz, h = (a, b) => { const v = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return v - Math.floor(v); };
+  const u = fx * fx * (3 - 2 * fx), w = fz * fz * (3 - 2 * fz);
+  return (h(ix, iz) * (1 - u) + h(ix + 1, iz) * u) * (1 - w) + (h(ix, iz + 1) * (1 - u) + h(ix + 1, iz + 1) * u) * w;
+};
+/** World plan D: Walt's yard is packed dirt, going weedy in a ragged band along the fence (it was a circle of dirt on a square of sand) */
+export function yardGround(x, z) {
+  const d = -yardOut(x, z); if (d < 0) return null;
+  return d < 3.5 + 5 * vnoise(x / 9, z / 9) ? 'scrub' : 'dirt';
+}
 /** ?realmap: El Centro's own ground (sidewalks, shop lots, driveways, lawns: worlds/elCentro.js), or null outside it */
 const townGround = REAL ? (x, z) => (inTown(x, z) ? townPlan(EC_SPINE).ground(x, z) : null) : () => null;
 setGroundOverride((x, z) => {
   const claim = claimAt(savedClaims(), x, z); if (claim) return siteSurfaceKey(claim, x, z);
   const tg = townGround(x, z); if (tg) return tg;
   if (builtAt(x, z)) return null;
+  if (REAL) { const yk = yardGround(x, z); if (yk) return yk; }
   return farmSurfaceKey(x, z, farmDay());   // null off the farmland
 });
 
@@ -92,7 +104,13 @@ export function coverLite(x, z, sfKey, slope, core) {
   return coverFrom(x, z, { coastal: REAL ? border()?.coastalGrowth(x,z) : undefined, surface: sfKey, slope, valley: 0, wash: sfKey === 'scrub' || sfKey === 'dirt' ? washAt(x, z) : 0 });
 }
 
+/** a tree in Walt's yard: off the roads, the driveway and the customer lot (the property itself is kept clear by waltsYard.js) */
+const clearForYardTree = (x, z) => !onShoulder(x, z, 2) && !onCore(x, z) && !builtAt(x, z);
 const clearForTree = (x, z) => !onShoulder(x, z, 2) && !onCore(x, z) && !onCore(x + 4, z) && !onCore(x - 4, z) && !onCore(x, z + 4) && !onCore(x, z - 4) && !builtAt(x, z) && !Object.values(SITES).some(s => Math.hypot(x - s.x, z - s.z) < s.r + 8);
-let WB = null;
-/** windbreak trees along field edges: [[x, z, scale, ry, type], ...] (worked out once) */
-export const valleyTrees = () => (WB ??= VALLEY ? windbreaks(land(), clearForTree).map(t => (t.push(height(t[0], t[1])), t)) : []);
+let WB = null, YD = null;
+/** the property (the build grid, game/home.js onProperty): no trees on it */
+const PROP = { x0: G.x - 30, x1: G.x + 30, z0: G.z - 23, z1: G.z + 39 };
+/** World plan D: Walt's yard's fence, gates, windbreak and shade trees (worlds/waltsYard.js), worked out once; null off the real map */
+export const waltsYard = () => (YD ??= VALLEY ? yardDressing(YARD, PROP, roadIndex().lines.filter(l => l.pts.some(q => yardOut(q.x, q.z) < 30)), clearForYardTree) : null);
+/** windbreak trees along field edges and round Walt's yard: [[x, z, scale, ry, type, y], ...] (worked out once) */
+export const valleyTrees = () => (WB ??= VALLEY ? [...windbreaks(land(), clearForTree), ...waltsYard().trees.map(t => [...t])].map(t => (t.push(height(t[0], t[1])), t)) : []);

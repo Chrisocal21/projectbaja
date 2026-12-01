@@ -57,6 +57,7 @@ import BuildSites from './BuildSites.jsx';
 import TrailSigns from './TrailSigns.jsx';
 import FarmGroundUpdater from './FarmGroundUpdater.jsx';
 import GlbKit, { holdClipsAtEnd } from './GlbKit.jsx';
+import WaltsYard from './WaltsYard.jsx';
 
 // ---------------- terrain: 20 x 20 tiles; every tile has a coarse mesh, tiles near you get a fine one ----------------
 const TILE = 300, NT = SIZE / TILE, LO = 24, HI = 120, HI_IN = 430, HI_OUT = 640;
@@ -1218,6 +1219,7 @@ export default function CountyScene() {
     <React.Suspense fallback={null}><Desert /></React.Suspense>
     {REAL && <React.Suspense fallback={null}><RealScenery heightAt={height} surfaceAt={surface} regionAt={border().regionAt} roadAt={(x, z) => highways().near(x, z)} avoid={(x, z) => onCore(x, z) || isRoad(x, z) || highways().isNear(x, z, 14) || onFarmland(x, z) || inTown(x, z, 4)} /></React.Suspense>}
     {REAL && <ValleyTrees />}
+    {REAL && <WaltsYard />}
     {REAL && <FarmGroundUpdater />}
     <LandClaims />
     <BuildSites />

@@ -21,6 +21,8 @@ and pushed. Tests: **781 pass**; build clean; the classic map loads.
   all 20 are in the Admin teleport list. **"Then the map" is done.** Stage and climb banks widen with the cut or fill (a car that slides off can drive back up).
 - **B. Sky and light, first version (Nov 30, PROPOSAL):** own sky dome (blue overhead, horizon haze, sun halo, soft clouds, stars),
   fog in the sky's colour, warm low sun. Chris to look at a morning, noon, sunset and night.
+- **D. Walt's place, first version (Nov 30, PROPOSAL):** the yard is packed dirt with a weedy edge, a wire fence with a pipe gate at
+  the driveway, a windbreak behind the garage and down the west side, shade trees by the front. Chris to look.
 - **ChatGPT's Proving Grounds models are in the game (Nov 30):** pit garage rows, team haulers (awnings out, team colours), pop-up
   tents, the stadium and MX grandstands, race control, stadium and paddock lights (`worlds/GlbKit.jsx`: one draw per part). About
   1-1.5 ms a frame at the paddock. Still to come from ChatGPT: start arches, hay bales and guardrails, tire walls / K-rail / fences, RVs.
