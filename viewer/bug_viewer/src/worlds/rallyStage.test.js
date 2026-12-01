@@ -26,6 +26,7 @@ test('rally stages: two, 2-4.5 km, twisty (hairpins and tight corners), legs 19 
     const P = L.path.pts, f = L.features;
     assert.ok(L.path.total > 2000 && L.path.total < 4500, `${L.id} is ${L.path.total} m`);
     assert.ok(Math.abs(f.start - 40) < 2 && Math.abs(L.path.total - 60 - f.finish) < 2 && L.pad === null, 'starts 40 m in, finishes 60 m from the end, no turnaround pad');
+    const banks = L.path.pts.map(p => p.bank); assert.ok(banks.every(w => w >= 6 && w <= 20) && banks.some(w => w > 10), 'banks 6-20 m wide, wider where the road cuts deep or sits high');
     const notes = paceNotes(L.path, f.start, f.finish);
     assert.ok(notes.length >= 15 && notes.filter(n => n.grade === 'H').length >= 2 && notes.filter(n => n.grade !== 'H' && n.grade <= 3).length >= 6, `${L.id}: ${notes.length} corners`);
     for (let i = 0; i < P.length; i += 4) for (let j = i + 4; j < P.length; j += 4) if (P[j].s - P[i].s >= 70) assert.ok(Math.hypot(P[i].x - P[j].x, P[i].z - P[j].z) >= 19, `${L.id} legs too close`);

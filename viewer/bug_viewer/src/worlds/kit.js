@@ -72,9 +72,10 @@ export function createRaster(size, cell) {
   };
   const li = (c, r) => (r % CH) * CH + (c % CH);
   const cellOf = v => Math.floor((v + HALF) / cell);
+  /** shoulder: metres, or p => metres for banks that widen where the road cuts deep or sits high */
   function paint(path, { core, shoulder, centerH = () => 0, tilt = () => 0, extra = () => 0, classify }) {
-    const R = core + shoulder;
     for (const p of path.pts) {
+      const R = core + (typeof shoulder === 'function' ? shoulder(p) : shoulder);
       const nx = p.tz, nz = -p.tx, h0 = centerH(p), tl = tilt(p);
       const c0 = Math.max(0, cellOf(p.x - R)), c1 = Math.min(N - 1, cellOf(p.x + R)), r0 = Math.max(0, cellOf(p.z - R)), r1 = Math.min(N - 1, cellOf(p.z + R));
       for (let r = r0; r <= r1; r++) for (let c = c0; c <= c1; c++) {

@@ -6,7 +6,7 @@
 // ground drops away; spectator spots sit on the rocks above the hairpins and on the knob. Names and positions are proposals.
 import { makePath } from './kit.js';
 
-export const HC = { core: 3.8, shoulder: 6, grade: 0.14, hairpinGrade: 0.07 };
+export const HC = { core: 3.8, shoulder: 6, bank: 4, bankMax: 20, grade: 0.14, hairpinGrade: 0.07 };
 /** the line: access road from the highway (x 852), the start on the apron, hairpin 1 (the gully), hairpin 2 (west), the ridge top */
 export const HC_CTRL = [
   [852, -803], [950, -803], [1050, -800], [1150, -797], [1200, -797],
@@ -51,13 +51,18 @@ export function layoutHillClimb({ ground }) {
 export function buildClimb(path, ground, { start, finish, paved = () => false, spots: spotsOf, profile = climbProfile, pad = true, railDrop = 1.8 }) {
   const pts = path.pts, H = profile(path, ground);
   pts.forEach((p, i) => { p.hc = H[i]; p.paved = paved(p); });
+  // banks: the shoulder widens to 4x the cut or fill beside the road (at most 20 m), so a car that slides off can drive back up
+  const side = (p, d) => p.hc - ground(p.x + p.tz * d, p.z - p.tx * d);
+  const drop = []; for (let i = 0; i < pts.length; i += 4) drop.push(Math.max(Math.abs(side(pts[i], HC.core + 4)), Math.abs(side(pts[i], -HC.core - 4))));
+  // ...but no further than half way to another leg of the same road (switchbacks), where two wide banks would meet in a step
+  const room = []; for (let i = 0; i < pts.length; i += 4) { let d = 1e9; for (let k = 0; k < pts.length; k += 8) if (Math.abs(pts[k].s - pts[i].s) > 60) d = Math.min(d, Math.hypot(pts[k].x - pts[i].x, pts[k].z - pts[i].z)); room.push(d / 2 - HC.core); }
+  pts.forEach((p, i) => { const j = i >> 2; let m = 0, r = 1e9; for (let k = Math.max(0, j - 3); k <= Math.min(drop.length - 1, j + 3); k++) { m = Math.max(m, drop[k]); r = Math.min(r, room[k]); } p.bank = Math.max(HC.shoulder, Math.min(HC.bankMax, m * HC.bank, r)); });
   const paintOpts = {
-    core: HC.core, shoulder: HC.shoulder,
+    core: HC.core, shoulder: p => p.bank,
     centerH: p => p.hc,
     classify: (ad, p) => (p.paved ? (ad <= 3.3 ? 'asphalt' : 'gravel') : ad <= 3.2 ? 'gravel' : 'looseDirt'),
   };
   // guardrails: where the ground 4 m past the edge is railDrop (1.8 m) or more below the road, on that side, from the start line up
-  const side = (p, d) => p.hc - ground(p.x + p.tz * d, p.z - p.tx * d);
   const rails = [];
   for (const sgn of [-1, 1]) {
     const on = []; for (let i = 0; i < pts.length; i += 4) on.push(pts[i].s > start && side(pts[i], sgn * (HC.core + 4)) >= railDrop);

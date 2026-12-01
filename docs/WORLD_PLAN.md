@@ -121,7 +121,7 @@ memory (race-reference-images). No real brands, series or track names. Layout PR
     spectator spots with hay bales off the tightest bends, a turnaround pad, stage timing with pace notes. They are painted on a layer
     of their own laid over the highways' banks (a paved road's bank reaches up to 130 m and dragged one climb 8 m down), except on a
     highway's own width. Drivability audit: no new problem paths. Names are proposals.
-  - **M3. Rally stages:** a search of every dirt road on the map (Nov 30) found them too straight for a stage: the best 1.5-3 km
+  - **M3. Rally stages:** a search of every dirt road on the map (Nov 30) found them too straight for a stage: the best 1.5-3 km Banks (climbs and stages): the shoulder widens to 4x the cut or fill beside the road (6-20 m, never past half way to another leg), so a car that slides off can drive back up; the southwest stage was then driven end to end by autopilot (5:36.89), recovering from a 12 m slide.
     stretch had three gentle bends (all grade 5-6). So stages need new roads, built like the hill climb: a twisting gravel road
     graded through hills, 2-4 km, start and finish arches, timed with pace notes. Every new road is checked drivable.
     **Built Nov 30 (PROPOSAL, `worlds/rallyStage.js` `STAGES`):** the bends are designed first (waypoints about every 200 m, swung
