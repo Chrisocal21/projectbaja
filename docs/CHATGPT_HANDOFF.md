@@ -38,6 +38,10 @@ Last updated: Nov 30, 2026.
    | RV / camper trailer / van | 2.6 x 9 / 2.6 x 6 | for the camping field |
    | Hay bale, guardrail section | bale 1.4 x 0.95, rail 2 m | hill climb |
 
+   **Pit garage asset ready for placement:** `PG_PitGarageRow.glb`, 50 m X by 12 m Z by 5.575 m high, origin at slab centre, doors +Z. Both placements use yaw 0. Meshes: Slab, Walls, Roof, Header, DripEdge, PortalFrames, ColumnGuards, BayPartitions, Shutter_01 through Shutter_08, BottomSeals, Worktops, TaskLights, BayNumbers. Replace both the placeholder shell and its door overlays. 2,748 triangles.
+
+   **Team hauler ready for placement:** `PG_TeamHauler.glb`, stowed within 2.6 m wide by 21 m long, cab +Z, wheel bottoms at Y=0. Static meshes `Tractor` and `RaceTrailer`; tint `TeamPanel` and `AwningFabric` per team. Play the two 2-second clips `AwningInner` and `AwningOuter` together and hold their final pose for parked rigs. On the row with yaw PI, mirror only `AwningMount.scale.x` to -1 so both rows deploy toward world +X. Replace the separate placeholder awning. 3,328 triangles per rig.
+
 2. **People for the stands and paddock (later, after job 1):** a few cheap low-poly figures that sit, stand and wave, many copies at once.
    No faces from real people. Chris's Meshy people walk badly (bad rig weights), so these should be separate, simpler figures.
 3. **Valley and El Centro art (when Chris says):** farmhouse, barn, hay shed, grain bins, water tank, tractor, trees and bales are still
