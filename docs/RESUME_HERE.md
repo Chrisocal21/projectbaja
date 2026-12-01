@@ -23,6 +23,9 @@ and pushed. Tests: **781 pass**; build clean; the classic map loads.
   fog in the sky's colour, warm low sun. Chris to look at a morning, noon, sunset and night.
 - **D. Walt's place, first version (Nov 30, PROPOSAL):** the yard is packed dirt with a weedy edge, a wire fence with a pipe gate at
   the driveway, a windbreak behind the garage and down the west side, shade trees by the front. Chris to look.
+- **Everything on the map from the start (Chris, Nov 30):** every place, track, hill climb, stage and stomping ground shows on the big
+  map, the GPS and the compass, named, before you have been there (`MAP_SHOWS_ALL` in `game/compass.js`). Finds are still recorded, so
+  turning it off later brings back reveal-as-you-explore with saves intact. Keep it on until Chris says to start hiding things.
 - **ChatGPT's Proving Grounds models are in the game (Nov 30):** pit garage rows, team haulers (awnings out, team colours), pop-up
   tents, the stadium and MX grandstands, race control, stadium and paddock lights (`worlds/GlbKit.jsx`: one draw per part). About
   1-1.5 ms a frame at the paddock. Still to come from ChatGPT: start arches, hay bales and guardrails, tire walls / K-rail / fences, RVs.

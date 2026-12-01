@@ -20,5 +20,11 @@ export const relative = (heading, bearing) => norm(bearing - heading + 180) - 18
 export const EDGE_MARGIN = 25, DISCOVER_R = 50, START_KNOWN = ['garage'];
 /** set of discovered place ids (state = game.home; the field is additive, absent in old saves) */
 export const discovered = home => new Set([...START_KNOWN, ...(home?.discovered || [])]);
+// Chris, Nov 30: for now every place, track and spot is on the map, the GPS and the compass from the start, named, whether you have been
+// there or not. Discovery is still recorded (the "Discovered" messages, the explorer's count), so turning this off later brings back the
+// reveal-as-you-explore map with every save's finds intact. Turn it off only when Chris says so.
+export const MAP_SHOWS_ALL = true;
+/** is place `id` shown on the map, GPS and compass */
+export const onMap = (home, id) => MAP_SHOWS_ALL || discovered(home).has(id);
 /** ids newly within range of (x,z). places = [{ id, x, z, r? }] (r = pad radius) */
 export const newlyDiscovered = (home, x, z, places) => { const k = discovered(home); return places.filter(p => !k.has(p.id) && Math.hypot(p.x - x, p.z - z) <= (p.r == null ? DISCOVER_R : p.r + EDGE_MARGIN)).map(p => p.id); };

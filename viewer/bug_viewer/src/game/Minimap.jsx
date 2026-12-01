@@ -10,9 +10,9 @@ import { game } from './store.js';
 import { SITES, ROADS, propertyDrives, highways, junctions } from '../worlds/county.js';
 import { standingVehicles } from './fleet.js';
 import { LABELS } from './MapPanel.jsx';
-import { headingForMode, discovered } from './compass.js';
+import { headingForMode, onMap } from './compass.js';
 import { playSpots } from './playSpotsLive.js';
-import { foundMap } from './explorer.js';
+import { shown } from './explorer.js';
 import { SPOT_KINDS } from '../worlds/playSpots.js';
 import { clockHour } from './clock.js';
 import { routeNow } from './navigation.js';
@@ -118,9 +118,9 @@ export default function Minimap() {
       for (const v of standingVehicles()) if (!v.forSale && v.pose) { const [a, b] = toScreen(v.pose.x, v.pose.z); if (edgeness(a, b) < 0.95) { g.beginPath(); g.arc(a, b, 6, 0, 7); g.stroke(); g.fill(); } }
       g.restore();
       // places: marker + name inside the map, a pin on the edge when they are further out
-      const known = discovered(game.home); g.textAlign = 'center';
+      g.textAlign = 'center';
       for (const id of Object.keys(LABELS)) {
-        if (!known.has(id) || !SITES[id]) continue;
+        if (!onMap(game.home, id) || !SITES[id]) continue;
         const [a, b] = toScreen(SITES[id].x, SITES[id].z), d = edgeness(a, b), home = id === 'garage';
         if (d < 0.9) {
           marker(g, a, b, 10, home);
@@ -128,8 +128,8 @@ export default function Minimap() {
         } else { const k = 1.02 / d; marker(g, CX + (a - CX) * k, CY + (b - CY) * k, 7, home, Math.atan2(b - CY, a - CX)); }
       }
       // M4: tracks, hill climbs, stages and stomping grounds you have found (a lettered dot; the name when it is close)
-      { const found = foundMap(); for (const s of playSpots()) {
-        if (!found['spot-' + s.id] || Math.abs(s.x - px) > reach || Math.abs(s.z - pz) > reach) continue;
+      { for (const s of playSpots()) {
+        if (!shown('spot-' + s.id) || Math.abs(s.x - px) > reach || Math.abs(s.z - pz) > reach) continue;
         const [a, b] = toScreen(s.x, s.z); if (edgeness(a, b) > 0.9) continue; const k = SPOT_KINDS[s.kind];
         g.fillStyle = k.color; g.strokeStyle = '#0b0e10'; g.lineWidth = 3; g.beginPath(); g.arc(a, b, 11, 0, 7); g.stroke(); g.fill();
         g.fillStyle = '#fff'; g.font = '900 13px sans-serif'; g.textAlign = 'center'; g.fillText(k.letter, a, b + 5);
@@ -149,8 +149,8 @@ export default function Minimap() {
       g.closePath(); g.stroke(); g.fill(); g.restore();
     };
     const nearestText = () => {
-      const known = discovered(game.home); let best = null;
-      for (const id of Object.keys(LABELS)) if (known.has(id) && SITES[id]) { const m = Math.hypot(SITES[id].x - game.pos.x, SITES[id].z - game.pos.z); if (!best || m < best.m) best = { id, m }; }
+      let best = null;
+      for (const id of Object.keys(LABELS)) if (onMap(game.home, id) && SITES[id]) { const m = Math.hypot(SITES[id].x - game.pos.x, SITES[id].z - game.pos.z); if (!best || m < best.m) best = { id, m }; }
       return best ? (best.m < 40 ? LABELS[best.id] : `${LABELS[best.id]} · ${dist(best.m)}`) : '';
     };
     raf = requestAnimationFrame(loop); return () => cancelAnimationFrame(raf);

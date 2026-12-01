@@ -5,16 +5,16 @@ import { loadBorder, border } from '../worlds/border.js';
 import { game, useGame } from './store.js';
 import { SITES, ROADS, propertyDrives, highways, raceCourses, trailRoutes, junctions } from '../worlds/county.js';
 import { standingVehicles } from './fleet.js';
-import { discovered } from './compass.js';
+import { onMap } from './compass.js';
 import { playSpots, spotBest } from './playSpotsLive.js';
-import { foundMap } from './explorer.js';
+import { shown } from './explorer.js';
 import { SPOT_KINDS } from '../worlds/playSpots.js';
 import { fmtTime } from '../worlds/raceTiming.js';
 import { arrowRot } from './mapmath.js';
 import { REAL_PLACES, projectPlace } from './realPlaces.js';
 import { setWaypoint, clearWaypoint, waypoint, routeNow } from './navigation.js';
 
-const SITE_NAMES = { garage: "Walt's Garage", lot: "Honest Al's", gas: "Dusty's Fuel", shop: 'Baja Parts', barn: 'Hollis Farm', warehouse: 'Salvage & Surplus', proving: 'Proving Grounds' };
+const SITE_NAMES = { garage: "Walt's Garage", lot: "Honest Al's", gas: "Dusty's Fuel", shop: 'Baja Parts', barn: 'Hollis Farm', warehouse: 'Salvage & Surplus', proving: 'Proving Grounds', shack1: 'Canyon shack', shack2: 'Old shack', shack3: 'Far shack' };
 const WIDTH = 960, HEIGHT = 1200, K = 1.25;   // map space is 960 x 1200; K sizes the marks in screen pixels. The backdrop is drawn finer (BW x BH) so a full-screen map stays sharp
 const BW = 1440, BH = 1800, OLD = 0.77;   // OLD: the screen scale of the old small map: the zoom thresholds below are still written for it
 const BOX = { x0: -20000, x1: 28000, z0: -8000, z1: 52000 };
@@ -187,12 +187,11 @@ export default function WestCoastMap() {
         g.font = `700 ${12 * K / z1}px "Barlow Condensed", system-ui, sans-serif`; g.textAlign = 'left'; g.lineWidth = 3 * K / z1; g.strokeStyle = C.halo; g.strokeText(place.name, a + 6 * K / z1, b + 4 * K / z1); g.fillStyle = C.ink; g.fillText(place.name, a + 6 * K / z1, b + 4 * K / z1);
       }
       if (zoom >= 3) {
-        for (const [key, site] of Object.entries(SITES)) if (discovered(game.home).has(key)) { const [a, b] = point(site.x, site.z); g.fillStyle = key === 'garage' ? '#f2a33a' : '#35b873'; g.strokeStyle = '#0b0e10'; g.lineWidth = 1.8 * K / z1; g.beginPath(); g.arc(a, b, 5.5 * K / z1, 0, 7); g.fill(); g.stroke(); if (zoom >= 5 || key === 'garage') label(SITE_NAMES[key] || key, site.x + 170, site.z - 100, '#2f3640', 13); }
+        for (const [key, site] of Object.entries(SITES)) if (onMap(game.home, key)) { const [a, b] = point(site.x, site.z); g.fillStyle = key === 'garage' ? '#f2a33a' : '#35b873'; g.strokeStyle = '#0b0e10'; g.lineWidth = 1.8 * K / z1; g.beginPath(); g.arc(a, b, 5.5 * K / z1, 0, 7); g.fill(); g.stroke(); if (zoom >= 5 || key === 'garage') label(SITE_NAMES[key] || key, site.x + 170, site.z - 100, '#2f3640', 13); }
       }
       if (zoom >= 3) {   // M4: the tracks, hill climbs, rally stages and stomping grounds you have found, with your best time
-        const found = foundMap();
         for (const s of playSpots()) {
-          if (!found['spot-' + s.id]) continue;
+          if (!shown('spot-' + s.id)) continue;
           const [a, b] = point(s.x, s.z), r = 7 * K / z1, k = SPOT_KINDS[s.kind];
           if (zoom >= 5 && s.route?.length > 1) { g.beginPath(); s.route.forEach((q, i) => { const [u, v] = point(q.x, q.z); if (i) g.lineTo(u, v); else g.moveTo(u, v); }); g.setLineDash([]); g.lineJoin = g.lineCap = 'round'; g.strokeStyle = k.color; g.lineWidth = 3 * K / z1; g.stroke(); }   // its line
           g.fillStyle = k.color; g.strokeStyle = '#fff'; g.lineWidth = 2 * K / z1; g.beginPath(); g.arc(a, b, r, 0, 7); g.fill(); g.stroke();
