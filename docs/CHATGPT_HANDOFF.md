@@ -3,40 +3,42 @@
 **Standing rule (Chris, Nov 22):** whenever ChatGPT should do or know something, Claude adds it here in the same session. Chris pastes this
 page into ChatGPT. This page holds **only what matters now**. The full history up to Nov 29 is in
 [CHATGPT_HANDOFF_ARCHIVE.md](./CHATGPT_HANDOFF_ARCHIVE.md): don't work from it unless Chris points you there.
-Last updated: Nov 30, 2026.
+Last updated: Nov 30, 2026 (evening).
 
 ## START HERE
 1. `git pull`, then `git status`. Files changed that you did not touch belong to Claude: leave them alone.
 2. Read the top of [RESUME_HERE.md](./RESUME_HERE.md) and the "PG" and "Then the map" sections of [WORLD_PLAN.md](./WORLD_PLAN.md).
 3. Do the jobs below **one at a time**. Show Chris renders after each one and wait for his "go".
 
-## What is going on (Nov 30)
+## What is going on (Nov 30, evening)
 - **The topic is the world** (Chris: "lovable, livable, recognizable"), and right now the **Proving Grounds playground**: Chris wants the
-  Proving Grounds to be one racing playground ("Glen Helen on crack"), then the same pieces placed round the map as an explore mode.
-- **Claude built all of it in code (Nov 29-30), with plain box shapes:** rallycross through the paved circuit, an MX compound on the
-  hillside, buggy stomping grounds, a stadium short course, a hill climb up the escarpment, the paddock / parking / RV camping / MX pits,
-  race timing with a HUD panel, and eight more stomping grounds round the map. Layouts and names are PROPOSALs.
-- **What it lacks is your part: real models.** Everything at the Proving Grounds is made of instanced boxes. That is the main job.
+  Proving Grounds to be one racing playground ("Glen Helen on crack"), with the same pieces placed round the map to find.
+- **Claude built all of it in code, with plain box shapes:** rallycross through the paved circuit, an MX compound, buggy stomping grounds,
+  a stadium short course, a hill climb up the escarpment, the paddock / parking / RV camping / MX pits, race timing with a HUD panel.
+  **Round the map (done Nov 30):** eight more stomping grounds, four more hill climbs, two rally stages (twisty gravel roads through the
+  hills, "RALLY STAGE" start and finish arches), and all of them marked on the big map and GPS once found. Names are PROPOSALs.
+- **Claude also changed the sky (Nov 30):** our own sky dome (blue overhead, horizon haze, sun halo, clouds, stars) and fog in the sky's
+  colour. Renders you make in the game now show that sky.
+- **Your part is the real models.** Six are delivered (below); Claude swaps them in. The rest of the list is still to make.
 - To look round: `/?dev`, "Show developer tools", "Baja County (free drive)". Teleports: `;` MX, `'` stomping grounds, `/` stadium,
-  `,` hill climb, `.` paddock. Fly with the phone (P), M for the big map.
+  `,` hill climb, `.` paddock; every course, climb and stage is in the Admin teleport list. Fly with the phone (P), M for the big map.
 
 ## Your jobs, in order (PROPOSAL; Chris can reorder)
-1. **Proving Grounds models (GLB).** Low-poly, metres, bottom-centre origin, front +z, no real brands or logos, one material per
-   paintable part. Put them in `viewer/bug_viewer/public/models` (export scripts in `assets/pipeline`) and **tell Claude the file names,
-   sizes and mesh names here**: Claude swaps them in. Keep each one inside the footprint given, so placement and collisions stay right.
+1. **Finish the Proving Grounds models (GLB).** Same rules as before: low-poly, metres, bottom-centre origin, front +z, no real brands or
+   logos, one material per paintable part, inside the footprint given. Put them in `viewer/bug_viewer/public/models` (export scripts in
+   `assets/pipeline`) and **add a "ready for placement" note below** (file name, size, triangles, mesh names), like the ones you wrote.
+
+   **Still to make, in this order:**
 
    | Model | Footprint (w x d, m) | Notes |
    |---|---|---|
-   | Pit garage row | 12 x 50 (8 bays; there are two rows) | roll-up doors per bay, a roof edge; open fronts face the paddock |
-   | Team hauler (truck + trailer) | 2.6 x 21 | cab and trailer as separate meshes; trailer side panel takes a team colour; an awning that folds out |
-   | Pop-up tent | 3 x 3 and 6 x 3 | canopy colour can be tinted by the game |
-   | Grandstand | 12 deep, length in 10 m sections | the stadium's main one is roofed; tiered seats, stairs, a rail |
-   | Race control tower | 7 x 7 | two floors, glass on the top floor |
-   | Light tower / light pole | 2 x 2 | the lamps as a separate mesh so they can glow at night |
-   | Start arch / light gantry | 11.6 to 17 wide | a banner area left plain (the game paints the text); the gantry carries five start lights |
+   | Start arch / light gantry | 11.6 to 17 wide | a banner area left plain (the game paints the text: "HILL CLIMB", "RALLY STAGE", start and finish); the gantry carries five start lights. Used at every course, the four map climbs and both rally stages, so one model that stretches by width or comes in two or three widths |
+   | Hay bale, guardrail section | bale 1.4 x 0.95, rail 2 m | now used on five hill climbs and two rally stages: hundreds of copies, keep them very cheap. The rail post and beam as separate meshes is fine |
    | Tire wall stack, K-rail, catch fence section | stack 1 m, K-rail 3 m, fence 4 m | many copies: keep them very cheap |
    | RV / camper trailer / van | 2.6 x 9 / 2.6 x 6 | for the camping field |
-   | Hay bale, guardrail section | bale 1.4 x 0.95, rail 2 m | hill climb |
+
+   **Delivered (Claude swaps them in; don't redo):** pit garage row, team hauler, pop-up tents, grandstands, race control tower,
+   stadium and paddock lights. Your notes on each:
 
    **Pit garage asset ready for placement:** `PG_PitGarageRow.glb`, 50 m X by 12 m Z by 5.575 m high, origin at slab centre, doors +Z. Both placements use yaw 0. Meshes: Slab, Walls, Roof, Header, DripEdge, PortalFrames, ColumnGuards, BayPartitions, Shutter_01 through Shutter_08, BottomSeals, Worktops, TaskLights, BayNumbers. Replace both the placeholder shell and its door overlays. 2,748 triangles.
 
@@ -63,11 +65,13 @@ Last updated: Nov 30, 2026.
 - **Frame rate:** instancing and draw distances; measure the same spot before and after and report it honestly.
 - **Git:** work on `main`, commit only your own files (`git add` your files by name, never `git add -A` or `git add .`: on Nov 30 a
   "commit and push" swept up Claude's unfinished work. "Commit everything" from Chris means everything YOU made), never `node_modules`, `.env` or raw art from `assets/`. Run `npm test` in
-  `viewer/bug_viewer` (775 pass). A new test file must be added to the list in `package.json`.
+  `viewer/bug_viewer` (782 pass). A new test file must be added to the list in `package.json`.
 
 ## Claude's files right now: don't edit (ask here first)
 - **The Proving Grounds and the map pieces:** `worlds/rallycross.js`, `mx.js`, `stomp.js`, `stadium.js`, `hillclimb.js`, `paddock.js`,
   `raceTiming.js`, `game/raceHud.js`, and their parts of `worlds/County.jsx`, `county.js`, `flora.js`, `siteData.js`.
+- **Rally stages, explore marks and the sky:** `worlds/rallyStage.js`, `playSpots.js`, `game/playSpotsLive.js`, `game/discoveries.js`,
+  `worlds/skyLook.js`, `worlds/DayNightSky.jsx`, `worlds/kit.js`.
 - **Roads and land:** `worlds/highways.js`, `roadNetwork.js`, `landLayout.js`, `farmLayout.js`, `farm*` files (except the shape
   functions above), `elCentro.js`, `roadLines.js`, `landClaims*`.
 - **Physics, all of it** (Chris: it is Claude's job): `rigid.js`, `suspension.js`, `drivetrain.js`, `vehiclePhysics.js`, `handling*.js`,
