@@ -6,7 +6,7 @@ import { yardFrame, CANAL } from './landLayout.js';
 /** footprint of each building along x (w) and z (d) before turning, in m. FarmScenery.jsx builds them to these sizes */
 export const BUILDINGS = {
   house: { w: 12, d: 9 }, barn: { w: 22, d: 13 }, hayshed: { w: 24, d: 11 }, bins: { w: 13, d: 6.4 }, tank: { w: 5, d: 5 },
-  tractor: { w: 4.4, d: 2.4 }, stack: { w: 9, d: 3.8 }, trailer: { w: 8, d: 2.6 },
+  tractor: { w: 4.4, d: 2.4 }, stack: { w: 9, d: 3.8 }, trailer: { w: 8, d: 2.6 }, pickup: { w: 5.4, d: 2.1 }, pickupRed: { w: 5.4, d: 2.1 }, car: { w: 4.8, d: 1.9 },
 };
 // [kind, x, z, quarter turns]: x along the yard's front (the side on the road), z back from it, in m
 const LAYOUTS = [
@@ -15,11 +15,25 @@ const LAYOUTS = [
   [['house', 106, 41.5, 0], ['barn', 80, 19.5, 0], ['hayshed', 34, 20.5, 0], ['hayshed', 34, 44.5, 0], ['bins', 62, 42.5, 0], ['tank', 112, 17.5, 0], ['trailer', 82, 39.5, 1], ['tractor', 56, 27.5, 0]],
 ];
 
+// World plan E, signs of life (PROPOSAL, Nov 30): someone lives here. A mailbox by the way in, one or two everyday vehicles parked by
+// the house ([kind, x, z, quarter turns] in the same yard frame, one set per layout), and the house lit after dark in most yards.
+const PARKED = [
+  [['pickup', 41, 16, 1], ['car', 45.5, 16, 1]],
+  [['pickup', 88, 16, 1], ['car', 84, 16, 1]],
+  [['pickup', 95, 40, 1], ['car', 106, 32, 0]],
+];
+const MAILBOX = [16, 2.5];
+
 /** the buildings of a farmstead yard (a field of type 'yard') as [{ kind, x, z, ry }] in world metres */
 export function yardItems(yard) {
   if (yard?.type !== 'yard') return [];
   const F = yardFrame(yard), layout = LAYOUTS[yard.seed % LAYOUTS.length];
   const items = layout.map(([kind, lx, lz, turns]) => ({ kind, ...F.at(lx, lz), ry: F.turn + turns * Math.PI / 2 }));
+  const life = Math.floor(yard.seed / LAYOUTS.length) % 4;   // 0: the white pickup, 1: the red one, 2: pickup and car, 3: car only
+  const [truck, car] = PARKED[yard.seed % LAYOUTS.length], parked = life === 2 ? [truck, car] : life === 3 ? [car] : [[life ? 'pickupRed' : 'pickup', ...truck.slice(1)]];
+  for (const [kind, lx, lz, turns] of parked) items.push({ kind, ...F.at(lx, lz), ry: F.turn + turns * Math.PI / 2 });
+  items.push({ kind: 'mailbox', ...F.at(...MAILBOX), ry: F.turn });
+  for (const it of items) if (it.kind === 'house') it.lit = yard.seed % 5 !== 4;   // most houses have someone home after dark
   // where a canal runs along the front of the yard, a concrete crossing joins it to the farm track
   if (yard.piece.canal[yard.front]) items.push({ kind: 'culvert', ...F.at(22, -CANAL / 2), ry: F.turn });
   return items;

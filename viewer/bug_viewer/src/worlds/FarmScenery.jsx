@@ -9,7 +9,9 @@ import { builtAt, onShoulder } from './cover.js';
 import { farmAt, piecesNear } from './farmLayout.js';
 import { frameToWorld, yardFrame } from './landLayout.js';
 import { cropState } from './farmCrops.js';
-import { yardItems, footprint } from './farmYards.js';
+import { yardItems, footprint, BUILDINGS } from './farmYards.js';
+import { clockHour } from '../game/clock.js';
+import { dayPhase } from './clock.js';
 import { farmDay } from '../game/farmDate.js';
 import { savedClaims, claimsVersion } from '../game/claims.js';
 import { claimAt } from './landClaims.js';
@@ -34,11 +36,29 @@ function gable(w, d, rise, y, color, x = 0, z = 0) {
 }
 const wheel = (r, w, x, z) => paint(new THREE.CylinderGeometry(r, r, w, 12).rotateX(Math.PI / 2).translate(x, r, z), '#2a2825');
 
+/** [x, z, turn] of each house window: three at the front (the porch side), two at the back, one each end */
+const HOUSE_WINDOWS = [[-4, 4.03, 0], [1.6, 4.03, 0], [4, 4.03, 0], [-3, -4.03, Math.PI], [3, -4.03, Math.PI], [5.53, 1, Math.PI / 2], [-5.53, -1, -Math.PI / 2]];
+
+/** an everyday pickup or car, nose along +x, painted `color`: low boxes, dark glass, chrome-grey bumpers */
+function vehicle(car, color) {
+  const glass = '#2f383d', trim = '#8a8a86', parts = [];
+  if (car) parts.push(box(4.5, 0.62, 1.78, 0, 0.32, 0, color), box(2.2, 0.5, 1.6, -0.25, 0.94, 0, glass), box(2.3, 0.08, 1.66, -0.25, 1.44, 0, color),
+    ...[-1.3, 0.8].map(x => box(0.12, 0.5, 1.64, x, 0.94, 0, color)), ...[2.28, -2.28].map(x => box(0.14, 0.22, 1.8, x, 0.34, 0, trim)),
+    ...[1.45, -1.4].flatMap(x => [0.8, -0.8].map(z => wheel(0.33, 0.24, x, z))));
+  else parts.push(box(5.2, 0.62, 1.9, 0, 0.5, 0, color), box(1.7, 0.78, 1.84, 0.55, 1.12, 0, color), box(0.06, 0.52, 1.6, 1.42, 1.28, 0, glass),
+    ...[0.93, -0.93].map(z => box(1.2, 0.46, 0.04, 0.6, 1.3, z, glass)), box(0.08, 0.46, 1.6, -0.32, 1.3, 0, glass),
+    ...[0.9, -0.9].map(z => box(2.3, 0.42, 0.1, -1.45, 1.12, z, color)), box(0.1, 0.42, 1.9, -2.55, 1.12, 0, color),
+    ...[2.64, -2.64].map(x => box(0.14, 0.24, 1.96, x, 0.45, 0, trim)), ...[1.65, -1.65].flatMap(x => [0.86, -0.86].map(z => wheel(0.42, 0.3, x, z))));
+  return mergeGeometries(parts);
+}
+
 function shapes() {
   const merge = parts => mergeGeometries(parts);
   const house = merge([box(11, 3, 8, 0, 0, 0, '#d9d0bc'), gable(12, 9, 1.7, 3, '#7a5748'), box(11, 0.18, 2.6, 0, 2.5, 5.2, '#8d8577'),
     ...[-5, 0, 5].map(x => box(0.18, 2.5, 0.18, x, 0, 6.3, '#c9c0ac')), box(1.1, 2.1, 0.12, -1.5, 0, 4.03, '#5d4a3a'),
-    ...[-4, 1.6, 4].map(x => box(1.3, 1, 0.12, x, 1.1, 4.03, '#46545c')), box(1, 0.8, 1, 5.8, 3, -2, '#b8b2a4')]);
+    ...HOUSE_WINDOWS.map(([x, z, ry]) => box(1.3, 1, 0.12, 0, 1.1, 0, '#46545c').rotateY(ry).translate(x, 0, z)), box(1, 0.8, 1, 5.8, 3, -2, '#b8b2a4')]);
+  // the same windows lit from inside, a hair proud of the dark glass: drawn only on houses with someone home, glowing after dark
+  const glow = merge([...HOUSE_WINDOWS.map(([x, z, ry]) => box(1.16, 0.86, 0.04, 0, 1.17, 0.08, '#3e4a50').rotateY(ry).translate(x, 0, z)), box(0.3, 0.22, 0.14, -1.5, 2.25, 4.1, '#f3e6c4')]);
   const barn = merge([box(21, 4.6, 12, 0, 0, 0, '#8f4a38'), gable(22, 13, 2.8, 4.6, '#a3a49c'), box(5.4, 3.8, 0.14, 0, 0, 6.03, '#5a2f26'),
     box(0.16, 3.8, 0.2, 0, 0, 6.05, '#d8cdb4'), ...[-8, 8].map(x => box(1.5, 1, 0.12, x, 2, 6.03, '#d8cdb4'))]);
   const bale = (x, y, z) => box(2.3, 1.15, 1.2, x, y, z, (Math.round(x * 3 + y * 7 + z) % 2 ? '#b8a45c' : '#a99650'));
@@ -60,9 +80,12 @@ function shapes() {
   const palm = merge([tube(0.28, 0.42, 7.5, 0, 0, 0, '#8a6c4c', 8), leafBall(0.7, 7.6, '#6f7a3a'),
     ...Array.from({ length: 11 }, (_, i) => { const a = i / 11 * Math.PI * 2, droop = 0.22 + (i % 3) * 0.24; return paint(new THREE.BoxGeometry(3.6, 0.06, 0.62).translate(1.8, 0, 0).rotateZ(-droop).rotateY(a).translate(0, 7.9, 0), i % 2 ? '#587a34' : '#4a6a2c'); }),
     ...[0, 2.1, 4.2].map(a => paint(new THREE.IcosahedronGeometry(0.34, 0).translate(Math.cos(a) * 0.6, 7.1, Math.sin(a) * 0.6), '#b5782c'))]);
-  return { house, barn, hayshed, bins, tank, tractor, trailer, stack, culvert, shade, bale: bale1, citrus, palm };
+  const pickup = vehicle(false, '#cfcbc0'), pickupRed = vehicle(false, '#7e3a2f'), car = vehicle(true, '#8b8471');
+  const mailbox = merge([box(0.1, 1.05, 0.1, 0, 0, 0, '#6c5a46'), box(0.48, 0.13, 0.26, 0.08, 1.05, 0, '#9fa29e'), paint(new THREE.CylinderGeometry(0.13, 0.13, 0.48, 10).rotateZ(Math.PI / 2).translate(0.08, 1.18, 0), '#9fa29e'),
+    box(0.04, 0.16, 0.03, -0.06, 1.18, 0.15, '#b03a2e')]);
+  return { glow, pickup, pickupRed, car, mailbox, house, barn, hayshed, bins, tank, tractor, trailer, stack, culvert, shade, bale: bale1, citrus, palm };
 }
-const CAP = { house: 60, barn: 60, hayshed: 90, bins: 60, tank: 60, tractor: 60, trailer: 60, stack: 120, culvert: 60, shade: 120, bale: 700, citrus: 2600, palm: 1400 };
+const CAP = { glow: 60, pickup: 60, pickupRed: 60, car: 60, mailbox: 60, house: 60, barn: 60, hayshed: 90, bins: 60, tank: 60, tractor: 60, trailer: 60, stack: 120, culvert: 60, shade: 120, bale: 700, citrus: 2600, palm: 1400 };
 
 /** open farm ground: inside the valley, clear of roads and of the game's own places */
 const open = (x, z, r = 0) => !!farmAt(x, z)?.parcel && !builtAt(x, z) && !claimAt(savedClaims(), x, z, r + 2) && !onShoulder(x, z, r) && !Object.values(SITES).some(s => Math.hypot(x - s.x, z - s.z) < s.r + SITE_CLEAR) && [[0, 0], [r, 0], [-r, 0], [0, r], [0, -r]].every(([dx, dz]) => !onCore(x + dx, z + dz));
@@ -73,8 +96,9 @@ export function pieceScenery(pc) {
   const out = { built: [], trees: [], colliders: [] };
   for (const p of pc.parcels) {
     if (p.type === 'yard') for (const it of yardItems(p)) {
-      if (!open(it.x, it.z, it.kind === 'culvert' ? 0 : 9)) continue;
+      if (!open(it.x, it.z, it.kind === 'culvert' || it.kind === 'mailbox' ? 0 : BUILDINGS[it.kind]?.w < 6 ? 3 : 9)) continue;
       out.built.push({ ...it, y: height(it.x, it.z) });
+      if (it.lit) out.built.push({ ...it, kind: 'glow', y: height(it.x, it.z) });
       for (const [x, z, r] of footprint(it)) out.colliders.push([x, z, r, 99]);
     }
     if (p.type === 'pens') {
@@ -114,8 +138,9 @@ export default function FarmScenery() {
   const { camera } = useThree(), group = useRef(), last = useRef(null), cache = useRef(new Map()), claimed = useRef(claimsVersion());
   const sets = useMemo(() => {
     const material = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, flatShading: true });
+    const lamp = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.4, emissive: '#f2b866', emissiveIntensity: 0 });   // lit windows (El Centro's glow)
     return Object.fromEntries(Object.entries(shapes()).map(([k, g]) => {
-      const m = new THREE.InstancedMesh(g, material, CAP[k]); m.count = 0; m.frustumCulled = false; m.receiveShadow = true; m.castShadow = k !== 'bale' && k !== 'culvert'; return [k, m];
+      const m = new THREE.InstancedMesh(g, k === 'glow' ? lamp : material, CAP[k]); m.count = 0; m.frustumCulled = false; m.receiveShadow = true; m.castShadow = k !== 'bale' && k !== 'culvert' && k !== 'glow'; return [k, m];
     }));
   }, []);
   useEffect(() => {
@@ -124,6 +149,7 @@ export default function FarmScenery() {
   }, [sets]);
   const dummy = useMemo(() => new THREE.Object3D(), []);
   useFrame(() => {
+    sets.glow.material.emissiveIntensity = 0.85 * Math.max(0, Math.min(1, 1 - dayPhase(clockHour()) * 1.6));
     const px = camera.position.x, pz = camera.position.z, day = farmDay(), l = last.current;
     const claims = claimsVersion();
     if (claims !== claimed.current) { claimed.current = claims; cache.current.clear(); }   // newly saved land: farm things move off it
