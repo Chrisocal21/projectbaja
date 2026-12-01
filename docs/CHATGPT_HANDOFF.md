@@ -72,7 +72,8 @@ Last updated: Nov 30, 2026 (evening).
 - **The Proving Grounds and the map pieces:** `worlds/rallycross.js`, `mx.js`, `stomp.js`, `stadium.js`, `hillclimb.js`, `paddock.js`,
   `raceTiming.js`, `game/raceHud.js`, and their parts of `worlds/County.jsx`, `county.js`, `flora.js`, `siteData.js`.
 - **Rally stages, explore marks and the sky:** `worlds/rallyStage.js`, `playSpots.js`, `game/playSpotsLive.js`, `game/discoveries.js`,
-  `worlds/skyLook.js`, `worlds/DayNightSky.jsx`, `worlds/kit.js`.
+  `worlds/skyLook.js`, `worlds/DayNightSky.jsx`, `worlds/kit.js`, `worlds/GlbKit.jsx` (places your
+  models), Walt's yard (`worlds/waltsYard.js`, `WaltsYard.jsx`, `cover.js`).
 - **Roads and land:** `worlds/highways.js`, `roadNetwork.js`, `landLayout.js`, `farmLayout.js`, `farm*` files (except the shape
   functions above), `elCentro.js`, `roadLines.js`, `landClaims*`.
 - **Physics, all of it** (Chris: it is Claude's job): `rigid.js`, `suspension.js`, `drivetrain.js`, `vehiclePhysics.js`, `handling*.js`,
