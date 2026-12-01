@@ -32,7 +32,7 @@ Seen in screenshots from the garage to El Centro. Causes are not yet investigate
 
 ## Build order (PROPOSAL; one at a time, screenshot each, then Chris says go)
 - **A. Fix what looks broken** (1-4).
-- **B. Sky and light:** colour in the day sky, soft clouds, haze toward the mountains, warm mornings and evenings.
+- **B. Sky and light:** colour in the day sky, soft clouds, haze toward the mountains, warm mornings and evenings. First version built Nov 30 (PROPOSAL, `worlds/skyLook.js`, `DayNightSky.jsx`): our own sky dome (deep blue overhead, pale dusty haze at the horizon, a white halo round a high sun and a big orange one round a low sun, the sun disc, soft drifting clouds lit on the sun side, stars at night); the fog takes the sky's horizon colour where you look, so far hills fade into the sky; a low sun is weaker and orange, with warm sky light.
 - **C. El Centro, first version:** a main street with storefronts, blocks of homes with yards, a water tower with the town name, street lights where people are. Check real references first. No real business names. First version done (below).
 - **D. Walt's place:** replace the stamped circle with a real yard: edges, driveway, fence line, trees.
 - **E. Signs of life:** parked vehicles (El Centro: done, Nov 29; few on purpose, no people on the sidewalks), mailboxes, fences, irrigation gates, lit windows at night, birds, ambient sound.
@@ -121,7 +121,7 @@ memory (race-reference-images). No real brands, series or track names. Layout PR
     spectator spots with hay bales off the tightest bends, a turnaround pad, stage timing with pace notes. They are painted on a layer
     of their own laid over the highways' banks (a paved road's bank reaches up to 130 m and dragged one climb 8 m down), except on a
     highway's own width. Drivability audit: no new problem paths. Names are proposals.
-  - **M3. Rally stages:** a search of every dirt road on the map (Nov 30) found them too straight for a stage: the best 1.5-3 km Banks (climbs and stages): the shoulder widens to 4x the cut or fill beside the road (6-20 m, never past half way to another leg), so a car that slides off can drive back up; the southwest stage was then driven end to end by autopilot (5:36.89), recovering from a 12 m slide.
+  - **M3. Rally stages:** a search of every dirt road on the map (Nov 30) found them too straight for a stage: the best 1.5-3 km
     stretch had three gentle bends (all grade 5-6). So stages need new roads, built like the hill climb: a twisting gravel road
     graded through hills, 2-4 km, start and finish arches, timed with pace notes. Every new road is checked drivable.
     **Built Nov 30 (PROPOSAL, `worlds/rallyStage.js` `STAGES`):** the bends are designed first (waypoints about every 200 m, swung
@@ -133,6 +133,8 @@ memory (race-reference-images). No real brands, series or track names. Layout PR
     the tightest turns), gravel, guardrails only at drops of 3.5 m or more, spectator spots, start and finish arches ("RALLY STAGE"),
     stage timing and pace notes; painted on the same layer as the map hill climbs. Crests and dips are rounded (the grade turns at most
     13% in 20 m: a +12% to -12% crest in 20 m threw a test car off the bend below it). Drivability audit: no new problem paths.
+    Banks: the shoulder widens to 4x the cut or fill beside the road (6-20 m, never past half way to another leg), so a car that
+    slides off can drive back up; the southwest stage was then driven end to end by autopilot (5:36.89), recovering from a 12 m slide.
   - **M4. Explore:** each piece marked on the big map and the GPS once you have found it (driven within sight of it), its name
     on the HUD area line, and your best times on the phone. **Built Nov 30 (PROPOSAL, `worlds/playSpots.js`, `game/playSpotsLive.js`):**
     the 11 timed courses (PG circuit, rallycross, MX, stadium, the five hill climbs, the two stages) and the 9 stomping grounds are a
