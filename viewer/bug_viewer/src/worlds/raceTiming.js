@@ -54,7 +54,7 @@ export function pgCourses({ circuit, startLine, RXC, MXC, SCC, HCC, climbs = [] 
     const P = HCC.path, a = HCC.start.s, b = HCC.finish.s, h = HC.core + HC.shoulder + 3;
     out.push({ id: 'hillclimb', name: 'HILL CLIMB', kind: 'stage', start: gateAt(P, a, h), gates: [...gatesAlong(P, a, b, 90, h), gateAt(P, b, h)], route: routeOf(P), path: P, notes: paceNotes(P, a, b) });
   }
-  for (const L of climbs) {   // M2: the hill climbs round the map, timed the same way
+  for (const L of climbs) {   // M2 and M3: the hill climbs and rally stages round the map, timed the same way
     const P = L.path, a = L.start.s, b = L.finish.s, h = HC.core + HC.shoulder + 3;
     out.push({ id: L.id, name: L.name, kind: 'stage', start: gateAt(P, a, h), gates: [...gatesAlong(P, a, b, 90, h), gateAt(P, b, h)], route: routeOf(P), path: P, notes: paceNotes(P, a, b) });
   }

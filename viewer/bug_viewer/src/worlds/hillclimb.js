@@ -44,21 +44,23 @@ export function layoutHillClimb({ ground }) {
 
 /**
  * The road round a line: the climbing profile (p.hc), the paint options, the guardrails, the spectator spots (spots(L) gives [x, z]
- * pairs once the line is known), the start and finish poses and the turnaround pad past the end. paved(p): which points are asphalt.
+ * pairs once the line is known), the start and finish poses and the turnaround pad past the end. paved(p): which points are asphalt;
+ * profile(path, ground): the road's heights (climbProfile, or a rally stage's up-and-down profile); pad: false for no turnaround pad
+ * (a rally stage ends on a road).
  */
-function buildClimb(path, ground, { start, finish, paved = () => false, spots: spotsOf }) {
-  const pts = path.pts, H = climbProfile(path, ground);
+export function buildClimb(path, ground, { start, finish, paved = () => false, spots: spotsOf, profile = climbProfile, pad = true, railDrop = 1.8 }) {
+  const pts = path.pts, H = profile(path, ground);
   pts.forEach((p, i) => { p.hc = H[i]; p.paved = paved(p); });
   const paintOpts = {
     core: HC.core, shoulder: HC.shoulder,
     centerH: p => p.hc,
     classify: (ad, p) => (p.paved ? (ad <= 3.3 ? 'asphalt' : 'gravel') : ad <= 3.2 ? 'gravel' : 'looseDirt'),
   };
-  // guardrails: where the ground 4 m past the edge is 1.8 m or more below the road, on that side, from the start line up
+  // guardrails: where the ground 4 m past the edge is railDrop (1.8 m) or more below the road, on that side, from the start line up
   const side = (p, d) => p.hc - ground(p.x + p.tz * d, p.z - p.tx * d);
   const rails = [];
   for (const sgn of [-1, 1]) {
-    const on = []; for (let i = 0; i < pts.length; i += 4) on.push(pts[i].s > start && side(pts[i], sgn * (HC.core + 4)) >= 1.8);
+    const on = []; for (let i = 0; i < pts.length; i += 4) on.push(pts[i].s > start && side(pts[i], sgn * (HC.core + 4)) >= railDrop);
     for (let j = 0; j < on.length; j++) if (!on[j]) { let a = j - 1, b = j + 1; while (b < on.length && !on[b]) b++; if (a >= 0 && on[a] && b < on.length && b - a <= 4) for (let t = a + 1; t < b; t++) on[t] = 'gap'; }
     let run = [];
     const flush = () => { if (run.length >= 5) for (const i of run) { const p = pts[i], d = sgn * (HC.core + 0.9); rails.push({ x: p.x + p.tz * d, z: p.z - p.tx * d, y: p.hc, ry: p.h, side: sgn }); } run = []; };
@@ -68,7 +70,7 @@ function buildClimb(path, ground, { start, finish, paved = () => false, spots: s
   const pose = s => { const p = at(s); return { x: p.x, z: p.z, y: p.hc, h: p.h, s }; };
   const end = pts[pts.length - 1];
   const spots = spotsOf({ path, start, finish }).map(([x, z]) => { const s = nearestS(path, x, z), p = at(s); return { x, z, ry: Math.atan2(p.x - x, p.z - z), s }; });
-  return { path, paintOpts, rails, spots, start: pose(start), finish: pose(finish), pad: { x: end.x + end.tx * 10, z: end.z + end.tz * 10, r: 14, y: end.hc } };
+  return { path, paintOpts, rails, spots, start: pose(start), finish: pose(finish), pad: pad ? { x: end.x + end.tx * 10, z: end.z + end.tz * 10, r: 14, y: end.hc } : null };
 }
 
 /**
@@ -174,7 +176,7 @@ export function hillClimbMask(L) {
   const mark = (x, z, r) => { for (let dx = -r; dx <= r; dx += cell / 2) for (let dz = -r; dz <= r; dz += cell / 2) if (dx * dx + dz * dz <= r * r) keys.add(key(x + dx, z + dz)); };
   for (let i = 0; i < L.path.pts.length; i += 8) mark(L.path.pts[i].x, L.path.pts[i].z, 16);
   for (const s of L.spots) mark(s.x, s.z, 12);
-  mark(L.pad.x, L.pad.z, L.pad.r + 8);
+  if (L.pad) mark(L.pad.x, L.pad.z, L.pad.r + 8);
   return (x, z) => (keys.has(key(x, z)) ? 1 : 0);
 }
 
@@ -184,11 +186,14 @@ export function hillClimbMask(L) {
  * runs `step` m and turns at most two 22.5 degree notches (a 15 m radius, so a hairpin takes four steps). The search carries the road's
  * own height: it follows the ground but never falls, and climbs no more than `grade` (`tight` on a two-notch step), so the cut or fill
  * it needs is known at every step; more than `cut` m is not allowed, and every metre of it costs. A steep side slope costs extra too.
+ * With `fall` the road may also fall that steeply (a rally stage over the hills); `turn`: what a one- and a two-notch step cost;
+ * `rise`: what each metre the road goes up or down costs (a stage that winds round the hills rather than over them);
+ * `heading`, `h0`: start in that direction (radians, within a notch) and at that road height (to carry on from an earlier leg).
  * The ground and ok(x, z) (false where the road may not go) are read once onto a 4 m grid round from and to. Returns [[x, z], ...]
  * `step` m apart from `from` to within `reach` m of `to` (or, with `below`, to where the road is within that many metres of the top's
  * height), or null when no such road fits.
  */
-export function planClimb({ ground, from, to, ok = () => true, step = 12, grade = 0.12, tight = 0.07, cut = 5, reach = 25, below = 0, pad = 350, maxNodes = 600000, greed = 2 }) {
+export function planClimb({ ground, from, to, ok = () => true, step = 12, grade = 0.12, tight = 0.07, cut = 5, reach = 25, below = 0, fall = 0, turn = [1.5, 5], rise = 0, heading = null, h0 = null, pad = 350, maxNodes = 600000, greed = 2 }) {
   const G = 4, x0 = Math.min(from[0], to[0]) - pad, z0 = Math.min(from[1], to[1]) - pad;
   const nx = Math.ceil((Math.max(from[0], to[0]) + pad - x0) / G) + 1, nz = Math.ceil((Math.max(from[1], to[1]) + pad - z0) / G) + 1;
   const H = new Float32Array(nx * nz), OK = new Uint8Array(nx * nz);
@@ -200,13 +205,13 @@ export function planClimb({ ground, from, to, ok = () => true, step = 12, grade 
   };
   const okAt = (x, z) => inside(x, z) && OK[Math.round((z - z0) / G) * nx + Math.round((x - x0) / G)] === 1;
   const NH = 16, A = (2 * Math.PI) / NH, hTo = hAt(to[0], to[1]);
-  const est = (x, z) => Math.max(Math.hypot(to[0] - x, to[1] - z), (hTo - hAt(x, z)) / grade);
+  const est = (x, z) => Math.max(Math.hypot(to[0] - x, to[1] - z), (hTo - hAt(x, z)) / grade, fall > 0 ? (hAt(x, z) - hTo) / fall : 0);
   const nodes = [], heap = [], seen = new Map();
   const key = (x, z, d) => ((Math.round((x - x0) / G) * 8192 + Math.round((z - z0) / G)) * NH) + d;
   const push = n => { nodes.push(n); const id = nodes.length - 1; heap.push(id); let c = heap.length - 1; while (c > 0) { const p = (c - 1) >> 1; if (nodes[heap[p]].f <= nodes[id].f) break; heap[c] = heap[p]; c = p; } heap[c] = id; };
   const pop = () => { const top = heap[0], last = heap.pop(); if (heap.length) { let c = 0; for (;;) { let m = 2 * c + 1; if (m >= heap.length) break; if (m + 1 < heap.length && nodes[heap[m + 1]].f < nodes[heap[m]].f) m++; if (nodes[heap[m]].f >= nodes[last].f) break; heap[c] = heap[m]; c = m; } heap[c] = last; } return top; };
-  const h00 = hAt(from[0], from[1]);
-  for (let d = 0; d < NH; d++) push({ x: from[0], z: from[1], r: h00, d, g: 0, f: est(from[0], from[1]), up: -1 });
+  const h00 = h0 ?? hAt(from[0], from[1]), d0 = heading == null ? null : Math.round(heading / A);
+  for (let d = 0; d < NH; d++) if (d0 == null || [-1, 0, 1].some(t => (d0 + t + NH * 4) % NH === d)) push({ x: from[0], z: from[1], r: h00, d, g: 0, f: est(from[0], from[1]), up: -1 });
   let goal = -1;
   while (heap.length && nodes.length < maxNodes) {
     const id = pop(), n = nodes[id], k0 = key(n.x, n.z, n.d);
@@ -218,16 +223,18 @@ export function planClimb({ ground, from, to, ok = () => true, step = 12, grade 
       const xm = (x + n.x) / 2, zm = (z + n.z) / 2;
       if (!okAt(x, z) || !okAt(xm, zm)) continue;
       const hm = hAt(xm, zm), h1 = hAt(x, z), up = (Math.abs(t) === 2 ? tight : grade) * step;
-      const rm = Math.max(n.r, Math.min(n.r + up / 2, hm)), r = Math.max(rm, Math.min(rm + up / 2, h1)), e = Math.max(Math.abs(r - h1), Math.abs(rm - hm));
+      const dn = (Math.abs(t) === 2 ? Math.min(fall, tight) : fall) * step;
+      const rm = Math.max(n.r - dn / 2, Math.min(n.r + up / 2, hm)), r = Math.max(rm - dn / 2, Math.min(rm + up / 2, h1)), e = Math.max(Math.abs(r - h1), Math.abs(rm - hm));
       if (e > cut) continue;
       const hd = d * A, sx = Math.cos(hd) * 8, sz = -Math.sin(hd) * 8, side = Math.abs(hAt(x + sx, z + sz) - hAt(x - sx, z - sz)) / 16;
       if (side > 0.9) continue;
-      const g = n.g + step * (1 + Math.max(0, side - 0.3) * 3) + e * 3 + (t === 0 ? 0 : Math.abs(t) === 1 ? 1.5 : 5);
+      const g = n.g + step * (1 + Math.max(0, side - 0.3) * 3) + e * 3 + Math.abs(r - n.r) * rise + (t === 0 ? 0 : turn[Math.abs(t) - 1]);
       const k = key(x, z, d); if (seen.has(k) && seen.get(k) <= g) continue;
       push({ x, z, r, d, g, f: g + greed * est(x, z), up: id });
     }
   }
   if (goal < 0) return null;
   const out = []; for (let id = goal; id >= 0; id = nodes[id].up) out.push([nodes[id].x, nodes[id].z]);
-  return out.reverse();
+  out.reverse(); out.heading = nodes[goal].d * A; out.h = nodes[goal].r;   // where the next leg carries on from
+  return out;
 }

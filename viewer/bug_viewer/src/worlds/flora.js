@@ -1,7 +1,7 @@
 // Where the trees and plants grow in Baja County (pure data, deterministic). Models: public/models/ENV_Trees.glb + ENV_Plants.glb
 // (assets/pipeline/export_plants.py). Trees: shade around the farm, grandpa's yard, Dry Wells, a canyon spring and the low washes.
 // Plants: dead grass + grass bushes over the scrub, ferns and nettles in the shade of the farm and the canyon spring.
-import { SITES, toWorld, onCore, baseHeight, biomeMasks, washAt, HALF, ROAD_BY, TOWN_D, surface, HCC, MAP_HCC, PDC } from './county.js';
+import { SITES, toWorld, onCore, baseHeight, biomeMasks, washAt, HALF, ROAD_BY, TOWN_D, surface, HCC, MAP_HCC, MAP_STAGES, PDC } from './county.js';
 import { REAL } from './world.js';
 import { HM_SIZE } from './world.js';   // scatter stays in the original 6 km square (new regions scatter via biomes/)
 import './cover.js';   // (lays out the farmland)
@@ -55,7 +55,7 @@ for (let t = 0; SHRUBS.length < 2600 && t < 60000; t++) {
 }
 /** trunk colliders [x, z, r, top] */
 // the stomping grounds (worlds/stomp.js) are kept clear of trees
-const hcMasks = [HCC, ...MAP_HCC].filter(Boolean).map(hillClimbMask);   // PG5 and M2: the hill climbs' roads, spectator spots and summit pads
+const hcMasks = [HCC, ...MAP_HCC, ...MAP_STAGES].filter(Boolean).map(hillClimbMask);   // PG5 and M2: the hill climbs' roads, spectator spots and summit pads
 const pdMask = paddockMask(PDC);   // PG6: the paddock, parking, camping field, MX pits and their lanes
 for (const list of [TREES, DEAD_TREES]) for (let i = list.length - 1; i >= 0; i--) if (stompMask(list[i][0], list[i][1]) > 0 || stadiumMask(list[i][0], list[i][1]) > 0 || hcMasks.some(m => m(list[i][0], list[i][1]) > 0) || pdMask(list[i][0], list[i][1]) > 0) list.splice(i, 1);
 export const TREE_COLLIDERS = [...TREES.map(([x, z, , s]) => [x, z, 0.35 * s, 99]), ...DEAD_TREES.map(([x, z, , s]) => [x, z, 0.3 * s, 99])];

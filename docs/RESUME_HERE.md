@@ -12,8 +12,10 @@ and pushed. Tests: **777 pass**; build clean; the classic map loads.
 - **M2 done (Nov 30):** four more hill climbs west of Walt's (PROPOSAL names: WEST, NORTH, NORTHWEST, SOUTH HILL CLIMB), each a
   1.0-1.2 km gravel road graded up a real slope (86-134 m of climb, 14% at most, hairpins down to 11 m radius), with guardrails, start
   and finish arches, spectator spots and the stage timing and pace notes. Start lines: x -2108 z -439 (west), -2207 -3563 (north),
-  -3210 -3279 (northwest, off CA-74), -3472 5265 (south, off the Baja 1000 road). **Next: M3** rally stages on new twisty roads
-  (Claude's rec: Opus; the same planner can lay them), then M4 explore marks on the maps.
+  -3210 -3279 (northwest, off CA-74), -3472 5265 (south, off the Baja 1000 road). 
+- **M3 done (Nov 30):** two rally stages on new twisty gravel roads through the hills (PROPOSAL names): SOUTHWEST STAGE (2.1 km,
+  start x -3471 z 2745 off the Baja 400 road) and NORTH STAGE (4.1 km, start x -873 z -5161 off a creek crossing trail), hairpins
+  and tight corners, timed with pace notes. **Next: M4** explore marks on the maps (Claude's rec: Sonnet is enough).
 - **ChatGPT delivered the pit garage row** (`PG_PitGarageRow.glb`, see its note in CHATGPT_HANDOFF): Claude swaps it in when Chris says.
 - **Play-test (Chris):** drive each PG course for a timed lap (the clock starts at the start line; the panel is top centre); the
   hill climb's pace notes; jump the stomping grounds' kickers; find a stomping ground from its road sign; fly (P) to a map hill climb

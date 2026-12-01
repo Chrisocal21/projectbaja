@@ -124,6 +124,14 @@ memory (race-reference-images). No real brands, series or track names. Layout PR
   - **M3. Rally stages:** a search of every dirt road on the map (Nov 30) found them too straight for a stage: the best 1.5-3 km
     stretch had three gentle bends (all grade 5-6). So stages need new roads, built like the hill climb: a twisting gravel road
     graded through hills, 2-4 km, start and finish arches, timed with pace notes. Every new road is checked drivable.
+    **Built Nov 30 (PROPOSAL, `worlds/rallyStage.js` `STAGES`):** the bends are designed first (waypoints about every 200 m, swung
+    60-220 m to alternate sides of the line between two dirt roads), then the hill climb planner fits each leg to the ground (12% up or
+    down at most, 4 m of cut or fill at most, carrying on in the same direction from leg to leg), loops are cut out and the line
+    smoothed. Two found across the hilly ground west and north of Walt's that need no road crossing: SOUTHWEST STAGE (Baja 400 road to
+    Baja 400 road, x -3471 z 2745 to -2535 3886, 2.1 km timed, 4 hairpins and 18 more corners) and NORTH STAGE (creek crossing trail to
+    a dirt road, x -873 z -5161 to 1310 -3658, 4.1 km timed, 6 hairpins and 21 more corners). Graded up and down (12% at most, 8% in
+    the tightest turns), gravel, guardrails only at drops of 3.5 m or more, spectator spots, start and finish arches ("RALLY STAGE"),
+    stage timing and pace notes; painted on the same layer as the map hill climbs. Drivability audit: no new problem paths.
   - **M4. Explore:** each piece marked on the big map and the GPS once you have found it (driven within sight of it), its name
     on the HUD area line, and your best times on the phone.
 Done before it (Nov 29): the Proving Grounds' tracks sit on the real ground (they were in 37 m cuts); the trail drivability audit

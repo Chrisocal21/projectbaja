@@ -27,6 +27,7 @@ import { layoutMX } from './mx.js';
 import { stompHeight, stompSurface, STOMP } from './stomp.js';
 import { layoutStadium, stadiumSurface } from './stadium.js';
 import { layoutHillClimb, layoutMapClimb, MAP_CLIMBS } from './hillclimb.js';
+import { layoutStage, STAGES } from './rallyStage.js';
 import { layoutPaddock } from './paddock.js';
 import { pgCourses } from './raceTiming.js';
 import { tableHeight, planFeatures, planRoadFeatures, planHighwayFeatures, buildField } from './offroadFeatures.js';
@@ -512,8 +513,11 @@ if (HCC) { R.paint(HCC.path, { ...HCC.paintOpts, classify: (ad, p, d) => SID[HCC
 // Their profile follows that eased ground, so a climb leaves its road level with it.
 /** the map's hill climbs: [{ id, name, path, rails, spots, start, finish, pad, features }] (empty on the old county map) */
 export const MAP_HCC = REAL ? MAP_CLIMBS.map(d => layoutMapClimb(d, { ground: (x, z) => HW.blend(x, z, realBase(x, z, false)), clear: (x, z) => !R.isRoad(x, z) && !HW.isNear(x, z, 12) })) : [];
+// M3 (PROPOSAL, Nov 30): two rally stages through the hills, worlds/rallyStage.js STAGES, on the same layer
+/** the rally stages: [{ id, name, path, rails, spots, start, finish, features }] (empty on the old county map) */
+export const MAP_STAGES = REAL ? STAGES.map(d => layoutStage(d, { ground: (x, z) => HW.blend(x, z, realBase(x, z, false)), clear: (x, z) => !R.isRoad(x, z) && !HW.isNear(x, z, 12) })) : [];
 const RC = createRaster(SIZE, CELL);
-for (const L of MAP_HCC) { RC.paint(L.path, { ...L.paintOpts, classify: (ad, p, d) => SID[L.paintOpts.classify(ad, p, d)] }); RC.paintDisc(L.pad.x, L.pad.z, L.pad.r, 8, L.pad.y, 'gravel'); }
+for (const L of [...MAP_HCC, ...MAP_STAGES]) { RC.paint(L.path, { ...L.paintOpts, classify: (ad, p, d) => SID[L.paintOpts.classify(ad, p, d)] }); if (L.pad) RC.paintDisc(L.pad.x, L.pad.z, L.pad.r, 8, L.pad.y, 'gravel'); }
 /** a map hill climb's height over the eased ground b, except on a highway's own width (fading over 6 m past its edge) */
 function climbOver(x, z, b) {
   const c = RC.blendAt(x, z, b); if (c === b) return b;
@@ -530,7 +534,7 @@ for (const P of Object.values(PDC.pads)) R.paintRect(P.x0, P.x1, P.z0, P.z1, 6, 
 for (const r of ROADS.filter(r => r.kind === 'street' || r.kind === 'highway')) R.paint(r.path, { ...ROAD_STYLE[r.kind], centerH: p => p.hs });
 export const startLine = { x: -200 + PG_OFF[0], z: -285 + PG_OFF[1], h: Math.PI / 2 };
 /** PG7 (PROPOSAL, Nov 30): the timed courses (start lines, checkpoints, pace notes), worlds/raceTiming.js */
-export const PG_COURSES = pgCourses({ circuit, startLine, RXC, MXC, SCC, HCC, climbs: MAP_HCC });
+export const PG_COURSES = pgCourses({ circuit, startLine, RXC, MXC, SCC, HCC, climbs: [...MAP_HCC, ...MAP_STAGES] });
 
 // ---------------- public lookups ----------------
 const localHeight = R.heightAt(REAL ? (x, z) => realBase(x, z, false) : base), localSurface = RC.surfaceAt(R.surfaceAt(baseSurface));

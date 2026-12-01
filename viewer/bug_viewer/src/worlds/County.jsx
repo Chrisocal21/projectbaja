@@ -8,7 +8,7 @@ import { SCENERY_WRECKS } from '../game/roadsideLoot.js';
 import { HM_SIZE, TERRAIN, REAL } from './world.js';
 import { WaterSheet } from './Border.jsx';
 import { border, SEA_Y } from './border.js';   // (old-square effects keep the old size: the macro colour map and the scatter)
-import { SIZE, HALF, height, surface, isRoad, onCore, baseHeight, biomeMasks, washAt, reliefAt, badlandReliefAt, ROADS, TRAILS, ROAD_HALF, propertyDrives, driveWidth, SIGNS, SITES, circuit, pitLane, dirtStrip, offroad, startLine, RXC, MXC, SCC, HCC, MAP_HCC, PDC, toWorld, highways, junctions, pavedRoadAt, SURFACES, soilAt, waterDepthAt } from './county.js';
+import { SIZE, HALF, height, surface, isRoad, onCore, baseHeight, biomeMasks, washAt, reliefAt, badlandReliefAt, ROADS, TRAILS, ROAD_HALF, propertyDrives, driveWidth, SIGNS, SITES, circuit, pitLane, dirtStrip, offroad, startLine, RXC, MXC, SCC, HCC, MAP_HCC, MAP_STAGES, PDC, toWorld, highways, junctions, pavedRoadAt, SURFACES, soilAt, waterDepthAt } from './county.js';
 import { bareSoilKey, packed, fordWet } from './dirtLook.js';
 import { dirtRoadTex, gravelRoadTex, dirtRoadMaterial, ROAD_WET } from './dirtRoad.js';
 import { applyGroundDetail } from './groundDetail.js';
@@ -1018,8 +1018,8 @@ const HC_ARCH = (S, sign, mats) => <group position={[S.x, height(S.x, S.z), S.z]
   {[-5.6, 5.6].map(x => <mesh key={x} position={[x, 3, 0]} material={mats.steel} castShadow><boxGeometry args={[0.4, 6, 0.4]} /></mesh>)}
   <mesh position={[0, 5.7, 0]} castShadow><boxGeometry args={[11.6, 1.3, 0.4]} /><meshStandardMaterial map={sign} /></mesh>
 </group>;
-function HillClimb({ L }) {
-  const dir = L.name ? L.name.replace(' HILL CLIMB', '').toLowerCase() : null;   // M2: the map's climbs say which one on the arches
+function HillClimb({ L, title = 'HILL CLIMB' }) {
+  const dir = L.name ? L.name.replace(/ (HILL CLIMB|STAGE)$/, '').toLowerCase() : null;   // M2, M3: the map's climbs and stages say which one on the arches
   const r = useMemo(() => {
     const box = new THREE.BoxGeometry(1, 1, 1);
     const steel = new THREE.MeshStandardMaterial({ color: '#9a9ea1', metalness: 0.55, roughness: 0.45 }), post = new THREE.MeshStandardMaterial({ color: '#6d6a64', roughness: 0.8 });
@@ -1028,7 +1028,7 @@ function HillClimb({ L }) {
     const bales = hayBales(L), boards = L.spots.map(t => ({ x: t.x, z: t.z, ry: t.ry }));
     return { box, steel, post, hay, board, rails, bales, boards };
   }, []);
-  const start = useMemo(() => labelTex('HILL CLIMB', dir ? `${dir} · start` : 'start'), []), finish = useMemo(() => labelTex('FINISH', dir ? `${dir} hill climb` : 'hill climb'), []), spot = useMemo(() => labelTex('SPECTATORS', 'stay behind the bales'), []), checker = useMemo(checkerTex, []);
+  const start = useMemo(() => labelTex(title, dir ? `${dir} · start` : 'start'), []), finish = useMemo(() => labelTex('FINISH', `${dir ? dir + ' ' : ''}${title.toLowerCase()}`), []), spot = useMemo(() => labelTex('SPECTATORS', 'stay behind the bales'), []), checker = useMemo(checkerTex, []);
   const F = L.features, paved = useMemo(() => p => !p.paved, []), gravel = useMemo(() => p => p.paved && p.s > F.start - 16 && p.s < F.mid - 4, []);   // the gravel runs 4 m under each end of the asphalt (no gap where they meet)
   return <FarGate path={L.path}>
     {L.path.pts.some(p => p.paved) && <Ribbon path={L.path} half={3.9} tile={30} segs={6} feather detail={{ grain: 0.2, bump: 0.35, macro: 0.1 }} lift={0.016} heightFn={height} makeTexture={highwayTex} hide={paved} />}
@@ -1279,6 +1279,7 @@ export default function CountyScene() {
     <Stadium />
     {HCC && <HillClimb L={HCC} />}
     {MAP_HCC.map(L => <HillClimb key={L.id} L={L} />)}
+    {MAP_STAGES.map(L => <HillClimb key={L.id} L={L} title="RALLY STAGE" />)}
     {REAL && <StompSigns />}
     <Paddock />
     <Sites />
