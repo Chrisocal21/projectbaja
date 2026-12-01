@@ -42,6 +42,8 @@ Last updated: Nov 30, 2026.
 
    **Team hauler ready for placement:** `PG_TeamHauler.glb`, stowed within 2.6 m wide by 21 m long, cab +Z, wheel bottoms at Y=0. Static meshes `Tractor` and `RaceTrailer`; tint `TeamPanel` and `AwningFabric` per team. Play the two 2-second clips `AwningInner` and `AwningOuter` together and hold their final pose for parked rigs. On the row with yaw PI, mirror only `AwningMount.scale.x` to -1 so both rows deploy toward world +X. Replace the separate placeholder awning. 3,328 triangles per rig.
 
+   **Pop-up tents ready for placement:** Use `PG_PopUp_3x3.glb` (668 triangles) and `PG_PopUp_6x3.glb` (964 triangles) by `L.tents[].w`, unit scale, centred at ground level. Both are 3 m deep and 3.18 m high. Tint material `CanopyFabric` per instance. Mesh names: Canopy, Frame, FeetAndSliders, PitTable (wide version carries the Blender .001 suffix). Both include the folding table. Replace the complete POPUP kit.
+
 2. **People for the stands and paddock (later, after job 1):** a few cheap low-poly figures that sit, stand and wave, many copies at once.
    No faces from real people. Chris's Meshy people walk badly (bad rig weights), so these should be separate, simpler figures.
 3. **Valley and El Centro art (when Chris says):** farmhouse, barn, hay shed, grain bins, water tank, tractor, trees and bales are still
