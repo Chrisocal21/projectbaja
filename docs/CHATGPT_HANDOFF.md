@@ -48,6 +48,8 @@ Last updated: Nov 30, 2026.
 
    **Race control tower ready for placement:** `PG_RaceControlTower.glb`, 7 m X by 7 m Z, 8.72 m to antenna tip, 1,786 triangles. Use ground-centred origin and existing L.tower yaw (-PI/2); local +Z faces the course. Replace the TOWER PropKit and retain the separate game-painted sign at Y=7.9 m on the supplied roof mounts. Meshes: Concrete, Display, Framing, Glazing (VisionGlass, alpha blend), Metalwork, Safety, Shell, TimingEquipment and Trim. Stairs are visual geometry; gameplay collision remains managed by the paddock.
 
+   **Lighting assets ready for placement:** `PG_Light_Stadium.glb` (1.88 x 1.24 m, 27.43 m tall, 916 triangles) and `PG_Light_Paddock.glb` (1.814 x 1.24 m, 14.074 m tall, 544 triangles). Ground-centred origins; heads face local +Z. Instance per existing stadium/paddock placements. Both contain Foundation, MastAndBrackets, Housings and LampFaces. Set LampLens emissive colour and intensity on LampFaces from the night phase. No punctual lights are embedded.
+
 2. **People for the stands and paddock (later, after job 1):** a few cheap low-poly figures that sit, stand and wave, many copies at once.
    No faces from real people. Chris's Meshy people walk badly (bad rig weights), so these should be separate, simpler figures.
 3. **Valley and El Centro art (when Chris says):** farmhouse, barn, hay shed, grain bins, water tank, tractor, trees and bales are still
