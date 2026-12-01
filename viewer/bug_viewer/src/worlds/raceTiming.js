@@ -31,7 +31,7 @@ const routeOf = (...paths) => paths.flatMap(p => p.pts.filter((_, i) => i % 8 ==
  * The Proving Grounds courses (names are proposals): { id, name, kind 'lap' | 'stage', start, gates, route, path?, notes? }.
  * For a lap the start line is also the finish; for a stage the last gate is the finish line.
  */
-export function pgCourses({ circuit, startLine, RXC, MXC, SCC, HCC }) {
+export function pgCourses({ circuit, startLine, RXC, MXC, SCC, HCC, climbs = [] }) {
   const out = [];
   if (circuit && startLine) {
     const s0 = nearestS(circuit, startLine.x, startLine.z), T = circuit.total, half = 10 + 7 + 2;
@@ -53,6 +53,10 @@ export function pgCourses({ circuit, startLine, RXC, MXC, SCC, HCC }) {
   if (HCC) {
     const P = HCC.path, a = HCC.start.s, b = HCC.finish.s, h = HC.core + HC.shoulder + 3;
     out.push({ id: 'hillclimb', name: 'HILL CLIMB', kind: 'stage', start: gateAt(P, a, h), gates: [...gatesAlong(P, a, b, 90, h), gateAt(P, b, h)], route: routeOf(P), path: P, notes: paceNotes(P, a, b) });
+  }
+  for (const L of climbs) {   // M2: the hill climbs round the map, timed the same way
+    const P = L.path, a = L.start.s, b = L.finish.s, h = HC.core + HC.shoulder + 3;
+    out.push({ id: L.id, name: L.name, kind: 'stage', start: gateAt(P, a, h), gates: [...gatesAlong(P, a, b, 90, h), gateAt(P, b, h)], route: routeOf(P), path: P, notes: paceNotes(P, a, b) });
   }
   return out;
 }

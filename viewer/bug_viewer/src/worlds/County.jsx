@@ -8,7 +8,7 @@ import { SCENERY_WRECKS } from '../game/roadsideLoot.js';
 import { HM_SIZE, TERRAIN, REAL } from './world.js';
 import { WaterSheet } from './Border.jsx';
 import { border, SEA_Y } from './border.js';   // (old-square effects keep the old size: the macro colour map and the scatter)
-import { SIZE, HALF, height, surface, isRoad, onCore, baseHeight, biomeMasks, washAt, reliefAt, badlandReliefAt, ROADS, TRAILS, ROAD_HALF, propertyDrives, driveWidth, SIGNS, SITES, circuit, pitLane, dirtStrip, offroad, startLine, RXC, MXC, SCC, HCC, PDC, toWorld, highways, junctions, pavedRoadAt, SURFACES, soilAt, waterDepthAt } from './county.js';
+import { SIZE, HALF, height, surface, isRoad, onCore, baseHeight, biomeMasks, washAt, reliefAt, badlandReliefAt, ROADS, TRAILS, ROAD_HALF, propertyDrives, driveWidth, SIGNS, SITES, circuit, pitLane, dirtStrip, offroad, startLine, RXC, MXC, SCC, HCC, MAP_HCC, PDC, toWorld, highways, junctions, pavedRoadAt, SURFACES, soilAt, waterDepthAt } from './county.js';
 import { bareSoilKey, packed, fordWet } from './dirtLook.js';
 import { dirtRoadTex, gravelRoadTex, dirtRoadMaterial, ROAD_WET } from './dirtRoad.js';
 import { applyGroundDetail } from './groundDetail.js';
@@ -1018,8 +1018,8 @@ const HC_ARCH = (S, sign, mats) => <group position={[S.x, height(S.x, S.z), S.z]
   {[-5.6, 5.6].map(x => <mesh key={x} position={[x, 3, 0]} material={mats.steel} castShadow><boxGeometry args={[0.4, 6, 0.4]} /></mesh>)}
   <mesh position={[0, 5.7, 0]} castShadow><boxGeometry args={[11.6, 1.3, 0.4]} /><meshStandardMaterial map={sign} /></mesh>
 </group>;
-function HillClimb() {
-  const L = HCC;
+function HillClimb({ L }) {
+  const dir = L.name ? L.name.replace(' HILL CLIMB', '').toLowerCase() : null;   // M2: the map's climbs say which one on the arches
   const r = useMemo(() => {
     const box = new THREE.BoxGeometry(1, 1, 1);
     const steel = new THREE.MeshStandardMaterial({ color: '#9a9ea1', metalness: 0.55, roughness: 0.45 }), post = new THREE.MeshStandardMaterial({ color: '#6d6a64', roughness: 0.8 });
@@ -1028,10 +1028,10 @@ function HillClimb() {
     const bales = hayBales(L), boards = L.spots.map(t => ({ x: t.x, z: t.z, ry: t.ry }));
     return { box, steel, post, hay, board, rails, bales, boards };
   }, []);
-  const start = useMemo(() => labelTex('HILL CLIMB', 'start'), []), finish = useMemo(() => labelTex('FINISH', 'hill climb'), []), spot = useMemo(() => labelTex('SPECTATORS', 'stay behind the bales'), []), checker = useMemo(checkerTex, []);
+  const start = useMemo(() => labelTex('HILL CLIMB', dir ? `${dir} · start` : 'start'), []), finish = useMemo(() => labelTex('FINISH', dir ? `${dir} hill climb` : 'hill climb'), []), spot = useMemo(() => labelTex('SPECTATORS', 'stay behind the bales'), []), checker = useMemo(checkerTex, []);
   const F = L.features, paved = useMemo(() => p => !p.paved, []), gravel = useMemo(() => p => p.paved && p.s > F.start - 16 && p.s < F.mid - 4, []);   // the gravel runs 4 m under each end of the asphalt (no gap where they meet)
   return <FarGate path={L.path}>
-    <Ribbon path={L.path} half={3.9} tile={30} segs={6} feather detail={{ grain: 0.2, bump: 0.35, macro: 0.1 }} lift={0.016} heightFn={height} makeTexture={highwayTex} hide={paved} />
+    {L.path.pts.some(p => p.paved) && <Ribbon path={L.path} half={3.9} tile={30} segs={6} feather detail={{ grain: 0.2, bump: 0.35, macro: 0.1 }} lift={0.016} heightFn={height} makeTexture={highwayTex} hide={paved} />}
     <Ribbon path={L.path} half={4.2} tile={25} segs={6} feather detail={{ grain: 0.45, bump: 0.8, macro: 0.15 }} lift={0.014} heightFn={height} hide={gravel} {...(REAL ? { material: dirtMat('gravel'), colorAt: roadSoil } : { makeTexture: dirtTex })} />
     <Instances list={r.rails} geo={r.box} mat={r.steel} matrix={(m, t) => pose(m, t, 0.1, 0.32, 2.04, 0.62)} />
     <Instances list={r.rails} geo={r.box} mat={r.post} matrix={(m, t) => pose(m, t, 0.14, 0.8, 0.14, 0.4)} />
@@ -1277,7 +1277,8 @@ export default function CountyScene() {
     <Rallycross />
     <MXCompound />
     <Stadium />
-    {HCC && <HillClimb />}
+    {HCC && <HillClimb L={HCC} />}
+    {MAP_HCC.map(L => <HillClimb key={L.id} L={L} />)}
     {REAL && <StompSigns />}
     <Paddock />
     <Sites />

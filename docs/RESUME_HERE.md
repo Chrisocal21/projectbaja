@@ -2,18 +2,24 @@
 
 ## CURRENT TOPIC (Nov 30): the world, and the Proving Grounds playground carried round the map
 Plan and progress: [WORLD_PLAN.md](./WORLD_PLAN.md) (section "PG", then "Then the map"). Stay on this topic. Everything below is on `main`
-and pushed. Tests: **775 pass**; build clean; the classic map loads.
+and pushed. Tests: **777 pass**; build clean; the classic map loads.
 - **Done Nov 29-30:** roads R1-R4, land layout L1-L2, dirt roads D1-D4, El Centro first version, and the whole Proving Grounds
   playground PG1-PG7: rallycross through the circuit, the MX compound on the hillside, buggy stomping grounds, the stadium short
   course, the hill climb, the paddock / parking / RV camping / MX pits, and race timing (laps, checkpoints, gaps to your best, your
   top 10, hill climb pace notes). Dev teleports: `;` MX, `'` stomping grounds, `/` stadium, `,` hill climb, `.` paddock.
 - **Then the map, M1 done (Nov 30):** eight more stomping grounds round the real map (3.6-11.7 km from Walt's), each with a board by
-  the nearest road. **Next: M2**, hill climbs on more real slopes (Claude's rec: Opus). Then M3 rally stages (new roads: the existing
-  dirt roads are too straight), M4 explore marks on the maps.
+  the nearest road.
+- **M2 done (Nov 30):** four more hill climbs west of Walt's (PROPOSAL names: WEST, NORTH, NORTHWEST, SOUTH HILL CLIMB), each a
+  1.0-1.2 km gravel road graded up a real slope (86-134 m of climb, 14% at most, hairpins down to 11 m radius), with guardrails, start
+  and finish arches, spectator spots and the stage timing and pace notes. Start lines: x -2108 z -439 (west), -2207 -3563 (north),
+  -3210 -3279 (northwest, off CA-74), -3472 5265 (south, off the Baja 1000 road). **Next: M3** rally stages on new twisty roads
+  (Claude's rec: Opus; the same planner can lay them), then M4 explore marks on the maps.
+- **ChatGPT delivered the pit garage row** (`PG_PitGarageRow.glb`, see its note in CHATGPT_HANDOFF): Claude swaps it in when Chris says.
 - **Play-test (Chris):** drive each PG course for a timed lap (the clock starts at the start line; the panel is top centre); the
-  hill climb's pace notes; jump the stomping grounds' kickers; find a stomping ground from its road sign.
+  hill climb's pace notes; jump the stomping grounds' kickers; find a stomping ground from its road sign; fly (P) to a map hill climb
+  and run it (the northwest one took a stock Classic 3:59).
 - **Open for Chris:** how the highways should pass Walt's garage (CA-86 passes west; CA-111 stops south-east of it). If any of your
-  staked claims sits on a new stomping ground, say so (staked claims live only in your browser). Water crossing depth (below) still open.
+  staked claims sits on a new stomping ground or hill climb, say so (staked claims live only in your browser). Water crossing depth (below) still open.
 - **Leftovers (not now):** PG1 tarp on the gap face, concrete barrier lines, grid boxes; people and racers in the stands and paddock;
   the controller haptics rework; the river crossings on Baja 1000 #140 and Dirt road #155; steps on the rock trail. World plan B
   (sky and light) is next after the map pieces.

@@ -1,9 +1,9 @@
 // Solid obstacles, loot spots and "press E" targets for the story sites and the scenery scattered over Baja County.
-import { RXC, SCC, HCC, PDC } from './county.js';
+import { RXC, SCC, HCC, MAP_HCC, PDC } from './county.js';
 import { stompMask } from './stomp.js';
 import { stadiumMask, stadiumColliders } from './stadium.js';
 import { hillClimbMask, hillClimbColliders } from './hillclimb.js';
-const hcMask = HCC ? hillClimbMask(HCC) : () => 0;   // PG5: the hill climb's road, spectator spots and summit pad
+const hcMasks = [HCC, ...MAP_HCC].filter(Boolean).map(hillClimbMask), hcMask = (x, z) => (hcMasks.some(m => m(x, z) > 0) ? 1 : 0);   // PG5 and M2: the hill climbs' roads, spectator spots and summit pads
 import { paddockMask, paddockColliders } from './paddock.js';
 const pdMask = paddockMask(PDC);   // PG6: the paddock, parking, camping field, MX pits and their lanes
 import { SITES, toWorld, height, isRoad, baseHeight, surface, biomeMasks, SIZE, TOWN_D } from './county.js';
@@ -126,7 +126,7 @@ for (const t of TOWN) { const s = { x: t.x, z: t.z, rot: t.rot }, w = t.w / 2, d
 // the rallycross tire walls and apex stacks (worlds/rallycross.js): a stack of three tires stands 0.8 m, an apex stack of five 1.3 m
 const rxTires = [...RXC.tires.map(t => [t.x, t.z, 0.42, height(t.x, t.z) + 0.8]), ...RXC.apex.map(t => [t.x, t.z, 0.42, height(t.x, t.z) + 1.3])];
 const stadium = stadiumColliders(SCC).map(([x, z, r, top]) => [x, z, r, SCC.floor + top]);   // PG4: K-rails, the wall, the grandstands, light towers
-const hillClimb = HCC ? hillClimbColliders(HCC, height) : [];   // PG5: guardrail posts, hay bales
+const hillClimb = [HCC, ...MAP_HCC].filter(Boolean).flatMap(L => hillClimbColliders(L, height));   // PG5 and M2: guardrail posts, hay bales
 const paddock = paddockColliders(PDC).map(([x, z, r, top]) => [x, z, r, height(x, z) + top]);   // PG6: garages, haulers, stands, cars, RVs, tents, poles
 export const OBSTACLES = [...solid, ...scenery, ...TREE_COLLIDERS, ...rxTires, ...stadium, ...hillClimb, ...paddock];
 

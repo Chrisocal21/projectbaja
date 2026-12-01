@@ -112,8 +112,15 @@ memory (race-reference-images). No real brands, series or track names. Layout PR
     about 14 m off the nearest road, facing it, saying how far straight on (50-450 m). Rocks and cacti are cleared out of them;
     nothing on the classic map. Chris's own staked claims live only in his browser, so they were not checked: if one sits on a
     site, say so and it moves.
-  - **M2. Hill climbs on more real slopes:** the PG5 builder (graded road, hairpins, guardrails, start and finish arches, timing
-    and pace notes) run on 2-4 more slopes a search picks, each joined to the nearest road.
+  - **M2. Hill climbs on more real slopes.** Built Nov 30 (PROPOSAL, `worlds/hillclimb.js` `MAP_CLIMBS`, `planClimb`): a search of the
+    real map within the painted 12 km square found slopes with 35 m or more of relief, open land and a road in reach; a planner (a
+    hybrid A* that carries the road's own height: never falling, 12% on the ground, 7% in the tightest turns, at most 5 m of cut or
+    fill) laid a road up each from the nearest road. Four kept: WEST (x -2400 z -300, 1.08 km, 119 m up), NORTH (-1900 -3550, 0.99 km,
+    111 m), NORTHWEST (-3400 -3050, 1.22 km, 134 m, hairpins, starts off CA-74), SOUTH (-3150 5200, 0.98 km, 86 m, off the Baja 1000
+    road). Each uses the PG5 kit: graded gravel road (14% at most), guardrails where the ground drops away, start and finish arches,
+    spectator spots with hay bales off the tightest bends, a turnaround pad, stage timing with pace notes. They are painted on a layer
+    of their own laid over the highways' banks (a paved road's bank reaches up to 130 m and dragged one climb 8 m down), except on a
+    highway's own width. Drivability audit: no new problem paths. Names are proposals.
   - **M3. Rally stages:** a search of every dirt road on the map (Nov 30) found them too straight for a stage: the best 1.5-3 km
     stretch had three gentle bends (all grade 5-6). So stages need new roads, built like the hill climb: a twisting gravel road
     graded through hills, 2-4 km, start and finish arches, timed with pace notes. Every new road is checked drivable.

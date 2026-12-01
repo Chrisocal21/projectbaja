@@ -114,12 +114,14 @@ export function createRaster(size, cell) {
     return (val(key, c, r) * (1 - tx) + val(key, c + 1, r) * tx) * (1 - tz) + (val(key, c, r + 1) * (1 - tx) + val(key, c + 1, r + 1) * tx) * tz;
   }
   const inside = (x, z) => x >= -HALF && x <= HALF && z >= -HALF && z <= HALF;
-  const heightAt = base => (x, z) => { const b = base(x, z); if (!inside(x, z)) return b; const w = bil('w', x, z); return w <= 0 ? b : b * (1 - w) + bil('hw', x, z); };
+  /** the painted height eased over a ground height b (b where nothing is painted) */
+  const blendAt = (x, z, b) => { if (!inside(x, z)) return b; const w = bil('w', x, z); return w <= 0 ? b : b * (1 - w) + bil('hw', x, z); };
+  const heightAt = base => (x, z) => blendAt(x, z, base(x, z));
   const surfaceAt = baseSurface => (x, z) => { const id = val('sid', cellOf(x), cellOf(z)); return id ? SURFACES[SURFACE_IDS[id]] : baseSurface(x, z); };
   const isRoad = (x, z) => { const c = cellOf(x), r = cellOf(z); return c < 0 || r < 0 || c >= N || r >= N || val('w', c, r) > 0.01; };
   /** on a road / track / pad surface itself (not its soft shoulder) */
   const isCore = (x, z) => val('sid', cellOf(x), cellOf(z)) !== 0;
-  return { N, HALF, cell, paint, paintDisc, paintRect, heightAt, surfaceAt, isRoad, isCore };
+  return { N, HALF, cell, paint, paintDisc, paintRect, heightAt, blendAt, surfaceAt, isRoad, isCore };
 }
 
 /** Separable box blur of an n x n Float32Array (radius r cells, `passes` times ~ a gaussian). */

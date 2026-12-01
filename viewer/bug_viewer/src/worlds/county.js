@@ -26,7 +26,7 @@ import { layoutRallycross } from './rallycross.js';
 import { layoutMX } from './mx.js';
 import { stompHeight, stompSurface, STOMP } from './stomp.js';
 import { layoutStadium, stadiumSurface } from './stadium.js';
-import { layoutHillClimb } from './hillclimb.js';
+import { layoutHillClimb, layoutMapClimb, MAP_CLIMBS } from './hillclimb.js';
 import { layoutPaddock } from './paddock.js';
 import { pgCourses } from './raceTiming.js';
 import { tableHeight, planFeatures, planRoadFeatures, planHighwayFeatures, buildField } from './offroadFeatures.js';
@@ -506,6 +506,20 @@ R.paint(SCC.path, { ...SCC.paintOpts, classify: (ad, p, d) => SID[SCC.paintOpts.
 /** the hill climb: { path, rails, spots, start, finish, pad, features } (null on the old county map) */
 export const HCC = REAL ? layoutHillClimb({ ground: rxGround }) : null;
 if (HCC) { R.paint(HCC.path, { ...HCC.paintOpts, classify: (ad, p, d) => SID[HCC.paintOpts.classify(ad, p, d)] }); R.paintDisc(HCC.pad.x, HCC.pad.z, HCC.pad.r, 8, HCC.pad.y, 'gravel'); }
+// M2 (PROPOSAL, Nov 30): four more hill climbs on the slopes west of Walt's, worlds/hillclimb.js MAP_CLIMBS (real map only). They are
+// painted on a layer of their own (RC) that goes on AFTER the highways have eased the ground: a highway's banks reach up to 130 m and
+// would drag a climb that passes near one down toward the highway's grade. On the highway itself (and 6 m past its edge) the highway wins.
+// Their profile follows that eased ground, so a climb leaves its road level with it.
+/** the map's hill climbs: [{ id, name, path, rails, spots, start, finish, pad, features }] (empty on the old county map) */
+export const MAP_HCC = REAL ? MAP_CLIMBS.map(d => layoutMapClimb(d, { ground: (x, z) => HW.blend(x, z, realBase(x, z, false)), clear: (x, z) => !R.isRoad(x, z) && !HW.isNear(x, z, 12) })) : [];
+const RC = createRaster(SIZE, CELL);
+for (const L of MAP_HCC) { RC.paint(L.path, { ...L.paintOpts, classify: (ad, p, d) => SID[L.paintOpts.classify(ad, p, d)] }); RC.paintDisc(L.pad.x, L.pad.z, L.pad.r, 8, L.pad.y, 'gravel'); }
+/** a map hill climb's height over the eased ground b, except on a highway's own width (fading over 6 m past its edge) */
+function climbOver(x, z, b) {
+  const c = RC.blendAt(x, z, b); if (c === b) return b;
+  const q = HW.near(x, z); if (!q || q.past > 2) return c;
+  return c + (b - c) * (1 - smooth(q.road.style.half, q.road.style.half + 6, q.d));
+}
 // PG6 (PROPOSAL, Nov 30): the paddock, spectator parking, RV camping, MX pits and the MX perimeter road, worlds/paddock.js. The lanes are
 // painted first and the pads after them (a pad's flat floor wins where a lane runs onto it).
 /** the place round the courses: { pads, roads, garages, haulers, tents, cars, rvs, ... } */
@@ -516,11 +530,11 @@ for (const P of Object.values(PDC.pads)) R.paintRect(P.x0, P.x1, P.z0, P.z1, 6, 
 for (const r of ROADS.filter(r => r.kind === 'street' || r.kind === 'highway')) R.paint(r.path, { ...ROAD_STYLE[r.kind], centerH: p => p.hs });
 export const startLine = { x: -200 + PG_OFF[0], z: -285 + PG_OFF[1], h: Math.PI / 2 };
 /** PG7 (PROPOSAL, Nov 30): the timed courses (start lines, checkpoints, pace notes), worlds/raceTiming.js */
-export const PG_COURSES = pgCourses({ circuit, startLine, RXC, MXC, SCC, HCC });
+export const PG_COURSES = pgCourses({ circuit, startLine, RXC, MXC, SCC, HCC, climbs: MAP_HCC });
 
 // ---------------- public lookups ----------------
-const localHeight = R.heightAt(REAL ? (x, z) => realBase(x, z, false) : base), localSurface = R.surfaceAt(baseSurface);
-const groundOnly = REAL ? (x, z) => HW.blend(x, z, localHeight(x, z)) : localHeight;
+const localHeight = R.heightAt(REAL ? (x, z) => realBase(x, z, false) : base), localSurface = RC.surfaceAt(R.surfaceAt(baseSurface));
+const groundOnly = REAL ? (x, z) => climbOver(x, z, HW.blend(x, z, localHeight(x, z))) : localHeight;
 const bumps = FIELD ? FIELD.heightAt : null;
 /** the ground you drive on: the land and roads, plus the whoops, jumps and berms laid on it */
 const terrainBeforeDrive = bumps ? (x,z) => groundOnly(x,z) + bumps(x,z) : groundOnly;
@@ -571,7 +585,7 @@ export const wildTrunksNear = FIELD ? FIELD.trunksNear : () => [];
 export const offroadPlan = () => FEAT;   // test / map hook
 export const surface = (x, z) => { if (localPavedAt(x, z)) return SURFACES.asphalt; if (FIELD && waterDepthAt(x, z) > 0.05) return SURFACES.mud; /* a creek bed is wet mud */ if (REAL) { const paved = HW.surfaceKey(x, z); if (paved === 'asphalt' || paved === 'gravel') return SURFACES[paved]; } const drive = accessAt(x,z); return drive ? SURFACES[drive] : localSurface(x, z); };
 BIO.paint(R, { SID, ground: base, height });   // biome rivers and trails (after the roads they leave)
-export const isRoad = REAL ? (x, z) => (x >= -HALF && x < HALF && z >= -HALF && z < HALF && R.isRoad(x, z)) || HW.isNear(x, z, 3) || !!accessAt(x,z) : R.isRoad;
+export const isRoad = REAL ? (x, z) => (x >= -HALF && x < HALF && z >= -HALF && z < HALF && (R.isRoad(x, z) || RC.isRoad(x, z))) || HW.isNear(x, z, 3) || !!accessAt(x,z) : R.isRoad;
 // ---------------- floors: slabs and paving that stand above the levelled pad (what wheels and feet actually stand on) ----------------
 // [site, x0, x1, z0, z1, top above the pad] in site-local metres, or [site, 'disc', cx, cz, r, top]
 const FLOORS = [
@@ -596,7 +610,7 @@ export function floorAt(x, z) {
   }
   return top;
 }
-export const onCore = REAL ? (x, z) => R.isCore(x, z) || HW.isNear(x, z) : R.isCore;
+export const onCore = REAL ? (x, z) => R.isCore(x, z) || RC.isCore(x, z) || HW.isNear(x, z) : R.isCore;
 export const baseHeight = base;
 /** what you stand / drive on: the terrain, or a slab or paving on top of it */
 export const groundHeight = (x, z) => Math.max(height(x, z), floorAt(x, z));

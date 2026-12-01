@@ -1,5 +1,5 @@
 // Every road, track and drive in the county as one list, for the things that must keep clear of them (the farmland, build sites).
-import { ROADS, TRAILS, circuit, pitLane, dirtStrip, offroad, propertyDrives, highways, junctions, RXC, MXC, SCC, HCC, PDC } from './county.js';
+import { ROADS, TRAILS, circuit, pitLane, dirtStrip, offroad, propertyDrives, highways, junctions, RXC, MXC, SCC, HCC, MAP_HCC, PDC } from './county.js';
 import { makeRoadIndex } from './farmRoads.js';
 
 const ROADS_HALF = { highway: 5.5, street: 5, gravel: 4, dirt: 3.2 };   // PROPOSAL half widths for the hand-built roads
@@ -14,6 +14,7 @@ export function roadLines() {
   add(MXC.main.pts, 5, true, 'MX compound'); add(MXC.mid.pts, 5, true, 'MX mid line');
   add(SCC.path.pts, 6, true, 'stadium course');
   if (HCC) add(HCC.path.pts, 4, true, 'hill climb');
+  MAP_HCC.forEach(L => add(L.path.pts, 4, true, L.name.toLowerCase()));
   PDC.roads.forEach(r => add(r.path.pts, 3.6, true, r.name));
   propertyDrives.forEach(d => add(d.pts, d.core, d.material === 'dirt', 'property drive'));
   (junctions()?.roadside?.sites || []).forEach(s => s.drive && add(s.drive.pts, 4.5, s.drive.material !== 'asphalt', 'roadside drive'));

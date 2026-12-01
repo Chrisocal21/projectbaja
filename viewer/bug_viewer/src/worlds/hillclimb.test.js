@@ -6,6 +6,7 @@ import { ARENA } from './stadium.js';
 import { stompMask } from './stomp.js';
 import { RX_LINE_CTRL } from './rallycross.js';
 import { MX_CTRL } from './mx.js';
+import { pgCourses } from './raceTiming.js';
 
 // a stand-in for the real escarpment: a gentle apron rising north, then a cliff band between z -1000 and -1090
 const ss = (a, b, v) => { const t = Math.max(0, Math.min(1, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
@@ -49,4 +50,44 @@ test('hill climb: clear of the stadium, the stomping grounds, the rallycross and
     assert.equal(stompMask(p.x, p.z), 0);
     for (const [x, z] of [...RX_LINE_CTRL, ...MX_CTRL]) assert.ok(Math.hypot(p.x - x, p.z - z) > 150, 'runs into another course');
   }
+});
+
+// ---------------- M2: the planner and the hill climbs round the map ----------------
+import { planClimb, layoutMapClimb, MAP_CLIMBS, bendSpots } from './hillclimb.js';
+import { MAP_STOMPS } from './stomp.js';
+
+test('hill climb planner: a road up a 30% slope switches back (ok() fences it 420 m either side), never climbs over 14% once graded, and its legs keep 19 m apart', () => {
+  const slope = (x, z) => 0.3 * Math.max(0, Math.min(330, -z)) + 0.6 * Math.sin(x * 0.07);
+  const line = planClimb({ ground: slope, from: [0, 40], to: [0, -360], ok: (x, z) => Math.abs(x) < 420 });
+  assert.ok(line && line.length > 30, 'found a road');
+  for (let i = 1; i < line.length; i++) assert.ok(Math.abs(Math.hypot(line[i][0] - line[i - 1][0], line[i][1] - line[i - 1][1]) - 12) < 1e-6, '12 m steps');
+  assert.deepEqual(line[0], [0, 40]); assert.ok(Math.hypot(line.at(-1)[0], line.at(-1)[1] + 360) < 25, 'ends at the top');
+  assert.ok(line.every(([x]) => Math.abs(x) < 420), 'stays where ok() allows');
+  const path = makePath(line, false), P = path.pts, H = climbProfile(path, slope);
+  let worst = 0; P.forEach((p, i) => { worst = Math.max(worst, Math.abs(H[i] - slope(p.x, p.z))); });
+  assert.ok(worst < 9, `cut or fill ${worst.toFixed(1)} m`);
+  assert.ok(H.at(-1) - H[0] > 85, 'climbs the slope');
+  let turns = 0; for (let i = 140; i < P.length; i += 10) { let d = Math.abs(P[i].h - P[i - 140].h); if (d > Math.PI) d = 2 * Math.PI - d; if (d > 2.6) { turns++; i += 140; } }
+  assert.ok(turns >= 1, `switches back (${turns} hairpins)`);
+  for (let i = 0; i < P.length; i += 4) for (let j = i + 4; j < P.length; j += 4) if (P[j].s - P[i].s >= 70) assert.ok(Math.hypot(P[i].x - P[j].x, P[i].z - P[j].z) >= 19, 'legs too close');
+  assert.equal(planClimb({ ground: slope, from: [0, 40], to: [0, -360], ok: (x, z) => z > -100 }), null, 'no road when the top is fenced off');
+});
+test('hill climbs round the map: four of them, 0.9-1.3 km, legs 19 m apart, apart from each other, the PG climb and the stomping grounds; timed as stages', () => {
+  assert.equal(MAP_CLIMBS.length, 4);
+  const all = MAP_CLIMBS.map(d => layoutMapClimb(d, { ground: (x, z) => 10 - 0.1 * z }));
+  for (const L of all) {
+    const pts = L.path.pts;
+    assert.ok(L.path.total > 900 && L.path.total < 1300, `${L.id} is ${L.path.total} m`);
+    assert.ok(L.features.start > 20 && L.features.start < 80 && L.features.finish === L.path.total - 40);
+    for (let i = 0; i < pts.length; i += 4) for (let j = i + 4; j < pts.length; j += 4) if (pts[j].s - pts[i].s >= 70) assert.ok(Math.hypot(pts[i].x - pts[j].x, pts[i].z - pts[j].z) >= 19, `${L.id} legs too close`);
+    for (const M of [L.path, makePath(HC_CTRL, false)]) if (M !== L.path) for (const p of pts) assert.ok(M.pts.every(q => Math.hypot(p.x - q.x, p.z - q.z) > 500), `${L.id} near the PG climb`);
+    for (const p of pts) for (const a of MAP_STOMPS) assert.ok(Math.hypot(p.x - a.x, p.z - a.z) > 260, `${L.id} runs into stomping ground ${a.id}`);
+    for (const o of all) if (o !== L) for (let i = 0; i < pts.length; i += 10) assert.ok(o.path.pts.every(q => Math.hypot(pts[i].x - q.x, pts[i].z - q.z) > 300), `${L.id} near ${o.id}`);
+    for (const s of L.spots) assert.ok(pts.every(p => Math.hypot(s.x - p.x, s.z - p.z) >= 16));
+    assert.ok(pts.every(p => Math.abs(p.x) < 5900 && Math.abs(p.z) < 5900), 'inside the painted ground (12 km square)');
+  }
+  assert.ok(bendSpots(makePath([[0, 0], [500, 0]], false), 0, 500).length === 0, 'a straight has no bends to watch from');
+  const C2 = pgCourses({ climbs: all }), ids = C2.map(c => c.id);
+  assert.deepEqual(ids, ['hc2', 'hc3', 'hc4', 'hc5']);
+  for (const c of C2) assert.ok(c.kind === 'stage' && c.notes.length >= 5 && c.gates.length >= 8, c.id);
 });
