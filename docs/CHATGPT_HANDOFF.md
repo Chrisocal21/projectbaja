@@ -44,6 +44,8 @@ Last updated: Nov 30, 2026.
 
    **Pop-up tents ready for placement:** Use `PG_PopUp_3x3.glb` (668 triangles) and `PG_PopUp_6x3.glb` (964 triangles) by `L.tents[].w`, unit scale, centred at ground level. Both are 3 m deep and 3.18 m high. Tint material `CanopyFabric` per instance. Mesh names: Canopy, Frame, FeetAndSliders, PitTable (wide version carries the Blender .001 suffix). Both include the folding table. Replace the complete POPUP kit.
 
+   **Grandstand sections ready for placement:** `PG_Grandstand_Open.glb` (2,964 triangles, 7.146 m high) and `PG_Grandstand_Roofed.glb` (3,504 triangles, 10.799 m high). Each is 10 m along local X by 12 m deep, faces +Z, and sits on a bottom-centre origin. Instance 20 roofed sections for the 200 m main stand, 20 open opposite, and eight open for the 80 m MX stand. For each 46 m end run use five open sections at 9.2 m spacing and 0.92 X scale. Replace shell, seats and existing main canopy together. Both contain Terraces, Benches (SeatPaint), Subframe, Guardrails and StepEdges; roofed adds Canopy and Cantilevers.
+
 2. **People for the stands and paddock (later, after job 1):** a few cheap low-poly figures that sit, stand and wave, many copies at once.
    No faces from real people. Chris's Meshy people walk badly (bad rig weights), so these should be separate, simpler figures.
 3. **Valley and El Centro art (when Chris says):** farmhouse, barn, hay shed, grain bins, water tank, tractor, trees and bales are still
