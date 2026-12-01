@@ -3,12 +3,12 @@
 **Standing rule (Chris, Nov 22):** whenever ChatGPT should do or know something, Claude adds it here in the same session. Chris pastes this
 page into ChatGPT. This page holds **only what matters now**. The full history up to Nov 29 is in
 [CHATGPT_HANDOFF_ARCHIVE.md](./CHATGPT_HANDOFF_ARCHIVE.md): don't work from it unless Chris points you there.
-Last updated: Nov 30, 2026 (evening).
+Last updated: Nov 30, 2026 (late evening: the explore-mode detour).
 
 ## START HERE
 1. `git pull`, then `git status`. Files changed that you did not touch belong to Claude: leave them alone.
 2. Read the top of [RESUME_HERE.md](./RESUME_HERE.md) and the "PG" and "Then the map" sections of [WORLD_PLAN.md](./WORLD_PLAN.md).
-3. Do the jobs below **one at a time**. Show Chris renders after each one and wait for his "go".
+3. Do the DETOUR first, then the jobs below **one at a time**. Show Chris renders after each one and wait for his "go".
 
 ## What is going on (Nov 30, evening)
 - **The topic is the world** (Chris: "lovable, livable, recognizable"), and right now the **Proving Grounds playground**: Chris wants the
@@ -22,6 +22,44 @@ Last updated: Nov 30, 2026 (evening).
 - **Your part is the real models.** Six are delivered (below); Claude swaps them in. The rest of the list is still to make.
 - To look round: `/?dev`, "Show developer tools", "Baja County (free drive)". Teleports: `;` MX, `'` stomping grounds, `/` stadium,
   `,` hill climb, `.` paddock; every course, climb and stage is in the Admin teleport list. Fly with the phone (P), M for the big map.
+
+## DETOUR FIRST (Chris, Nov 30): a drive-and-explore test mode
+Chris wants to just drive round the world in every vehicle and explore, without building anything, without the story, without money or
+parts getting in the way. Do this before job 1 below, then go back to the models.
+
+**What to build:** a title-screen button, **"Explore (test drive)"** (PROPOSAL label), that is always visible (not behind `?dev` or
+"Show developer tools") and starts the real map ("Baja County") like "Baja County (free drive)" does now, plus:
+1. **Every drivable vehicle, ready to go, parked in Walt's yard** in a row: the '71 Bug **fully assembled** (every part on, nothing
+   missing or worn), El Cajon **finished** (not the shell), the '84 4x4 Pickup, and the four Classifieds trucks (`cfBlueHalfton`,
+   `cfTwoTone`, `cfBrownCrew`, `cfDarkExt` in `game/classifiedCars.js`). All owned, full fuel, no wear or damage. Skip the '78 Half-ton
+   (it has no motor). The list comes from `VEHICLE_TYPES` in `game/fleet.js`, so a vehicle added later shows up without code changes.
+2. **Swap vehicles anywhere:** a "Vehicles" page on the phone (or a key, your call; tell Chris which) listing them all. Picking one puts
+   you in it where you stand (the old one stays parked there). Walking up to a parked one and pressing E still works, as it does now.
+3. **Go anywhere:** a "Go to" list on the same page: Walt's, El Centro, the Proving Grounds (paddock, MX, stadium, rallycross), every
+   hill climb, rally stage and stomping ground (`worlds/playSpots.js` has them all with positions), the shops and the shacks. Pick one,
+   you land there in the vehicle you are in, facing along the road. Clicking the map (M) to set a waypoint keeps working.
+4. **Nothing gets in the way:** plenty of cash, no fuel use (or a full tank that never runs out), no wear, no "you need X first"
+   blocks on driving, every place shown on the map (already the default: `MAP_SHOWS_ALL` in `game/compass.js`), time of day settable
+   from the phone (game.clock, 0-24) so Chris can see day, dusk and night.
+5. **It never touches the real save.** An explore session saves nothing (like the dev sessions: see `game.dev` and `game.saveLocked`),
+   and Continue on the title screen still opens Chris's real game exactly as he left it. Test this: play the real game, go to the title,
+   start Explore, swap and drive, quit, Continue: the real game must be unchanged.
+
+**Limits:**
+- **Don't change how anything drives.** Physics is Claude's (list below, including `DriveWorld.jsx`). If a vehicle drives badly, flips,
+  gets stuck or falls through the ground, write it below under "Drive notes for Claude" (vehicle, place, what happened) and carry on.
+  Read the existing teleport code in `DriveWorld.jsx` (`spawns`, `game.teleportTo`) and use it from your code; don't edit that file.
+- Use what is there: `switchTo` in `game/fleet.js`, the phone app pattern in `game/Phone.jsx` / `ExplorerApp.jsx`, `onDev` in
+  `game/ui.jsx` and `main.jsx`. Keep your new code in new files where you can (for example `game/exploreMode.js`, `ExploreApp.jsx`), and
+  add tests for the pure parts (the vehicle list, the go-to list, "never saves") to `package.json`'s test list.
+- No new lore: vehicle and place names come from the game as they are.
+
+**Done when** (show Chris screenshots of each): the title button; all vehicles parked in Walt's yard; the Vehicles page; driving each
+vehicle at least a few hundred metres; a go-to jump to the Proving Grounds and to a far rally stage; night-time; Continue still loads
+the real game untouched. `npm test` passes (783 now, plus yours), `npm run build` is clean. Commit your files by name and push.
+
+**Drive notes for Claude** (write here while testing):
+- (none yet)
 
 ## Your jobs, in order (PROPOSAL; Chris can reorder)
 1. **Finish the Proving Grounds models (GLB).** Same rules as before: low-poly, metres, bottom-centre origin, front +z, no real brands or
@@ -70,7 +108,7 @@ Last updated: Nov 30, 2026 (evening).
 - **Frame rate:** instancing and draw distances; measure the same spot before and after and report it honestly.
 - **Git:** work on `main`, commit only your own files (`git add` your files by name, never `git add -A` or `git add .`: on Nov 30 a
   "commit and push" swept up Claude's unfinished work. "Commit everything" from Chris means everything YOU made), never `node_modules`, `.env` or raw art from `assets/`. Run `npm test` in
-  `viewer/bug_viewer` (782 pass). A new test file must be added to the list in `package.json`.
+  `viewer/bug_viewer` (783 pass). A new test file must be added to the list in `package.json`.
 
 ## Claude's files right now: don't edit (ask here first)
 - **The Proving Grounds and the map pieces:** `worlds/rallycross.js`, `mx.js`, `stomp.js`, `stadium.js`, `hillclimb.js`, `paddock.js`,
