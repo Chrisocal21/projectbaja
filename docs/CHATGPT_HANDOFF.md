@@ -3,7 +3,7 @@
 **Standing rule (Chris, Nov 22):** whenever ChatGPT should do or know something, Claude adds it here in the same session. Chris pastes this
 page into ChatGPT. This page holds **only what matters now**. The full history up to Nov 29 is in
 [CHATGPT_HANDOFF_ARCHIVE.md](./CHATGPT_HANDOFF_ARCHIVE.md): don't work from it unless Chris points you there.
-Last updated: Nov 30, 2026 (late evening: the explore-mode detour).
+Last updated: Nov 30, 2026 (late evening: the Admin vehicles detour).
 
 ## START HERE
 1. `git pull`, then `git status`. Files changed that you did not touch belong to Claude: leave them alone.
@@ -23,43 +23,56 @@ Last updated: Nov 30, 2026 (late evening: the explore-mode detour).
 - To look round: `/?dev`, "Show developer tools", "Baja County (free drive)". Teleports: `;` MX, `'` stomping grounds, `/` stadium,
   `,` hill climb, `.` paddock; every course, climb and stage is in the Admin teleport list. Fly with the phone (P), M for the big map.
 
-## DETOUR FIRST (Chris, Nov 30): a drive-and-explore test mode
-Chris wants to just drive round the world in every vehicle and explore, without building anything, without the story, without money or
-parts getting in the way. Do this before job 1 below, then go back to the models.
+## DETOUR FIRST (Chris, Nov 30): every vehicle drivable from the Admin menu
+Chris: anybody who logs in should be able to build a vehicle or not, and just drive round and explore in **any** vehicle, picked from
+the **Admin** menu on the phone. Do this before job 1 below, then go back to the models.
 
-**What to build:** a title-screen button, **"Explore (test drive)"** (PROPOSAL label), that is always visible (not behind `?dev` or
-"Show developer tools") and starts the real map ("Baja County") like "Baja County (free drive)" does now, plus:
-1. **Every drivable vehicle, ready to go, parked in Walt's yard** in a row: the '71 Bug **fully assembled** (every part on, nothing
-   missing or worn), El Cajon **finished** (not the shell), the '84 4x4 Pickup, and the four Classifieds trucks (`cfBlueHalfton`,
-   `cfTwoTone`, `cfBrownCrew`, `cfDarkExt` in `game/classifiedCars.js`). All owned, full fuel, no wear or damage. Skip the '78 Half-ton
-   (it has no motor). The list comes from `VEHICLE_TYPES` in `game/fleet.js`, so a vehicle added later shows up without code changes.
-2. **Swap vehicles anywhere:** a "Vehicles" page on the phone (or a key, your call; tell Chris which) listing them all. Picking one puts
-   you in it where you stand (the old one stays parked there). Walking up to a parked one and pressing E still works, as it does now.
-3. **Go anywhere:** a "Go to" list on the same page: Walt's, El Centro, the Proving Grounds (paddock, MX, stadium, rallycross), every
-   hill climb, rally stage and stomping ground (`worlds/playSpots.js` has them all with positions), the shops and the shacks. Pick one,
-   you land there in the vehicle you are in, facing along the road. Clicking the map (M) to set a waypoint keeps working.
-4. **Nothing gets in the way:** plenty of cash, no fuel use (or a full tank that never runs out), no wear, no "you need X first"
-   blocks on driving, every place shown on the map (already the default: `MAP_SHOWS_ALL` in `game/compass.js`), time of day settable
-   from the phone (game.clock, 0-24) so Chris can see day, dusk and night.
-5. **It never touches the real save.** An explore session saves nothing (like the dev sessions: see `game.dev` and `game.saveLocked`),
-   and Continue on the title screen still opens Chris's real game exactly as he left it. Test this: play the real game, go to the title,
-   start Explore, swap and drive, quit, Continue: the real game must be unchanged.
+**What is there already** (`game/AdminApp.jsx`, open to everyone, not only `?dev`): "Bring a vehicle" + "Where to" (teleport anywhere,
+your vehicle comes with you), "Cash and time", Complete Bug / Bare Bug shell, El Cajon parts, race courses. Every place is on the map
+from the start (`MAP_SHOWS_ALL` in `game/compass.js`). Drivable today: '71 Bug, El Cajon, '84 4x4 Pickup and the four Classifieds trucks.
+
+**The gap: most of the vehicle models can't be driven.** These are in `public/models` but only stand as scenery or customer cars:
+
+| Model | Has a `_Drive` version (wheels split)? | Used now as |
+|---|---|---|
+| `VEH_M_BlackRaceTruck`, `VEH_M_RedRaceTruck` | yes | nothing |
+| `VEH_M_DuneBuggy`, `VEH_M_CarnivalBug` | yes | nothing |
+| `VEH_M_WhiteBug` | yes | El Centro scenery |
+| `VEH_M_ExpeditionRig`, `VEH_M_GoldTowRig`, `VEH_M_Wrecker`, `VEH_M_YellowTrailRig` | yes | customer rides (`game/custRides.js`) |
+| `VEH_OldPickup` | no | customer rides, El Centro |
+| `VEH_DirtBike` | no | customer rides (two wheels: see below) |
+
+**What to build:**
+1. **Make the nine `_Drive` models drivable** the same way you did the four Classifieds trucks: measure hubs, tire radius, size and eye
+   point from each GLB, and add them as vehicle types. Put them in a new data file, `game/testVehicles.js` (same shape as `RAW` in
+   `game/classifiedCars.js`), spread into `VEHICLE_TYPES` in `game/fleet.js`. Not for sale, not in the story: test vehicles.
+   Names are plain descriptions (PROPOSAL: "black race truck", "dune buggy"...), no real makes.
+   **Handling:** reuse an existing profile and numbers (`OFFROAD_TRUCK` with the Classifieds trucks' top speed and grip for the trucks
+   and rigs; the Bug's for the bugs and the buggy). Don't invent new handling: Claude tunes them later.
+2. **`VEH_OldPickup`:** make a `_Drive` version (wheels split, origins at the hubs, `assets/pipeline/pilot_pickup_wheels.py`) and add it too.
+3. **Admin "Bring a vehicle" lists every drivable vehicle**, owned or not, grouped (the Bug, El Cajon, trucks, race trucks, buggies,
+   rigs). Picking one puts you in it right where you stand, or at the place you pick in "Where to". If you don't own it, Admin gives it
+   to you (free) first. The one you leave stays parked where it was. Add a "Fill up and fix" button (full fuel, no wear) for the one
+   you're in.
+4. **The Bug, built or not:** keep "Complete Bug" and "Bare Bug shell" next to the list, so you can drive a finished Bug straight
+   away or build one by hand.
+5. **The dirt bike:** don't make it drivable (the physics is four-wheel only). Write it under "Drive notes for Claude" as wanted.
 
 **Limits:**
-- **Don't change how anything drives.** Physics is Claude's (list below, including `DriveWorld.jsx`). If a vehicle drives badly, flips,
-  gets stuck or falls through the ground, write it below under "Drive notes for Claude" (vehicle, place, what happened) and carry on.
-  Read the existing teleport code in `DriveWorld.jsx` (`spawns`, `game.teleportTo`) and use it from your code; don't edit that file.
-- Use what is there: `switchTo` in `game/fleet.js`, the phone app pattern in `game/Phone.jsx` / `ExplorerApp.jsx`, `onDev` in
-  `game/ui.jsx` and `main.jsx`. Keep your new code in new files where you can (for example `game/exploreMode.js`, `ExploreApp.jsx`), and
-  add tests for the pure parts (the vehicle list, the go-to list, "never saves") to `package.json`'s test list.
-- No new lore: vehicle and place names come from the game as they are.
+- **Don't change how anything drives.** Physics is Claude's (list below, including `DriveWorld.jsx` and `vehicle/`). If a vehicle
+  flips, sinks, floats, has wheels in the wrong place after your measurements are checked, or gets stuck, write it under "Drive notes
+  for Claude" (vehicle, place, what happened) and carry on.
+- Keep Chris's real save sane: vehicles Admin gives you go into the fleet like any owned vehicle (that is fine: it's a test tool),
+  but the story, jobs and Al's lot must still work. Don't touch the title screen.
+- New code in new files where you can; add tests for the pure parts (every listed vehicle has 4 hubs, a radius, a size, a handling
+  profile; the Admin list includes every `VEHICLE_TYPES` entry with a model) to `package.json`'s test list.
 
-**Done when** (show Chris screenshots of each): the title button; all vehicles parked in Walt's yard; the Vehicles page; driving each
-vehicle at least a few hundred metres; a go-to jump to the Proving Grounds and to a far rally stage; night-time; Continue still loads
-the real game untouched. `npm test` passes (783 now, plus yours), `npm run build` is clean. Commit your files by name and push.
+**Done when** (screenshots for Chris): the Admin vehicle list; each of the ten new vehicles driven a few hundred metres on dirt and on
+the highway, wheels on the ground and turning; one jump to the Proving Grounds in a race truck; a finished Bug from "Complete Bug".
+`npm test` passes (783 now, plus yours), `npm run build` is clean. Commit your files by name and push.
 
 **Drive notes for Claude** (write here while testing):
-- (none yet)
+- Wanted: the dirt bike drivable (needs two-wheel physics).
 
 ## Your jobs, in order (PROPOSAL; Chris can reorder)
 1. **Finish the Proving Grounds models (GLB).** Same rules as before: low-poly, metres, bottom-centre origin, front +z, no real brands or
