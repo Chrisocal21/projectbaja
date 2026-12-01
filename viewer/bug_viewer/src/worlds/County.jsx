@@ -56,6 +56,7 @@ import LandClaims from './LandClaims.jsx';
 import BuildSites from './BuildSites.jsx';
 import TrailSigns from './TrailSigns.jsx';
 import FarmGroundUpdater from './FarmGroundUpdater.jsx';
+import GlbKit, { holdClipsAtEnd } from './GlbKit.jsx';
 
 // ---------------- terrain: 20 x 20 tiles; every tile has a coarse mesh, tiles near you get a fine one ----------------
 const TILE = 300, NT = SIZE / TILE, LO = 24, HI = 120, HI_IN = 430, HI_OUT = 640;
@@ -953,15 +954,6 @@ function kRailGeo() {
   const sh = new THREE.Shape([[-0.3, 0], [0.3, 0], [0.3, 0.08], [0.12, 0.33], [0.075, 0.81], [-0.075, 0.81], [-0.12, 0.33], [-0.3, 0.08]].map(([x, y]) => new THREE.Vector2(x, y)));
   const g = new THREE.ExtrudeGeometry(sh, { depth: 2.9, bevelEnabled: false }); g.translate(0, 0, -1.45); return g;
 }
-/** a grandstand's stepped concrete body: 10 rows (0.5 m rise, 1.1 m tread) over a 1.6 m front wall, len long on local x, facing local +z */
-function standGeo(len) {
-  const D = ARENA.stand / 2, pts = [[D, 0], [D, 1.6]];
-  for (let i = 0; i < 10; i++) { const y = 1.6 + 0.5 * i; pts.push([D - 1.1 * (i + 1), y]); if (i < 9) pts.push([D - 1.1 * (i + 1), y + 0.5]); }
-  pts.push([-D, 6.1], [-D, 0]);
-  const sh = new THREE.Shape(pts.map(([z, y]) => new THREE.Vector2(z, y)));
-  const g = new THREE.ExtrudeGeometry(sh, { depth: len, bevelEnabled: false }); g.rotateY(-Math.PI / 2); g.translate(len / 2, 0, 0); return g;
-}
-const SEAT_COLORS = ['#2f5d8a', '#c8572b', '#d9b13b', '#6c7378', '#2f5d8a', '#3f7f5a'];
 function Instances({ list, geo, mat, matrix }) {
   const ref = useRef();
   useEffect(() => { const m = new THREE.Matrix4(), c = new THREE.Color(); list.forEach((t, i) => { matrix(m, t); ref.current.setMatrixAt(i, m); if (t.color) ref.current.setColorAt(i, c.set(t.color)); }); ref.current.instanceMatrix.needsUpdate = true; if (ref.current.instanceColor) ref.current.instanceColor.needsUpdate = true; }, [list]);
@@ -969,6 +961,14 @@ function Instances({ list, geo, mat, matrix }) {
 }
 const Y_AXIS = new THREE.Vector3(0, 1, 0);
 const pose = (m, t, sx = 1, sy = 1, sz = 1, y = 0) => m.compose(new THREE.Vector3(t.x, (t.y ?? height(t.x, t.z)) + y, t.z), new THREE.Quaternion().setFromAxisAngle(Y_AXIS, t.ry), new THREE.Vector3(sx, sy, sz));
+// ChatGPT's Proving Grounds models (public/models/PG_*.glb; notes in docs/CHATGPT_HANDOFF.md)
+const PGM = f => `/models/PG_${f}.glb`;
+/** a grandstand as 10 m model sections along its length (a 46 m end run: five sections squeezed to 9.2 m) */
+const standSections = list => list.flatMap(st => {
+  const n = Math.max(1, Math.round(st.len / 10)), seg = st.len / n, ax = Math.cos(st.ry), az = -Math.sin(st.ry), y = height(st.x, st.z);
+  return Array.from({ length: n }, (_, k) => { const t = -st.len / 2 + seg * (k + 0.5); return { x: st.x + ax * t, z: st.z + az * t, y, ry: st.ry, sx: seg / 10 }; });
+});
+const LAMPS = ['LampLens'];
 function Stadium() {
   const L = SCC;
   const r = useMemo(() => {
@@ -978,33 +978,21 @@ function Stadium() {
     const rails = L.rails.map((t, i) => ({ ...t, color: i % 6 === 0 ? '#e9e6de' : i % 6 === 3 ? '#c8402e' : '#b9b5ac' }));
     const boards = L.wall.map((t, i) => ({ ...t, color: ['#e9e6de', '#2f5d8a', '#e9e6de', '#c8572b', '#e9e6de', '#d9b13b'][Math.floor(i / 3) % 6] }));
     const posts = L.wall.map(t => ({ ...t, x: t.x + Math.sin(t.ry) * 2, z: t.z + Math.cos(t.ry) * 2 }));
-    const seats = [];   // bench strips on every row, in coloured sections of about 10 m
-    for (const st of L.stands) {
-      const n = Math.max(1, Math.round(st.len / 10)), seg = st.len / n, fx = Math.sin(st.ry), fz = Math.cos(st.ry), ax = fz, az = -fx, y0 = height(st.x, st.z);
-      for (let k = 0; k < n; k++) for (let i = 0; i < 10; i++) { const t = -st.len / 2 + seg * (k + 0.5), d = ARENA.stand / 2 - 1.1 * i - 0.55; seats.push({ x: st.x + ax * t + fx * d, z: st.z + az * t + fz * d, y: y0 + 1.6 + 0.5 * i, ry: st.ry, len: seg - 1.2, color: SEAT_COLORS[(k + (st.main ? 0 : 2)) % SEAT_COLORS.length] }); }
-    }
-    const stands = { 200: standGeo(200), 46: standGeo(46) };
-    return { rail, box, concrete, paint, steel, fence, rails, boards, posts, seats, stands };
+    const roofed = standSections(L.stands.filter(s => s.main)), open = standSections(L.stands.filter(s => !s.main));
+    const lights = L.lights.map(l => ({ ...l, y: height(l.x, l.z) }));
+    return { rail, box, concrete, paint, steel, fence, rails, boards, posts, roofed, open, lights };
   }, []);
   const sign = useMemo(() => labelTex('STADIUM', 'start · finish'), []), checker = useMemo(checkerTex, []);
-  const S = L.start, sy = height(S.x, S.z), main = L.stands.find(s => s.main);
+  const S = L.start, sy = height(S.x, S.z);
   return <FarGate path={L.path}>
     <Ribbon path={L.path} half={6} tile={25} feather detail={{ grain: 0.45, bump: 0.8, macro: 0.15 }} lift={0.014} segs={8} heightFn={height} {...(REAL ? { material: dirtMat('dirt'), colorAt: roadSoil } : { makeTexture: dirtTex })} />
     <Instances list={r.rails} geo={r.rail} mat={r.paint} matrix={(m, t) => pose(m, t)} />
     <Instances list={r.boards} geo={r.box} mat={r.paint} matrix={(m, t) => pose(m, t, 0.35, 1.2, 3.96, 0.6)} />
     <Instances list={L.wall} geo={r.box} mat={r.fence} matrix={(m, t) => pose(m, t, 0.02, 2.6, 4, 2.5)} />
     <Instances list={r.posts} geo={r.box} mat={r.steel} matrix={(m, t) => pose(m, t, 0.1, 3.8, 0.1, 1.9)} />
-    <Instances list={r.seats} geo={r.box} mat={r.paint} matrix={(m, t) => pose(m, t, t.len, 0.12, 0.45, 0.42)} />
-    {L.stands.map((st, i) => <mesh key={i} geometry={r.stands[st.len]} material={r.concrete} position={[st.x, height(st.x, st.z), st.z]} rotation={[0, st.ry, 0]} castShadow receiveShadow />)}
-    <group position={[main.x, height(main.x, main.z), main.z]} rotation={[0, main.ry, 0]}>
-      {[-90, -54, -18, 18, 54, 90].map(x => <mesh key={x} position={[x, 5.1, -ARENA.stand / 2 + 0.6]} material={r.steel} castShadow><boxGeometry args={[0.4, 10.2, 0.4]} /></mesh>)}
-      <mesh position={[0, 10.6, -0.4]} rotation={[-0.08, 0, 0]} castShadow receiveShadow><boxGeometry args={[196, 0.25, 14]} /><meshStandardMaterial color="#d8d6cf" roughness={0.8} /></mesh>
-    </group>
-    {L.lights.map((l, i) => <group key={i} position={[l.x, height(l.x, l.z), l.z]} rotation={[0, l.ry, 0]}>
-      <mesh position={[0, 13, 0]} material={r.steel} castShadow><cylinderGeometry args={[0.28, 0.45, 26, 10]} /></mesh>
-      <mesh position={[0, 26.4, 0.3]} rotation={[0.35, 0, 0]} castShadow><boxGeometry args={[5, 2.6, 0.5]} /><meshStandardMaterial color="#3a3d3f" roughness={0.6} /></mesh>
-      <mesh position={[0, 26.4, 0.58]} rotation={[0.35, 0, 0]}><planeGeometry args={[4.6, 2.2]} /><meshStandardMaterial color="#e9ecef" emissive="#fff6dc" emissiveIntensity={0.5} /></mesh>
-    </group>)}
+    <GlbKit file={PGM('Grandstand_Roofed')} list={r.roofed} height={height} />
+    <GlbKit file={PGM('Grandstand_Open')} list={r.open} height={height} />
+    <GlbKit file={PGM('Light_Stadium')} list={r.lights} glow={LAMPS} height={height} />
     <mesh position={[S.x, sy + 0.09, S.z]} rotation={[-Math.PI / 2, 0, -S.h + Math.PI / 2]}><planeGeometry args={[12, 1.2]} /><meshStandardMaterial map={checker} /></mesh>
     <group position={[S.x, sy, S.z]} rotation={[0, S.h, 0]}>
       {[-7.5, 7.5].map(x => <mesh key={x} position={[x, 3.2, 0]} material={r.steel} castShadow><boxGeometry args={[0.45, 6.4, 0.45]} /></mesh>)}
@@ -1092,27 +1080,6 @@ function PropKit({ list, parts }) {
   </instancedMesh>);
 }
 const DARK = '#1f2022', GLASS = '#22313a', STEEL = '#8a8d8f';
-const HAULER = [
-  { size: [2.6, 3.8, 15.5], at: [0, 3.1, -2.6], team: true },
-  { size: [2.5, 0.5, 15.5], at: [0, 0.95, -2.6], color: '#2a2c2e' },
-  { size: [2.55, 1.0, 3.2], at: [0, 0.5, -8.4], color: DARK },
-  { size: [2.4, 0.9, 7.2], at: [0, 0.85, 6.8], color: '#2a2c2e' },
-  { size: [2.6, 1.05, 2.6], at: [0, 0.52, 5.6], color: DARK },
-  { size: [2.6, 1.05, 1.1], at: [0, 0.52, 9.4], color: DARK },
-  { size: [2.5, 2.9, 1.5], at: [0, 2.75, 6.75], team: true },
-  { size: [2.5, 2.6, 2.8], at: [0, 2.6, 8.9], team: true },
-  { size: [2.3, 1.0, 0.06], at: [0, 3.2, 10.32], color: GLASS, rough: 0.25, metal: 0.3 },
-];
-const AWNING = [
-  { size: t => [t.w, 0.12, t.d], at: [0, 3.25, 0], team: true },
-  ...[-1, 1].map(e => ({ size: [0.08, 3.2, 0.08], at: t => [t.w / 2 - 0.2, 1.6, e * (t.d / 2 - 0.2)], color: STEEL })),
-];
-const POPUP = [
-  { size: t => [t.w, 0.6, t.d], at: [0, 2.85, 0], team: true, geo: PD_ROOF },
-  { size: t => [t.w, 0.25, t.d], at: [0, 2.45, 0], team: true },
-  ...[[-1, -1], [-1, 1], [1, -1], [1, 1]].map(([a, b]) => ({ size: [0.06, 2.35, 0.06], at: t => [a * (t.w / 2 - 0.05), 1.17, b * (t.d / 2 - 0.05)], color: STEEL })),
-  { size: [1.8, 0.75, 0.7], at: [0, 0.375, -0.6], color: '#d9d6cf' },
-];
 const CAR_KIT = [
   { size: [1.85, 0.72, 4.5], at: [0, 0.68, 0], team: true, metal: 0.3, rough: 0.5 },
   { size: [1.62, 0.52, 2.2], at: [0, 1.3, -0.2], color: GLASS, rough: 0.25, metal: 0.3 },
@@ -1142,19 +1109,6 @@ const RV_KIT = {
 };
 const DOME = [{ size: [1.2, 1.15, 1.45], at: [0, 0, 0], team: true, geo: PD_DOME, rough: 0.9 }];
 const FIRE = [{ size: [1.4, 0.25, 1.4], at: [0, 0.12, 0], color: '#4a4540', geo: PD_CYL }, { size: [0.9, 0.06, 0.9], at: [0, 0.26, 0], color: '#2a1a12', glow: '#ff5a14', geo: PD_CYL }];
-const POLE = [
-  { size: [0.3, 14, 0.3], at: [0, 7, 0], color: STEEL, geo: PD_CYL, metal: 0.4, rough: 0.6 },
-  { size: [1.8, 0.35, 0.7], at: [0, 14, 0], color: '#3a3d3f' },
-  { size: [1.6, 0.05, 0.55], at: [0, 13.8, 0], color: '#e9ecef', glow: '#fff6dc' },
-];
-const GARAGE = [
-  { size: t => [t.len, 5, 12], at: [0, 2.5, 0], color: '#c9c6bd', metal: 0.2, rough: 0.7 },
-  { size: t => [t.len + 0.8, 0.3, 12.8], at: [0, 5.15, 0], color: '#6d7377', metal: 0.3, rough: 0.6 },
-];
-const TOWER = [
-  { size: [6, 3.4, 6], at: [0, 1.7, 0], color: '#c7c2b4' }, { size: [7, 2.6, 7], at: [0, 4.7, 0], color: GLASS, metal: 0.3, rough: 0.25 },
-  { size: [7.8, 0.3, 7.8], at: [0, 6.15, 0], color: '#4a4f52' }, { size: [0.2, 1.2, 0.2], at: [0, 6.9, 0], color: STEEL },
-];
 const PIT_BLDG = [
   { size: t => [t.len, t.h, t.dep], at: t => [0, t.h / 2, 0], team: true }, { size: t => [t.len + 0.6, 0.25, t.dep + 0.6], at: t => [0, t.h + 0.12, 0], color: '#4a4f52' },
   { size: [1.1, 2.2, 0.08], at: t => [-t.len / 4, 1.1, t.dep / 2 + 0.02], color: '#5a4a3a' },
@@ -1166,44 +1120,42 @@ function PDSign({ s, h = 2.2, w = 3.6 }) {
     <mesh position={[0, h - 0.3, 0.06]}><planeGeometry args={[w, 1.3]} /><meshStandardMaterial map={map} side={THREE.DoubleSide} /></mesh>
   </group>;
 }
+const HAULER_TINT = ['TeamPanel', 'AwningFabric'], CANOPY_TINT = ['CanopyFabric'];
+/** the row of haulers turned round: their awnings fold out the other way, so both rows open toward world +x (ChatGPT's note) */
+const awningsMirrored = (root, clips) => { holdClipsAtEnd(root, clips); const m = root.getObjectByName('AwningMount'); if (m) m.scale.x = -1; };
 function Paddock() {
   const L = PDC;
   const r = useMemo(() => {
-    const doors = [];
-    for (const g of L.garages) for (let i = 0; i < 8; i++) { const x = g.x - g.len / 2 + (i + 0.5) * (g.len / 8); doors.push({ x, z: g.z + 6.03, ry: 0, color: i % 3 === 1 ? '#1a1b1c' : ['#e9e6de', '#2f5d8a', '#c8402e', '#d9b13b'][(i + Math.round(g.x)) % 4] }); }
-    const stand = L.stands[0], seats = [];
-    const fx = Math.sin(stand.ry), fz = Math.cos(stand.ry), ax = fz, az = -fx, y0 = height(stand.x, stand.z), n = 8, seg = stand.len / n;
-    for (let k = 0; k < n; k++) for (let i = 0; i < 10; i++) { const t = -stand.len / 2 + seg * (k + 0.5), d = ARENA.stand / 2 - 1.1 * i - 0.55; seats.push({ x: stand.x + ax * t + fx * d, z: stand.z + az * t + fz * d, y: y0 + 1.6 + 0.5 * i, ry: stand.ry, len: seg - 1.2, color: SEAT_COLORS[(k + 1) % SEAT_COLORS.length] }); }
-    const concrete = new THREE.MeshStandardMaterial({ color: '#b9b5ac', roughness: 0.95 }), paint = new THREE.MeshStandardMaterial({ roughness: 0.7 });
     const rvs = Object.fromEntries(Object.keys(RV_KIT).map(k => [k, L.rvs.filter(v => v.kind === k)]));
-    return { doors, seats, concrete, paint, standGeo: standGeo(stand.len), cars: L.cars.filter(c => !c.pickup), pickups: L.cars.filter(c => c.pickup), rvs,
+    return { stand: standSections(L.stands), cars: L.cars.filter(c => !c.pickup), pickups: L.cars.filter(c => c.pickup), rvs,
+      haulersN: L.haulers.filter(h => Math.cos(h.ry) > 0), haulersS: L.haulers.filter(h => Math.cos(h.ry) <= 0),
+      tents3: L.tents.filter(t => t.w < 4.5), tents6: L.tents.filter(t => t.w >= 4.5),
       fires: L.fires.map(f => ({ ...f, ry: 0 })), lights: L.lights.map(l => ({ ...l, ry: 0 })), tower: [L.tower] };
   }, []);
   const garageSign = useMemo(() => labelTex('PIT GARAGES', 'bays 1 - 16'), []), control = useMemo(() => labelTex('RACE CONTROL', 'timing · stewards'), []);
   const pitLabels = useMemo(() => L.buildings.map(b => labelTex(b.title, b.sub)), []);
   const box = useMemo(() => ({ pts: [...Object.values(L.pads).flatMap(P => [{ x: P.x0, z: P.z0 }, { x: P.x1, z: P.z1 }]), { x: CAMP.x0, z: CAMP.z0 }, { x: CAMP.x1, z: CAMP.z1 }] }), []);
-  const S = L.stands[0], T = L.tower, G = L.garages[0];
+  const T = L.tower, G = L.garages[0];
   const onPad = useMemo(() => p => !!padAt(p.x, p.z), []);
   return <>
     {L.roads.map(rd => <FarGate key={rd.name} path={rd.path}>
       <Ribbon path={rd.path} half={3.6} tile={25} segs={6} feather detail={{ grain: 0.45, bump: 0.8, macro: 0.15 }} lift={0.014} heightFn={height} hide={onPad} {...(REAL ? { material: dirtMat(rd.kind), colorAt: roadSoil } : { makeTexture: dirtTex })} />
     </FarGate>)}
     <FarGate path={box}>
-      <PropKit list={L.garages} parts={GARAGE} />
-      <Instances list={r.doors} geo={PD_BOX} mat={r.paint} matrix={(m, t) => pose(m, t, 4.6, 3.8, 0.1, 1.9)} />
+      <GlbKit file={PGM('PitGarageRow')} list={L.garages} height={height} />
       <mesh position={[G.x, height(G.x, G.z) + 4.45, G.z + 6.05]}><planeGeometry args={[9, 1.1]} /><meshStandardMaterial map={garageSign} /></mesh>
-      <PropKit list={L.haulers} parts={HAULER} />
-      <PropKit list={L.awnings} parts={AWNING} />
-      <PropKit list={L.tents} parts={POPUP} />
+      <GlbKit file={PGM('TeamHauler')} list={r.haulersN} tint={HAULER_TINT} prep={holdClipsAtEnd} height={height} />
+      <GlbKit file={PGM('TeamHauler')} list={r.haulersS} tint={HAULER_TINT} prep={awningsMirrored} height={height} />
+      <GlbKit file={PGM('PopUp_3x3')} list={r.tents3} tint={CANOPY_TINT} height={height} />
+      <GlbKit file={PGM('PopUp_6x3')} list={r.tents6} tint={CANOPY_TINT} height={height} />
       <PropKit list={r.cars} parts={CAR_KIT} />
       <PropKit list={r.pickups} parts={PICKUP_KIT} />
       {Object.entries(RV_KIT).map(([k, parts]) => <PropKit key={k} list={r.rvs[k]} parts={parts} />)}
       <PropKit list={L.campTents} parts={DOME} />
       <PropKit list={r.fires} parts={FIRE} />
-      <PropKit list={r.lights} parts={POLE} />
-      <mesh geometry={r.standGeo} material={r.concrete} position={[S.x, height(S.x, S.z), S.z]} rotation={[0, S.ry, 0]} castShadow receiveShadow />
-      <Instances list={r.seats} geo={PD_BOX} mat={r.paint} matrix={(m, t) => pose(m, t, t.len, 0.12, 0.45, 0.42)} />
-      <PropKit list={r.tower} parts={TOWER} />
+      <GlbKit file={PGM('Light_Paddock')} list={r.lights} glow={LAMPS} height={height} />
+      <GlbKit file={PGM('Grandstand_Open')} list={r.stand} height={height} />
+      <GlbKit file={PGM('RaceControlTower')} list={r.tower} height={height} />
       <mesh position={[T.x, height(T.x, T.z) + 7.9, T.z]} rotation={[0, T.ry, 0]} castShadow><boxGeometry args={[6.4, 1.2, 0.3]} /><meshStandardMaterial map={control} /></mesh>
       <PropKit list={L.buildings} parts={PIT_BLDG} />
       {L.buildings.map((b, i) => <mesh key={i} position={[b.x + Math.sin(b.ry) * (b.dep / 2 + 0.05), height(b.x, b.z) + b.h - 0.7, b.z + Math.cos(b.ry) * (b.dep / 2 + 0.05)]} rotation={[0, b.ry, 0]}><planeGeometry args={[Math.min(6, b.len - 1), 1]} /><meshStandardMaterial map={pitLabels[i]} /></mesh>)}

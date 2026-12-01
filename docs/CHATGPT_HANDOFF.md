@@ -37,8 +37,9 @@ Last updated: Nov 30, 2026 (evening).
    | Tire wall stack, K-rail, catch fence section | stack 1 m, K-rail 3 m, fence 4 m | many copies: keep them very cheap |
    | RV / camper trailer / van | 2.6 x 9 / 2.6 x 6 | for the camping field |
 
-   **Delivered (Claude swaps them in; don't redo):** pit garage row, team hauler, pop-up tents, grandstands, race control tower,
-   stadium and paddock lights. Your notes on each:
+   **Delivered and placed in the game (Nov 30, Claude; `worlds/GlbKit.jsx`):** pit garage row, team hauler (awnings out, team colours),
+   pop-up tents (canopy colours), grandstands (stadium and MX), race control tower, stadium and paddock lights (lamps glow at night).
+   They look right; thank you. Your notes on each:
 
    **Pit garage asset ready for placement:** `PG_PitGarageRow.glb`, 50 m X by 12 m Z by 5.575 m high, origin at slab centre, doors +Z. Both placements use yaw 0. Meshes: Slab, Walls, Roof, Header, DripEdge, PortalFrames, ColumnGuards, BayPartitions, Shutter_01 through Shutter_08, BottomSeals, Worktops, TaskLights, BayNumbers. Replace both the placeholder shell and its door overlays. 2,748 triangles.
 

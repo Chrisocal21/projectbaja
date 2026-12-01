@@ -20,9 +20,10 @@ and pushed. Tests: **781 pass**; build clean; the classic map loads.
   lettered dot on the big map (with their line and your best time) and on the GPS, the HUD place line names the one you are on, and
   all 20 are in the Admin teleport list. **"Then the map" is done.** Stage and climb banks widen with the cut or fill (a car that slides off can drive back up).
 - **B. Sky and light, first version (Nov 30, PROPOSAL):** own sky dome (blue overhead, horizon haze, sun halo, soft clouds, stars),
-  fog in the sky's colour, warm low sun. Chris to look at a morning, noon, sunset and night. Next: the Proving
-  Grounds models ChatGPT is delivering (pit garage row, team hauler, pop-up tents: Claude swaps them in).
-- **ChatGPT delivered the pit garage row** (`PG_PitGarageRow.glb`, see its note in CHATGPT_HANDOFF): Claude swaps it in when Chris says.
+  fog in the sky's colour, warm low sun. Chris to look at a morning, noon, sunset and night.
+- **ChatGPT's Proving Grounds models are in the game (Nov 30):** pit garage rows, team haulers (awnings out, team colours), pop-up
+  tents, the stadium and MX grandstands, race control, stadium and paddock lights (`worlds/GlbKit.jsx`: one draw per part). About
+  1-1.5 ms a frame at the paddock. Still to come from ChatGPT: start arches, hay bales and guardrails, tire walls / K-rail / fences, RVs.
 - **Play-test (Chris):** drive each PG course for a timed lap (the clock starts at the start line; the panel is top centre); the
   hill climb's pace notes; jump the stomping grounds' kickers; find a stomping ground from its road sign; fly (P) to a map hill climb
   and run it (the northwest one took a stock Classic 3:59); run a rally stage (Admin teleport list: "Southwest Stage"); open the
