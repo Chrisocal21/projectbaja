@@ -18,7 +18,9 @@ and pushed. Tests: **781 pass**; build clean; the classic map loads.
   and tight corners, timed with pace notes.
 - **M4 done (Nov 30):** the 11 timed courses and 9 stomping grounds are a new Explorer kind on the phone; once found they get a
   lettered dot on the big map (with their line and your best time) and on the GPS, the HUD place line names the one you are on, and
-  all 20 are in the Admin teleport list. **"Then the map" is done.** Next on the world plan: B (sky and light), or the Proving
+  all 20 are in the Admin teleport list. **"Then the map" is done.** Stage and climb banks widen with the cut or fill (a car that slides off can drive back up).
+- **B. Sky and light, first version (Nov 30, PROPOSAL):** own sky dome (blue overhead, horizon haze, sun halo, soft clouds, stars),
+  fog in the sky's colour, warm low sun. Chris to look at a morning, noon, sunset and night. Next: the Proving
   Grounds models ChatGPT is delivering (pit garage row, team hauler, pop-up tents: Claude swaps them in).
 - **ChatGPT delivered the pit garage row** (`PG_PitGarageRow.glb`, see its note in CHATGPT_HANDOFF): Claude swaps it in when Chris says.
 - **Play-test (Chris):** drive each PG course for a timed lap (the clock starts at the start line; the panel is top centre); the
@@ -28,8 +30,7 @@ and pushed. Tests: **781 pass**; build clean; the classic map loads.
 - **Open for Chris:** how the highways should pass Walt's garage (CA-86 passes west; CA-111 stops south-east of it). If any of your
   staked claims sits on a new stomping ground or hill climb, say so (staked claims live only in your browser). Water crossing depth (below) still open.
 - **Leftovers (not now):** PG1 tarp on the gap face, concrete barrier lines, grid boxes; people and racers in the stands and paddock;
-  the controller haptics rework; the river crossings on Baja 1000 #140 and Dirt road #155; steps on the rock trail. World plan B
-  (sky and light) is next after the map pieces.
+  the controller haptics rework; the river crossings on Baja 1000 #140 and Dirt road #155; steps on the rock trail.
 - **What to paste to ChatGPT:** `Pull main, read docs/CHATGPT_HANDOFF.md from the top (it is short now), and do the jobs in order,
   one at a time. Run git status first, don't edit Claude's files, show me renders, then commit and push only your own files.`
 
