@@ -61,7 +61,8 @@ Last updated: Nov 30, 2026.
 - **Every dirt road stays drivable**, and nothing solid within 5 m of a road (`onShoulder` in `worlds/cover.js`).
 - **Keep scenery off claimed land** (`claimAt` in `worlds/landClaims.js`). **Don't touch water crossings** (Chris hasn't chosen their depth).
 - **Frame rate:** instancing and draw distances; measure the same spot before and after and report it honestly.
-- **Git:** work on `main`, commit only your own files, never `node_modules`, `.env` or raw art from `assets/`. Run `npm test` in
+- **Git:** work on `main`, commit only your own files (`git add` your files by name, never `git add -A` or `git add .`: on Nov 30 a
+  "commit and push" swept up Claude's unfinished work. "Commit everything" from Chris means everything YOU made), never `node_modules`, `.env` or raw art from `assets/`. Run `npm test` in
   `viewer/bug_viewer` (775 pass). A new test file must be added to the list in `package.json`.
 
 ## Claude's files right now: don't edit (ask here first)

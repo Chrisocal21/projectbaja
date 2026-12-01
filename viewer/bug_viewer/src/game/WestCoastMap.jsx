@@ -6,6 +6,10 @@ import { game, useGame } from './store.js';
 import { SITES, ROADS, propertyDrives, highways, raceCourses, trailRoutes, junctions } from '../worlds/county.js';
 import { standingVehicles } from './fleet.js';
 import { discovered } from './compass.js';
+import { playSpots, spotBest } from './playSpotsLive.js';
+import { foundMap } from './explorer.js';
+import { SPOT_KINDS } from '../worlds/playSpots.js';
+import { fmtTime } from '../worlds/raceTiming.js';
 import { arrowRot } from './mapmath.js';
 import { REAL_PLACES, projectPlace } from './realPlaces.js';
 import { setWaypoint, clearWaypoint, waypoint, routeNow } from './navigation.js';
@@ -184,6 +188,17 @@ export default function WestCoastMap() {
       }
       if (zoom >= 3) {
         for (const [key, site] of Object.entries(SITES)) if (discovered(game.home).has(key)) { const [a, b] = point(site.x, site.z); g.fillStyle = key === 'garage' ? '#f2a33a' : '#35b873'; g.strokeStyle = '#0b0e10'; g.lineWidth = 1.8 * K / z1; g.beginPath(); g.arc(a, b, 5.5 * K / z1, 0, 7); g.fill(); g.stroke(); if (zoom >= 5 || key === 'garage') label(SITE_NAMES[key] || key, site.x + 170, site.z - 100, '#2f3640', 13); }
+      }
+      if (zoom >= 3) {   // M4: the tracks, hill climbs, rally stages and stomping grounds you have found, with your best time
+        const found = foundMap();
+        for (const s of playSpots()) {
+          if (!found['spot-' + s.id]) continue;
+          const [a, b] = point(s.x, s.z), r = 7 * K / z1, k = SPOT_KINDS[s.kind];
+          if (zoom >= 5 && s.route?.length > 1) { g.beginPath(); s.route.forEach((q, i) => { const [u, v] = point(q.x, q.z); if (i) g.lineTo(u, v); else g.moveTo(u, v); }); g.setLineDash([]); g.lineJoin = g.lineCap = 'round'; g.strokeStyle = k.color; g.lineWidth = 3 * K / z1; g.stroke(); }   // its line
+          g.fillStyle = k.color; g.strokeStyle = '#fff'; g.lineWidth = 2 * K / z1; g.beginPath(); g.arc(a, b, r, 0, 7); g.fill(); g.stroke();
+          g.fillStyle = '#fff'; g.font = `900 ${9 * K / z1}px sans-serif`; g.textAlign = 'center'; g.fillText(k.letter, a, b + 3.2 * K / z1);
+          if (zoom >= 6) { const best = spotBest(s); label(s.name.toUpperCase() + (best ? ' · ' + fmtTime(best) : ''), s.x, s.z - 120 * 6 / zoom, k.color, 11); }
+        }
       }
       if (zoom >= 3) for (const s of junctions()?.roadside?.sites || []) {   // gas stations (G) and rest stops (R)
         const [a, b] = point(s.x, s.z), r = 6.5 * K / z1; const mk = { gas: ['#f2a33a', 'G'], rest: ['#3a8fd8', 'R'], barn: ['#c0392b', 'B'], junk: ['#8e8e8e', 'J'], offroad: ['#e0661a', 'O'] }[s.type] || ['#3a8fd8', 'R']; g.fillStyle = mk[0]; g.strokeStyle = '#0b0e10'; g.lineWidth = 1.6 * K / z1; g.beginPath(); g.arc(a, b, r, 0, 7); g.fill(); g.stroke();

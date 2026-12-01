@@ -131,9 +131,17 @@ memory (race-reference-images). No real brands, series or track names. Layout PR
     Baja 400 road, x -3471 z 2745 to -2535 3886, 2.1 km timed, 4 hairpins and 18 more corners) and NORTH STAGE (creek crossing trail to
     a dirt road, x -873 z -5161 to 1310 -3658, 4.1 km timed, 6 hairpins and 21 more corners). Graded up and down (12% at most, 8% in
     the tightest turns), gravel, guardrails only at drops of 3.5 m or more, spectator spots, start and finish arches ("RALLY STAGE"),
-    stage timing and pace notes; painted on the same layer as the map hill climbs. Drivability audit: no new problem paths.
+    stage timing and pace notes; painted on the same layer as the map hill climbs. Crests and dips are rounded (the grade turns at most
+    13% in 20 m: a +12% to -12% crest in 20 m threw a test car off the bend below it). Drivability audit: no new problem paths.
   - **M4. Explore:** each piece marked on the big map and the GPS once you have found it (driven within sight of it), its name
-    on the HUD area line, and your best times on the phone.
+    on the HUD area line, and your best times on the phone. **Built Nov 30 (PROPOSAL, `worlds/playSpots.js`, `game/playSpotsLive.js`):**
+    the 11 timed courses (PG circuit, rallycross, MX, stadium, the five hill climbs, the two stages) and the 9 stomping grounds are a
+    new Explorer kind ("Tracks, climbs, stages, stomping grounds"): found within 60 m of a start line or inside a stomping ground (plus
+    30 m); unfound ones give a direction from the nearest town, never a pin. Once found: a lettered dot on the big map (C course,
+    H hill climb, S stage, X stomping ground) with its line drawn from zoom 5 and its name and your best time from zoom 6; a dot on the
+    GPS with its name within 700 m; your best time in the phone's Explorer list. The HUD place line names the one you are on (within
+    18 m of its line, or inside a stomping ground). All 20 are in the Admin teleport list (stomping grounds as "x km <direction> of
+    Walt's").
 Done before it (Nov 29): the Proving Grounds' tracks sit on the real ground (they were in 37 m cuts); the trail drivability audit
 (49 problem paths down to 7).
 

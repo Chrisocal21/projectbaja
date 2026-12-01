@@ -6,6 +6,7 @@ import { buildDiscoverables, foundNow } from './discoveries.js';
 import { setDiscoverables, discoverables, foundMap, markFound } from './explorer.js';
 import { REAL_PLACES, projectPlace } from './realPlaces.js';
 import { SITES, junctions, raceCourses } from '../worlds/county.js';
+import { playSpots } from './playSpotsLive.js';
 import { border } from '../worlds/border.js';
 import { wreckSites } from './roadsideLoot.js';
 import { WRECKS } from './projects.js';
@@ -23,7 +24,7 @@ export default function Discoveries() {
     setDiscoverables(buildDiscoverables({
       towns, places: Object.entries(PLACE_NAMES).filter(([k]) => SITES[k]).map(([k, name]) => ({ id: k, name, x: SITES[k].x, z: SITES[k].z })),
       stops: sites.map((s, i) => (idx[i] >= 0 ? { ...s, name: `${gasBrand(idx[i]).name} station` } : isShop(s) ? { ...s, name: shopName(s) } : s)), wrecks: wreckSites(sites).map((w, k) => ({ id: w.site, name: WRECKS[k % WRECKS.length].name, x: w.x, z: w.z })),
-      courses: raceCourses(),
+      courses: raceCourses(), spots: playSpots(),
     }));
     return () => setDiscoverables([]);
   }, []);

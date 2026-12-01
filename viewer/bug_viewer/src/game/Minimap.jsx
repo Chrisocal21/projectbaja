@@ -11,6 +11,9 @@ import { SITES, ROADS, propertyDrives, highways, junctions } from '../worlds/cou
 import { standingVehicles } from './fleet.js';
 import { LABELS } from './MapPanel.jsx';
 import { headingForMode, discovered } from './compass.js';
+import { playSpots } from './playSpotsLive.js';
+import { foundMap } from './explorer.js';
+import { SPOT_KINDS } from '../worlds/playSpots.js';
 import { clockHour } from './clock.js';
 import { routeNow } from './navigation.js';
 import { regionAt, unproject } from './region.js';
@@ -124,6 +127,14 @@ export default function Minimap() {
           g.font = '700 21px "Barlow Condensed", sans-serif'; g.lineWidth = 6; g.strokeStyle = PAL.halo; g.fillStyle = PAL.text; g.strokeText(LABELS[id], a, b + 32); g.fillText(LABELS[id], a, b + 32);
         } else { const k = 1.02 / d; marker(g, CX + (a - CX) * k, CY + (b - CY) * k, 7, home, Math.atan2(b - CY, a - CX)); }
       }
+      // M4: tracks, hill climbs, stages and stomping grounds you have found (a lettered dot; the name when it is close)
+      { const found = foundMap(); for (const s of playSpots()) {
+        if (!found['spot-' + s.id] || Math.abs(s.x - px) > reach || Math.abs(s.z - pz) > reach) continue;
+        const [a, b] = toScreen(s.x, s.z); if (edgeness(a, b) > 0.9) continue; const k = SPOT_KINDS[s.kind];
+        g.fillStyle = k.color; g.strokeStyle = '#0b0e10'; g.lineWidth = 3; g.beginPath(); g.arc(a, b, 11, 0, 7); g.stroke(); g.fill();
+        g.fillStyle = '#fff'; g.font = '900 13px sans-serif'; g.textAlign = 'center'; g.fillText(k.letter, a, b + 5);
+        if (Math.hypot(s.x - px, s.z - pz) < 700) { g.font = '700 19px "Barlow Condensed", sans-serif'; g.lineWidth = 6; g.strokeStyle = PAL.halo; g.fillStyle = PAL.text; g.strokeText(s.name, a, b + 30); g.fillText(s.name, a, b + 30); }
+      } }
       // the waypoint pin (an arrow on the edge when it is off the map)
       if (rt) { const [a, b] = toScreen(rt.wp.x, rt.wp.z), d = edgeness(a, b); if (d < 0.92) pin(g, a, b); else { const k = 1.02 / d; marker(g, CX + (a - CX) * k, CY + (b - CY) * k, 9, false, Math.atan2(b - CY, a - CX), '#3879ea'); } }
       // north badge: fixed in the bottom-left corner (the map turns, so it points where north is)

@@ -89,6 +89,8 @@ export const fmtGap = d => (d >= 0 ? '+' : '-') + Math.abs(d).toFixed(2);
 
 const KEY = 'baja-pg-times-v1';
 /** saved times: { [course id]: { best, splits, top: [{ t, car, at }] } } in localStorage (left out where there is none, e.g. the tests) */
+/** your saved best on a course in seconds (0 for none) */
+export const savedBest = id => localStore().load(id)?.best || 0;
 export function localStore() {
   const all = () => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch { return {}; } };
   return { load: id => all()[id] || null, save: (id, rec) => { try { const a = all(); a[id] = rec; localStorage.setItem(KEY, JSON.stringify(a)); } catch { /* no storage */ } } };

@@ -14,7 +14,7 @@ const nearestS = (path, x, z) => { let b = Infinity, s = 0; for (const p of path
 
 /**
  * A stage's heights: the ground smoothed over ±10 m, held to RS.grade either way (RS.hairpinGrade in tight turns) by a forward and a
- * backward pass, averaged (so cuts and fills balance, and the average keeps the same limit).
+ * backward pass, averaged (so cuts and fills balance, and the average keeps the same limit), then the crests and dips rounded.
  */
 export function stageProfile(path, ground) {
   const pts = path.pts, n = pts.length, ds = n > 1 ? pts[1].s - pts[0].s : 0.5, k = Math.round(10 / ds);
@@ -24,6 +24,14 @@ export function stageProfile(path, ground) {
   const f = new Float64Array(n), b = new Float64Array(n);
   f[0] = sm[0]; for (let i = 1; i < n; i++) f[i] = Math.max(f[i - 1] - a[i], Math.min(f[i - 1] + a[i], sm[i]));
   b[n - 1] = sm[n - 1]; for (let i = n - 2; i >= 0; i--) b[i] = Math.max(b[i + 1] - a[i + 1], Math.min(b[i + 1] + a[i + 1], sm[i]));
+  // round the crests and dips: two ±15 m running means (an average of grade-limited heights keeps the limit), so the grade turns over
+  // ~60 m, not in one step (a +12% to -12% crest in 20 m threw a car off the bend below it)
+  let h = pts.map((_, i) => (f[i] + b[i]) / 2);
+  const m = Math.round(15 / ds), mean = v => v.map((_, i) => { let t = 0, c = 0; for (let j = Math.max(0, i - m); j <= Math.min(n - 1, i + m); j++) { t += v[j]; c++; } return t / c; });
+  h = mean(mean(h));
+  // the means can carry a 12% grade into a hairpin's 8%: hold the limits once more (forward and backward, averaged)
+  f[0] = h[0]; for (let i = 1; i < n; i++) f[i] = Math.max(f[i - 1] - a[i], Math.min(f[i - 1] + a[i], h[i]));
+  b[n - 1] = h[n - 1]; for (let i = n - 2; i >= 0; i--) b[i] = Math.max(b[i + 1] - a[i + 1], Math.min(b[i + 1] + a[i + 1], h[i]));
   return pts.map((_, i) => (f[i] + b[i]) / 2);
 }
 

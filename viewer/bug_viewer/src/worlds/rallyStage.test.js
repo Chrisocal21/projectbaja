@@ -9,11 +9,13 @@ import { pgCourses, paceNotes } from './raceTiming.js';
 const hills = (x, z) => 40 + 25 * Math.sin(x * 0.004) * Math.cos(z * 0.005) + 3 * Math.sin(x * 0.05);
 const all = STAGES.map(d => layoutStage(d, { ground: hills }));
 
-test('rally stage profile: up and down, never steeper than 12% (8% in the tightest turns); on flat ground it lies on the ground', () => {
+test('rally stage profile: up and down, never steeper than 12% (8% in the tightest turns), crests and dips rounded (the grade turns at most 13% in 20 m); on flat ground it lies on the ground', () => {
   for (const L of all) {
     const P = L.path.pts;
     for (let i = 1; i < P.length; i++) assert.ok(Math.abs(P[i].hc - P[i - 1].hc) / 0.5 <= (Math.abs(P[i].k) > 1 / 25 ? RS.hairpinGrade : RS.grade) + 1e-9, `${L.id} too steep at s ${P[i].s}`);
     assert.ok(P.some((p, i) => i > 0 && p.hc < P[i - 1].hc - 1e-6) && P.some((p, i) => i > 0 && p.hc > P[i - 1].hc + 1e-6), 'climbs and falls');
+    const g = i => (P[i + 4].hc - P[i].hc) / 2;
+    for (let i = 40; i < P.length - 50; i += 2) assert.ok(Math.abs(g(i + 20) - g(i - 20)) <= 0.13, `${L.id}: a sharp crest or dip at s ${P[i].s}`);
   }
   assert.ok(stageProfile(makePath([[0, 0], [300, 0]], false), () => 7).every(h => Math.abs(h - 7) < 1e-9));
 });

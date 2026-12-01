@@ -38,7 +38,7 @@ export const MAP_STOMPS = [
   { id: 'sg7', x: 11600, z: -1800, seed: 7, sign: [11723, -2260] },
   { id: 'sg8', x: -5600, z: -1400, seed: 8, sign: [-5940, -1309] },
 ];
-const MAP_R = 200;
+export const MAP_R = 200;
 const rng = seed => { let a = (seed * 2654435761) >>> 0; return () => { a = (a + 0x6d2b79f5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; };
 /** how far a shape reaches from its centre (a kicker's reach includes 25 m of clear landing past its lip) */
 const reach = f => (f.kind === 'kicker' ? 30 : f.kind === 'spine' ? f.len / 2 : f.r);
