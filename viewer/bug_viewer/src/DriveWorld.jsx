@@ -36,6 +36,7 @@ import DayNightSky from './worlds/DayNightSky.jsx';
 import { sunDirection } from './worlds/clock.js';
 import { clockHour, SUN_FOLLOW } from './game/clock.js';
 import { propObstacles } from './game/home.js';
+import { obstaclesNear } from './game/obstacleGrid.js';
 import { TRUNKS } from './worlds/biomes/trunks.js';
 import { vehicleType, standingVehicles } from './game/fleet.js';
 import TruckModel, { MeshyTruck } from './Truck.jsx';
@@ -356,7 +357,8 @@ function Vehicle({ children, hud, dims, race, sun }) {
       st.wasAir = st.air; st.prevVy = st.vy; }
     const fx = Math.sin(st.h), fz = Math.cos(st.h), rx = fz, rz = -fx, ox = st.x, oz = st.z, ov = st.v;
     // solid rocks and cacti: two body circles (nose + tail) pushed out of every obstacle, speed killed on impact
-    for (const off of [WHEELBASE * 0.4, -WHEELBASE * 0.4]) for (const [ox, oz, or, top] of [...world.obstacles, ...(world.trunks ? world.trunks(st.x, st.z) : [])]) {
+    // (only the obstacles near the car, from a grid over the list, in its order: game/obstacleGrid.js; 3 m spare for this frame's pushes)
+    for (const off of [WHEELBASE * 0.4, -WHEELBASE * 0.4]) for (const [ox, oz, or, top] of [...obstaclesNear(world.obstacles, st.x, st.z, WHEELBASE * 0.4 + 3), ...(world.trunks ? world.trunks(st.x, st.z) : [])]) {
       if (st.y + dims.bellyHeight > top) continue;
       const cx = st.x + fx * off, cz = st.z + fz * off, dx = cx - ox, dz = cz - oz, min = or + 0.85;
       if (Math.abs(dx) > min || Math.abs(dz) > min) continue;

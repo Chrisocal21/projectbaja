@@ -225,6 +225,8 @@ sits by the ghost; Ctrl+Z undoes the last placement (the Build Sandbox `buildlab
 - **Streaming / frame rate (Dec 5):** `worlds/sizeCull.js` (things too small to see are not drawn), `worlds/ChunkedInstances.jsx`
   (map-wide instanced sets split into squares), the terrain streaming in `worlds/County.jsx` (`StreamTerrain`). If something you add
   vanishes at a distance it shouldn't, mark its object `userData.keepFar = true`, or tell Claude here.
+  Also `game/obstacleGrid.js` (Dec 5: the car's push-out loop checks only the obstacles near it). **When you commit
+  `package.json`, add `src/game/obstacleGrid.test.js` to the `test` list** (Claude left your uncommitted edit to it alone).
 - **Physics, all of it** (Chris: it is Claude's job): `rigid.js`, `suspension.js`, `drivetrain.js`, `vehiclePhysics.js`, `handling*.js`,
   `bogDown.js`, `wear.js`, `wheelGround.js`, `wheelSpin.js`, `DriveWorld.jsx`, `game/gamepad.js`, `vehicle/`.
 

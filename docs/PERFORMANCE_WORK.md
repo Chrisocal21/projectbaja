@@ -180,4 +180,15 @@ the frame's last render, often a 2-draw extra pass). Budgets (PROPOSAL) are the 
   `window.__shadowTrim.small = false` brings them back.
 - Your own car's ~220 draws, ~25% of the frame's (merge the Classic's static parts by material; the car files are ChatGPT's area,
   and mid-edit in its Part 2: ask first). The biggest lever left.
-- The surface slope's three graded heights per wheel.
+- The surface slope's three graded heights (measured Dec 5, parked): the wheels already look their ground up only every 0.4 m, so in
+  the car's physics the whole surface lookup is ~1% of the CPU. The slope's three heights cost more in terrain tile building (~5% of
+  the CPU while tiles stream: every vertex's colour asks for the surface), but that is held to 4 ms a frame anyway; making it cheaper
+  only finishes the ground sooner.
+- Obstacles (done Dec 5): the car's push-out loop (rocks, fences, props, parked cars) copied and checked all ~10,000 circles round
+  Walt's place twice a frame, wherever you were. Now a grid over the list (`game/obstacleGrid.js`) gives the few near the car, in the
+  list's order, so the pushes are the same. Driving with a weave, three runs each: the car's physics 15.5-16.3% -> 9.6-10.6% of the CPU
+  in the open desert (25-33 -> 33-39 fps) and ~14% -> 9.5% on the road by the garage.
+- Coming home from far away (lead, not yet looked at): driving away from the garage 30 s after teleporting there from the open desert
+  ran at ~4.5 fps for the whole 4.5 s measured, before and after the obstacle change; a second drive from the same spot ran at 36.
+  Something builds or uploads when you come back (scenery around the home, or the terrain streaming back). Profile it next.
+- The HUD's text is rebuilt (innerHTML) every frame its numbers change: ~1.8% of the CPU while driving.
