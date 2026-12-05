@@ -165,6 +165,19 @@ the frame's last render, often a 2-draw extra pass). Budgets (PROPOSAL) are the 
   wholly outside one side of the view). Garage 940 -> 281 shadow draws in the car, 933 -> 85 on foot; screenshots with it on and off
   differ only in moving things (windmill, train, FPS text). FPS, alternating on / off: garage on foot 41 -> 51, in the car 31 -> 35;
   town and paddock the same. `window.__shadowTrim.on = false` switches it off for checking.
-- Your own car's ~220 draws (merge the Classic's static parts by material; the car files are ChatGPT's area, ask first).
-- Plants: 1.3M triangles at the paddock and hill climb: impostors or fewer triangles for far trees.
+- Plants (measured Dec 5, not worth doing yet): per frame they are ~830k triangles at the hill climb and ~730k at the paddock (the
+  HUD's 1.3M likely caught two renders in one count); each Flora tree is a full 10.5k-triangle model at any distance, and the grass
+  fields are drawn round you, behind too. But hiding the whole plants group, alternating, gave hill climb 37 -> 42.6 fps and paddock
+  30 -> ~32, and hiding trees, grass or rocks alone was within the noise (about 3 fps). Not the limit; park impostors until it is.
+- Where the frame goes now (CPU profile, inclusive, paddock after the terrain has settled): three's render ~49% (for ~870 draws),
+  the browser's own work ~22%, terrain tile building ~12% while it streams (4 ms a frame, 11 when ground near you is missing; it
+  finishes about 55 s after a teleport, paddock 31 -> 33 fps once done), the car's physics ~7%, minimap ~4%. Ruled out, alternating
+  on / off: freezing the matrices of the ~6,700 objects that never move (within the noise) and half resolution (+1-2 fps, so not
+  the GPU's pixels). So the lever left is the number of draws, and the biggest share is your own car.
+- Shadow specks (done Dec 5): the sun's shadow pass skips casters under 2 shadow-map texels in radius (`SHADOW_MIN_TEXELS`; 14 cm
+  in the garage): the car's bolts and small brackets. Garage in the car 281 -> 213 shadow draws; screenshots on / off differ only in
+  the train and the FPS text; FPS change within the noise. Elsewhere the sun casts no shadows, so nothing changes.
+  `window.__shadowTrim.small = false` brings them back.
+- Your own car's ~220 draws, ~25% of the frame's (merge the Classic's static parts by material; the car files are ChatGPT's area,
+  and mid-edit in its Part 2: ask first). The biggest lever left.
 - The surface slope's three graded heights per wheel.

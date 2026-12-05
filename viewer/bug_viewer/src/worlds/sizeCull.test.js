@@ -44,5 +44,11 @@ test("the sun's shadow pass skips a caster only when its shadow can't reach the 
   assert.deepEqual(pass([0, 50, -60]), [false, true, true, false]);   // sun ahead: shadows of things behind you fall further behind (skipped); a box ahead is kept; other passes untouched
   assert.deepEqual(pass([0, 20, 60]), [true, true, true, true]);      // low sun behind you: a 10 m pole 15 m back throws its shadow forward into view: kept (so is the box: the light is followed
                                                                      // down to SHADOW_DROP below you, as the ground isn't known here, so with a low sun it keeps more than it must)
+  const { shadowTrim } = await import('./sizeCull.js');
+  Object.assign(sun.shadow.camera, { left: -36, right: 36 }); sun.shadow.mapSize.set(1024, 1024);   // the garage's shadow map: a texel is 7 cm, so specks are under 14 cm round
+  const ball = r => { const m = new THREE.Mesh(new THREE.SphereGeometry(r)); m.position.set(0, 1, -10); m.updateMatrixWorld(); return m; };
+  const specks = () => { scene.onBeforeRender({ domElement: { height: 720 } }, scene, cam, null); return [shadowFr.intersectsObject(ball(0.1)), shadowFr.intersectsObject(ball(0.3)), all.intersectsObject(ball(0.1))]; };
+  assert.deepEqual(specks(), [false, true, true]);   // a bolt 10 m ahead casts no shadow, a 30 cm part does, and the bolt itself is still drawn
+  shadowTrim.small = false; assert.deepEqual(specks(), [true, true, true]); shadowTrim.small = true;
   setShadowSun(null); off();
 });

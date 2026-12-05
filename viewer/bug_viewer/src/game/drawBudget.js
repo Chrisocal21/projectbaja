@@ -17,7 +17,7 @@ export const BUDGETS = {
   town: { draws: 70, ktris: 700 },
   rail: { draws: 25, ktris: 160 },
   racing: { draws: 170, ktris: 420 },
-  home: { draws: 800, ktris: 350 },   // the garage's lamps cast shadows six ways: ~670 shadow draws standing in it
+  home: { draws: 800, ktris: 350 },   // set when the sun's shadow drew all of Walt's place (~670 shadow draws); since Dec 5 it skips what can't be seen (PROPOSAL: lower)
   wildlife: { draws: 12, ktris: 10 },
   cars: { draws: 480, ktris: 480 },   // your car alone is ~220 draws
   items: { draws: 40, ktris: 50 },
