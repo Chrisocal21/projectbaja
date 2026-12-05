@@ -54,7 +54,7 @@ function Controller({ root, items }) {
 
   useFrame(() => {
     garageAim.cur = null;
-    if (!game.onFoot || game.buildMode || game.paused || !root.current || aim.cur || carFitReady()) return show('');   // (aim.cur = the vehicle cargo has the crosshair)
+    if (!game.onFoot || game.buildMode || game.paused || !root.current || aim.cur || game.fitSocket || carFitReady()) return show('');   // (aim.cur = the vehicle cargo has the crosshair)
     const h = held(); if (h && !isTire(h)) return show('');
     raycaster.setFromCamera(CENTER, camera);
     root.current.updateWorldMatrix(true, false); INV.copy(root.current.matrixWorld).invert(); RAY.copy(raycaster.ray).applyMatrix4(INV);

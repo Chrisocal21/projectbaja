@@ -1,3 +1,5 @@
+import { confirmFitVisual } from './game/fitVisual.js';
+import { clunk } from './audio.js';
 import { ClerkProvider } from '@clerk/react';
 import { inspect, FRESH, SERVICE_VERB, PART_NAME, partCost, serviced } from './wear.js';
 import { CloudAuto } from './game/CloudBox.jsx';
@@ -35,7 +37,7 @@ import { useBin, takeBin } from './game/bins.js';
 import { sellItem } from './game/sell.js';
 import { openRoadShop, roadShelf, roadBuy, roadShip, shopTitle, SHOP_BUYER } from './game/roadShop.js';
 import { effects } from './game/upgrades.js';
-import { carFitReady } from './game/carSnap.js';
+import { fitTargetKey } from './game/socketRay.js';
 import { apartBuild } from './game/teardown.js';
 import { spawnApartParts, ensureShelfWheels } from './game/teardownSpawn.js';
 import { mayStrip } from './game/salvage.js';
@@ -86,7 +88,7 @@ let holdT = 0;   // the click-and-hold timer (bolt on / take off)
 export const HOLD_MS = 800;   // PROPOSAL: how long the bar takes to fill
 const cancelHold = () => { clearTimeout(holdT); stopFinish(); stopPressure(); stopRecovery(); stopPour(); stopBpWork(); stopMatWork(); game.holdBar = null; };
 const doService = part => { const w = game.home?.wear?.[game.active] || FRESH(), c = partCost(w, part); if (!c) return; if (game.cash < c) return say('Not enough cash for the parts: $' + c + '.'); addCash(-c, 'Service: ' + PART_NAME[part]); game.home = { ...game.home, wear: { ...(game.home.wear || {}), [game.active]: serviced(w, part) } }; save(); say(PART_NAME[part] + ' done.'); };
-const startHold = (label, fn, tap = false, ms = HOLD_MS) => { ms = Math.max(200, Math.round(ms * effects().holdScale)); game.holdBar = { t0: performance.now(), dur: ms, label, tap }; holdT = setTimeout(() => { game.holdBar = null; fn(); }, ms); };
+const startHold = (label, fn, ms = HOLD_MS) => { ms = Math.max(200, Math.round(ms * effects().holdScale)); game.holdBar = { t0: performance.now(), dur: ms, label }; holdT = setTimeout(() => { game.holdBar = null; fn(); }, ms); };
 const furnishing = bm => { const it = bm && buildById[bm.item]; return !!it && !it.struct && !it.cut; };
 const fmt = n => n >= 1e15 ? n.toExponential(1).replace('e+', ' x 10^') : n >= 1e12 ? `${(n / 1e12).toFixed(1)} trillion` : n >= 1e9 ? `${(n / 1e9).toFixed(1)} billion` : n.toLocaleString('en-US');
 
@@ -169,6 +171,7 @@ function App() {
     const it = game.items.find(i => i.uid === uidN); if (!it) return;
     const W = game.work, isBug = !W || W.id === 'bug', b = isBug ? buildRef.current : W.build, plan = planFit(it, b, W ? W.zone : game.carZone);
     if (!plan.ok) { if (plan.openCover) toggleCover(plan.openCover); return say(plan.why); }
+    confirmFitVisual(it.uid,W?.id); game.fitFeedbackAt=performance.now(); clunk();
     const d = defOfBuild(b), before = isDriveable(d, b), res = plan.apply(b), nb = tidy(b, res.build);
     transact(() => {   // canon: the item leaves your hands and goes on the car in ONE save write
       game.items = game.items.filter(x => x !== it); res.drops.forEach(([k, id]) => dropNearPlayer(k, id)); dropRemoved({ ...b, parts: Object.fromEntries(Object.entries(b.parts).filter(([, id]) => !res.drops.some(d => d[1] === id))) }, nb);
@@ -268,6 +271,7 @@ function App() {
     const key = e => {
       const p = panelRef.current;
       const bm = game.buildMode;
+      if (p===null && e.code==='KeyQ' && game.fitSocket) { cancelHold(); game.cancelledFit=game.fitSocket.signature; return; }
       if (e.code === 'KeyP' && !e.repeat && e.target?.tagName !== 'INPUT') { e.preventDefault(); if (p === 'pause') resume(); else { phoneStart.current = null; setPanel('pause'); } return; }
       if (game.flyMode && p === null && e.code !== 'Escape' && e.code !== 'KeyM') return;
       if (p === 'wiki') {   // the game index: typing goes to its search box; I / Esc close it
@@ -318,28 +322,36 @@ function App() {
       else if (e.code === 'Tab') { e.preventDefault(); if (e.repeat) return; if (p === 'pause') resume(); else if (p === null && game.onFoot) { phoneStart.current = 'inv'; setPanel('pause'); } }   // Tab opens the phone on the Inventory app
       else if (p === null && game.onFoot && !e.repeat && e.code === 'KeyF') { if (vehiclesNear().length) { if (held()) loadHeld(); else takeFromCar(); } }
       else if (e.code === 'KeyG' && !e.repeat && p === null && !game.onFoot && game.target === 'crank') interact('exit');
-      else if (e.code === 'KeyT' && !e.repeat && p === null && game.onFoot && toolInHand() && game.target?.startsWith('car:') && game.carPlan?.part) { const part = game.carPlan.part; cancelHold(); startHold(SERVICE_VERB[part] + '…', () => doService(part), false, 4000); }   // hold T near the car with a tool: service what is worn (wear.js)
-      else if (e.code === 'KeyT' && !e.repeat && p === null && game.onFoot && !held() && game.target?.startsWith('car:') && game.carPlan?.look) { cancelHold(); startHold('Looking it over…', () => say(inspect(game.home?.wear?.[game.active] || FRESH(), game.home?.tirePsi ?? 30).join(' ')), false, 2000); }
+      else if (e.code === 'KeyT' && !e.repeat && p === null && game.onFoot && toolInHand() && game.target?.startsWith('car:') && game.carPlan?.part) { const part = game.carPlan.part; cancelHold(); startHold(SERVICE_VERB[part] + '…', () => doService(part), 4000); }   // hold T near the car with a tool: service what is worn (wear.js)
+      else if (e.code === 'KeyT' && !e.repeat && p === null && game.onFoot && !held() && game.target?.startsWith('car:') && game.carPlan?.look) { cancelHold(); startHold('Looking it over…', () => say(inspect(game.home?.wear?.[game.active] || FRESH(), game.home?.tirePsi ?? 30).join(' ')), 2000); }
       else if (e.code === 'KeyE' && !e.repeat && p === null) { if (game.target) worldInteract(game.target); else if (game.prompt.startsWith('Press E')) setPanel('shop'); }
     };
     const shiftT = e => { furn.shift = e.type === 'blur' ? false : e.shiftKey; }; window.addEventListener('keydown', shiftT); window.addEventListener('keyup', shiftT); window.addEventListener('blur', shiftT);
     const wheel = e => { const bm = game.buildMode;
+      if (!bm && panelRef.current === null && game.fitSocket?.count>1) { game.fitCycle.offset += Math.sign(e.deltaY); return; }
       if (!bm && panelRef.current === null && game.onFoot && game.choiceMenu) { const n = game.choiceMenu.items.length; game.carPick.i = (game.carPick.i + (e.deltaY > 0 ? 1 : -1) + n) % n; return; }   // two jobs under the crosshair: scroll picks the one left click does
       if (!bm || panelRef.current !== null) return; if (furnishing(bm)) { game.buildMode = { ...bm, ry: turnRy(bm.ry || 0, 'wheel', e.shiftKey, e.deltaY > 0 ? 1 : -1) }; return; } if (bm.moving) return; game.buildMode = { ...bm, item: nextInCat(bm.item, e.deltaY > 0 ? 1 : -1) }; };
     const click = e => { const bm = game.buildMode;
       if (!bm && panelRef.current === null && game.onFoot && document.pointerLockElement && (e.button === 0 || e.button === 2)) {   // hold left = bolt the aimed part on, hold right = take the aimed part off (about half a second)
         cancelHold(); const btn = e.button;
+        if (btn===2 && game.fitSocket) { game.cancelledFit=game.fitSocket.signature; return; }
         if (btn === 0 && pressureToolInHand() && game.target?.startsWith('car:')) startPressure();   // tire gauge (let air out) or air chuck (fill): hold on a wheel
         else if (btn === 0 && canInHand() && game.target?.startsWith('car:')) startPour();   // jerry can: hold on the car to pour it into the tank
         else if (btn === 0 && recoveryToolInHand() && game.target?.startsWith('car:')) startRecovery();   // shovel or traction boards: hold on a wheel of a bogged car (bogDown.js)
         else if (btn === 0 && finishToolInHand() && game.target?.startsWith('car:')) startFinish();   // grinder, spray can, buffer, hose: hold to work the aimed panel
-        else if (btn === 0 && game.target === 'car:fit') startHold('Bolting on…', () => doFit(game.carPlan?.uid), carFitReady());   // hold the left button: the bar fills, then it goes on. A quick tap with it in your hands drops it.
+        else if (btn === 0 && game.target === 'car:fit') {
+          const key = fitTargetKey(game), uid = game.carPlan.uid;
+          startHold('Bolting on?', () => {
+            if (key && key === fitTargetKey(game) && panelRef.current === null) doFit(uid);
+          });
+          return;
+        }
         else if (btn === 0 && game.target?.startsWith('good:')) takeGood(game.target.slice(5));
         else if (btn === 0 && game.target?.startsWith('bin:')) takeBin(+game.target.slice(4));
         else if (btn === 0 && game.target === 'bench' && startCut()) { /* the grinder at the bench: scrap into steel */ }
         else if (btn === 0 && game.target?.startsWith('item:') && startSalvage(game.target)) { /* junk, with the right tool: taken apart */ }
         else if (btn === 0 && game.target?.startsWith('bp:')) startBpWork(+game.target.slice(3));   // a blueprint: hold to build it (the wrench in hand)
-        else if (btn === 0 && game.target === 'tirem') { const pl = planAtMachine(); if (pl?.ok) startHold(`${pl.verb}…`, doMachine, false, pl.seconds * 1000); else if (pl) say(pl.why); }   // the tire machine: the bar takes as long as the job
+        else if (btn === 0 && game.target === 'tirem') { const pl = planAtMachine(); if (pl?.ok) startHold(`${pl.verb}…`, doMachine, pl.seconds * 1000); else if (pl) say(pl.why); }   // the tire machine: the bar takes as long as the job
         else if (btn === 0 && (game.nearCar || game.work) && game.aim && toolInHand() && game.target?.startsWith('car:')) { const id = game.aim; startHold('Taking off…', () => (id.startsWith('up:') ? doDetachUpgrade(id.slice(3)) : doDetach(id, game.carZone))); }   // hold left on a part: the bar fills, it comes off onto the ground. game.work = any restorable vehicle you stand at (donors, the El Cajon); game.nearCar is only the one you drive
       }
       if (bm && panelRef.current === null && e.button === 2 && document.pointerLockElement) { if (bm.moving) { game.buildMode = bm.direct ? null : { ...bm, moving: null }; say('Move cancelled: it stays where it was'); } else { game.buildMode = null; say('Build tool put away'); } return; }
@@ -347,7 +359,7 @@ function App() {
       if (!bm && panelRef.current === null && e.button === 2 && game.onFoot && document.pointerLockElement) { if (!putBackGood() && !hangHeld()) dropHeld(); return; }   // right click: put down what you hold
       // left click on foot = pick up the loose item you're looking at (was E). Only while the pointer is locked: the click that re-grabs a lost lock picks nothing up.
       if (!bm && panelRef.current === null && e.button === 0 && game.onFoot && document.pointerLockElement) { if (placementClick()) return; const t = game.target; const it = t?.startsWith('item:') && game.items.find(i => i.uid === +t.slice(5)); if (it && it.kind !== 'shell') grabItem(it.uid); else if (t?.startsWith('heap:')) takeHeap(t.slice(5)); } };   // (a scrap heap is picked through with a click too)
-    window.addEventListener('keydown', key); window.addEventListener('wheel', wheel); window.addEventListener('mousedown', click); const holdEnd = () => { const was = game.holdBar; cancelHold(); if (was?.tap && held() && game.onFoot) dropHeld(); }; window.addEventListener('mouseup', holdEnd); const tUp = e => { if (e.code === 'KeyT') cancelHold(); }; window.addEventListener('keyup', tUp); const ctx = e => { if (game.buildMode || panelRef.current === 'build') e.preventDefault(); }; window.addEventListener('contextmenu', ctx);
+    window.addEventListener('keydown', key); window.addEventListener('wheel', wheel); window.addEventListener('mousedown', click); const holdEnd = cancelHold; window.addEventListener('mouseup', holdEnd); const tUp = e => { if (e.code === 'KeyT') cancelHold(); }; window.addEventListener('keyup', tUp); const ctx = e => { if (game.buildMode || panelRef.current === 'build') e.preventDefault(); }; window.addEventListener('contextmenu', ctx);
     return () => { window.removeEventListener('keydown', key); window.removeEventListener('keydown', shiftT); window.removeEventListener('keyup', shiftT); window.removeEventListener('blur', shiftT); window.removeEventListener('wheel', wheel); window.removeEventListener('mousedown', click); window.removeEventListener('mouseup', holdEnd); window.removeEventListener('keyup', tUp); window.removeEventListener('contextmenu', ctx); };
   }, [mode]);
   useEffect(() => {   // turning "unlock everything" off strips parts you do not own yet

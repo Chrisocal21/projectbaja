@@ -7,7 +7,7 @@ import { fitCandidate, planRemove } from './game/workshop.js';
 import { carFitReady } from './game/carSnap.js';
 import { workVehicles } from './game/projects.js';
 import { toLocal } from './game/workTarget.js';
-import { HOLD } from './game/restPose.js';
+import { clearFitPreview, setFitPreview } from './game/fitVisual.js';
 import { held, toolInHand } from './game/items.js';
 import { useGLTF } from '@react-three/drei';
 import * as THREE from 'three';
@@ -248,35 +248,24 @@ function visBox(root) {
   root.traverse(o => { if (o.isMesh && o.visible) { if (!o.geometry.boundingBox) o.geometry.computeBoundingBox(); t.copy(o.geometry.boundingBox).applyMatrix4(o.matrixWorld); b.union(t); } });
   return b;
 }
-/** the held part, once it is lined up with its spot: flies from your hands into the hologram and sits there (game/carSnap.js decides when).
- *  Also works out whether the crosshair is at the spot (game.snapNear): a generous zone around where the part goes, so you don't have to hit one exact point. */
+/** Keep a hidden copy of the selected part at its mount for the confirmation animation. */
 function SnapIn({ children, mine = true }) {
-  const g = useRef(), S = useRef({ off: null, tick: 0, box: null }), { camera } = useThree();
-  const ray = useMemo(() => new THREE.Raycaster(), []), c0 = useMemo(() => new THREE.Vector2(0, 0), []);
-  useEffect(() => () => { game.snapNear = false; }, []);
-  useFrame((_, dt) => {
-    const n = g.current; if (!n) return; const s = S.current;
-    if (!mine) { s.off = null; n.visible = false; return; }   // only the vehicle you are standing at takes the held part
-    if (s.tick++ % 3 === 0 || !s.box) {
-      const p = n.position.clone(); n.position.set(0, 0, 0); s.box = visBox(n); n.position.copy(p);
-      if (s.box.isEmpty()) game.snapNear = false;
-      else { ray.setFromCamera(c0, camera); game.snapNear = ray.ray.intersectsBox(s.box.clone().expandByScalar(0.5)); }
-    }
-    if (!carFitReady() || s.box.isEmpty()) { s.off = null; n.visible = false; return; }
-    n.visible = true;
-    if (!s.off) {   // just snapped: start the flight at the hand
-      const hand = new THREE.Vector3(HOLD.right, -HOLD.down, -HOLD.forward).applyMatrix4(camera.matrixWorld);
-      s.off = n.parent.worldToLocal(hand).sub(n.parent.worldToLocal(s.box.getCenter(new THREE.Vector3())));
-    }
-    s.off.multiplyScalar(Math.exp(-dt * 14));   // eases in over about a fifth of a second
-    n.position.copy(s.off);
+  const g=useRef(), box=useRef(), {camera,scene}=useThree();
+  useEffect(()=>{ const node=g.current; box.current=null; return ()=>clearFitPreview(node); },[children]);
+  useFrame(()=>{
+    const node=g.current;
+    if (!node) return;
+    node.visible=false;
+    if (!mine || !carFitReady()) { clearFitPreview(node); return; }
+    if (!box.current || box.current.isEmpty()) box.current=visBox(node);
+    if (!box.current.isEmpty()) setFitPreview({node,camera,scene,center:box.current.getCenter(new THREE.Vector3()),uid:game.carPlan?.uid,vehicle:game.work?.id});
   });
   return <group ref={g} visible={false}>{children}</group>;
 }
 /** the hologram of a spot, plus the real part that flies into it when you line the held part up (module level so it keeps its animation between renders) */
 export function SnapPair({ ghost, solid, mine = true }) {   // ghost / solid: the hologram and the real part of any vehicle (a GLB piece here, an El Cajon part in cajon/CajonModel.jsx)
   const holo = useRef();
-  useFrame(() => { if (holo.current) holo.current.visible = !(mine && carFitReady()); });   // the hologram is for lining up: once the part has clipped in, only the real part shows
+  useFrame(() => { if (holo.current) holo.current.visible = mine && !game.cancelledFit; });
   return <><group ref={holo}>{ghost}</group><SnapIn mine={mine}>{solid}</SnapIn></>;
 }
 function SnapGhost({ file, only, mats, mine = true }) {
@@ -290,8 +279,8 @@ function FitGhost({ build, r, vehId }) {
   useEffect(() => () => { mats.dispose(); amber.dispose(); }, [mats, amber]);
   useFrame(({ clock }) => { mats.pulse(clock.elapsedTime, game.work?.id === vehId); amber.pulse(clock.elapsedTime + 0.6, true); });
   const { mine, dist } = selfOf(vehId);
-  const fc0 = dist <= 10 && held() ? fitCandidate(build, mine ? game.work.zone : undefined) : null;
-  return <>{fc0?.plan.blockers?.length ? <SlotGhosts ids={fc0.plan.blockers} r={r} mats={amber} /> : null}<FitGhostMain build={build} r={r} mats={mats} vehId={vehId} /></>;
+  const fc0 = dist <= 10 && (held() || game.fitSocket?.vehicle===vehId) ? fitCandidate(build, mine ? game.work.zone : undefined) : null;
+  return <>{mine && (fc0?.it.kind !== 'stock' || game.fitSocket?.uid === fc0.it.uid) && fc0?.plan.blockers?.length ? <SlotGhosts ids={fc0.plan.blockers} r={r} mats={amber} /> : null}<FitGhostMain build={build} r={r} mats={mats} vehId={vehId} /></>;
 }
 /** amber ghosts over fitted/missing slots that have to change first (assembly guide §9.3) */
 function SlotGhosts({ ids, r, mats }) {
@@ -348,17 +337,23 @@ export function DetachGlow({ build, r, carRef, vehId }) {
   });
   return null;
 }
+function EngineGhost({mods,mats}) {
+  const ref=useRef();
+  useEffect(()=>{ ref.current.traverse(o=>{ if(o.isMesh) { o.material=mats.body; o.castShadow=false; o.raycast=()=>{}; } }); },[mods,mats]);
+  return <group ref={ref}><ProcEngine mods={mods} stockExhaust /></group>;
+}
 function FitGhostMain({ build, r, mats, vehId }) {
   const { v, mine, dist } = selfOf(vehId); if (!v || dist > 10) return null;
-  const fc = held() ? fitCandidate(build, mine ? game.work.zone : undefined) : null; if (!fc) return null;
+  const fc = (held() || game.fitSocket?.vehicle===vehId) ? fitCandidate(build, mine ? game.work.zone : undefined) : null; if (!fc || !mine || (fc.it.kind === 'stock' && game.fitSocket?.uid !== fc.it.uid)) return null;
   const it = fc.it, plan = fc.plan;
   mats.set(plan.ok ? HOLO.ok : HOLO.bad);   // what has to happen first glows amber (SlotGhosts)
   if (it.kind === 'fab' && it.id === 'shockHoops') return <ShockHoops mounts={r.mounts} ghost={mats} />;
   if (it.kind === 'stock' && it.id === 'wheel') {
     const bare = ['FL', 'FR', 'RL', 'RR'].filter(w => (build.stripped || []).includes('wheel' + w)), cl = mine ? game.work : toLocal(v.pose, game.pos.x, game.pos.z); if (!bare.length) return null;
-    const near = bare.map(w => [w, r.mounts.find(m => m.name === w)]).sort((a, b) => Math.hypot(a[1].center[0] - (cl?.lx || 0), a[1].center[2] - (cl?.lz || 0)) - Math.hypot(b[1].center[0] - (cl?.lx || 0), b[1].center[2] - (cl?.lz || 0)))[0][0];
+    const near = (mine && game.fitSocket?.slot.wheel) || bare.map(w => [w, r.mounts.find(m => m.name === w)]).sort((a, b) => Math.hypot(a[1].center[0] - (cl?.lx || 0), a[1].center[2] - (cl?.lz || 0)) - Math.hypot(b[1].center[0] - (cl?.lx || 0), b[1].center[2] - (cl?.lz || 0)))[0][0];
     return <SnapGhost mine={mine} mats={mats} file={r.body.file} only={[WHEEL_MESH[near]]} />;
   }
+  if (it.kind === 'stock' && it.id==='engine') return <SnapPair mine={mine} ghost={<EngineGhost mods={build.parts} mats={mats} />} solid={<ProcEngine mods={build.parts} stockExhaust />} />;
   if (it.kind === 'stock') {
     const slot = BUG.slots.find(s => s.id === it.id), piece = slot?.piece && (r.body.pieces || []).find(p => p.id === slot.piece);
     return piece ? <group position={[0, r.lift, 0]}><SnapGhost mine={mine} mats={mats} file={r.body.file} only={piece.match} /></group> : null;

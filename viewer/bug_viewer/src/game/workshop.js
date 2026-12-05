@@ -49,7 +49,8 @@ export function carLocal() {
  * zone: where the player stands (undefined = workshop panel, any side)
  */
 export function planFit(it, b, zone) {
-  const DEF = defOfBuild(b), ctx = { zone, tools: toolsHere(), open: openCovers() };   // the vehicle's own definition: the Bug, or the El Cajon (a build carries `def`)
+  const aimed = game.work?.build === b && game.fitSocket?.uid === it.uid && game.fitSocket.vehicle === game.work?.id ? game.fitSocket.slot : null;
+  const DEF = defOfBuild(b), ctx = { zone: aimed?.zone || zone, tools: toolsHere(), open: openCovers() };   // the vehicle's own definition: the Bug, or the El Cajon (a build carries `def`)
   const body = bodyById[b.body];
   if (DEF !== BUG && !['stock', 'shell'].includes(it.kind)) return { ok: false, why: it.kind === 'fab' ? "That doesn't go on this truck." : "That doesn't fit this truck." };   // catalogue upgrades are Bug parts for now
   if (it.kind === 'shell') {
@@ -64,7 +65,7 @@ export function planFit(it, b, zone) {
     if ((it.set || 'stock') !== b.wheels) return { ok: false, why: `That wheel doesn't match the other tires on the car.` };
     const rl = checkRoll(wheelOfItem(it, machineSizes)); if (!rl.ok) return { ok: false, why: rl.why, slotName: 'wheel' };   // flat or punctured: fix it at the tire machine first
     const cl = game.work ? { lx: game.work.lx, lz: game.work.lz } : carLocal(), mounts = DEF.mounts || bodyById[b.body].wheels;
-    const slot = bare.slice().sort((a, c) => { const d = s => { const m = mounts[s.wheel].center; return cl ? Math.hypot(m[0] - cl.lx, m[2] - cl.lz) : 0; }; return d(a) - d(c); })[0];
+    const slot = bare.find(s => s.id === aimed?.id) || bare.slice().sort((a, c) => { const d = s => { const m = mounts[s.wheel].center; return cl ? Math.hypot(m[0] - cl.lx, m[2] - cl.lz) : 0; }; return d(a) - d(c); })[0];
     const r = checkFit(DEF, b, slot, { ...ctx, zone: undefined });
     return { ...r, slotName: slot.name, apply: bb => ({ build: withSlot(DEF, bb, slot.id, true), drops: [] }) };
   }
@@ -141,6 +142,8 @@ export function toggleCover(id) {
 
 /** which item would E use right now: what's in your hands, else the first pack item that belongs on the car */
 export function fitCandidate(b, zone) {
+  const aimed = game.fitSocket && b === game.work?.build && game.fitSocket.vehicle === game.work.id && game.items.find(i=>i.uid===game.fitSocket?.uid && (i.loc==='hand' || i.loc==='pack'));
+  if (aimed) return { it:aimed, plan:planFit(aimed,b,zone) };
   const h = held(); if (h && h.kind !== 'tool') return { it: h, plan: planFit(h, b, zone) };   // a tool in your hands is not the part: fit from the pack
   for (const it of packItems()) { const plan = planFit(it, b, zone); if (plan.ok || plan.openCover) return { it, plan }; }
   return null;

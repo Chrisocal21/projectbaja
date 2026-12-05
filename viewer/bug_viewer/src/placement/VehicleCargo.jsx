@@ -140,7 +140,7 @@ function Controller() {
 
   useFrame(() => {
     aim.cur = null;
-    if (!game.onFoot || game.buildMode || game.paused || carFitReady()) return show('');   // a held part that fits the car snaps onto the car instead (game/carSnap.js)
+    if (!game.onFoot || game.buildMode || game.paused || game.fitSocket || carFitReady()) return show('');   // a held part that fits the car snaps onto the car instead (game/carSnap.js)
     raycaster.setFromCamera(CENTER, camera);
     let best = null, mb = null;
     const hh = held(), tireHeld = !!hh && isTire(hh);

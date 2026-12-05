@@ -139,7 +139,7 @@ export default function Items() {
   useFrame(() => {
     // the tool in your hand: the one you carry out, or the one this part needs while it snaps onto the car; it turns while the hold bar fills
     { const t = toolRef.current; if (t) {
-      const tool = toolInHand(), fit = carFitPlan(), kind = fit?.it.kind, need = fit ? (kind === 'wheel' || kind === 'rim' ? 'jack' : (kind === 'part' && UPGRADE_FIT[partById[fit.it.id]?.slot]?.tool) || 'wrench') : game.holdBar ? 'wrench' : null;   // the tool this part needs; any hold-click work shows at least the wrench
+      const tool = toolInHand(), fit = game.holdBar ? carFitPlan() : null, kind = fit?.it.kind, need = fit ? (game.fitSocket?.slot.tool || (kind === 'wheel' || kind === 'rim' ? 'jack' : (kind === 'part' && UPGRADE_FIT[partById[fit.it.id]?.slot]?.tool) || 'wrench')) : game.holdBar ? 'wrench' : null;   // the tool this part needs; any hold-click work shows at least the wrench
       const id = tool?.id || need; t.visible = game.onFoot && !!id && !game.buildMode;
       if (t.visible) {
         if (toolId.current !== id) { toolId.current = id; t.userData.id = id; }
@@ -155,7 +155,7 @@ export default function Items() {
     { const m = markRef.current, h = held(); if (m) { m.visible = game.onFoot && !!h && h.kind !== 'tool' && !game.buildMode && !carFitReady();
       if (m.visible) { const d = dropPoint(), dm = DIM[sizeOf(h.kind, h.id)] || DIM[2]; m.position.set(d.x, groundHeight(d.x, d.z) + 0.04, d.z); m.rotation.set(0, d.ry, 0); m.scale.set(dm[0], 1, dm[2]); } } }
     const g = heldRef.current; if (!g) return;
-    g.visible = game.onFoot && !!held() && held().kind !== 'tool' && !carFitReady();   // when it fits the car, it "snaps": the part leaves your hands and its glowing spot on the car is the preview
+    g.visible = game.onFoot && !!held() && held().kind !== 'tool';   // Keep the actual part in hand until the installation commits.
     if (!g.visible) return;
     const fwd = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion), right = new THREE.Vector3(1, 0, 0).applyQuaternion(camera.quaternion);
     if (!FEEL) { g.position.copy(camera.position).addScaledVector(fwd, 0.85).addScaledVector(right, 0.22); g.position.y -= 0.5; g.rotation.set(0, camera.rotation.y, 0); return; }

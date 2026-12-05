@@ -38,14 +38,14 @@ function FitGhost({ build, vehId }) {
   useEffect(() => () => { mats.dispose(); amber.dispose(); }, [mats, amber]);
   useFrame(({ clock }) => { mats.pulse(clock.elapsedTime, game.work?.id === vehId); amber.pulse(clock.elapsedTime + 0.6, true); });
   const { v, mine, dist } = selfOf(vehId);
-  if (!v || dist > 10 || !held()) return null;
+  if (!v || !mine || dist > 10 || game.fitSocket?.vehicle !== vehId) return null;
   const fc = fitCandidate(build, mine ? game.work.zone : undefined); if (!fc) return null;
   const it = fc.it, plan = fc.plan;
   mats.set(plan.ok ? HOLO.ok : HOLO.bad);
   let slotId = null;
   if (it.kind === 'stock' && it.id === 'wheel') {   // a loose wheel goes on the bare hub nearest to you
     const cl = mine ? game.work : null, d = s => { const c = CAJON.mounts[s.wheel].center; return cl ? Math.hypot(c[0] - cl.lx, c[2] - cl.lz) : 0; };
-    slotId = CAJON.slots.filter(s => s.wheel && !isFitted(CAJON, build, s.id)).sort((a, b) => d(a) - d(b))[0]?.id || null;
+    slotId = (mine && game.fitSocket?.slot.id) || CAJON.slots.filter(s => s.wheel && !isFitted(CAJON, build, s.id)).sort((a, b) => d(a) - d(b))[0]?.id || null;
   } else if (it.kind === 'stock' && slotById(CAJON, it.id)) slotId = it.id;
   if (!slotId) return null;
   return <group position={[0, GROUND_Y, 0]}>

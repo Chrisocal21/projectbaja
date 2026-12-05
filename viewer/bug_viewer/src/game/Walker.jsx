@@ -1,3 +1,5 @@
+import { stepFitVisual, finishFitVisual } from './fitVisual.js';
+import { aimedFit } from './aimedFit.js';
 import { FALL } from './fall.js';
 import { useEffect, useRef } from 'react';
 import { WEAR_PARTS, FRESH, serviceJob, SERVICE_VERB, partCost } from '../wear.js';
@@ -109,7 +111,7 @@ function carAction(zone, ap, W) {   // W = the restorable vehicle you stand at (
   { const cp = game.target?.startsWith('car:') ? canPrompt() : null; if (cp) return { ...a, text: cp }; }   // a jerry can in hand at the car: pour it in
   { const rp = recoveryPrompt(); if (rp) return { ...a, text: rp }; }   // a shovel or traction boards in hand: getting a bogged car out (bogDown.js)   // tire gauge or air chuck in hand: the prompt is the tire pressure
   { const fp = finishPrompt(); if (fp) return { ...a, text: fp }; }   // a grinder, spray can, buffer or hose in hand: the prompt is about the panel finish, not taking parts off
-  if (game.aim && toolInHand() && (W || activeType().kind === 'build') && (W ? W.build : game.build)) {
+  if (!game.fitSocket && game.aim && toolInHand() && (W || activeType().kind === 'build') && (W ? W.build : game.build)) {
     const pd = planRemove(game.aim, W ? W.build : game.build, zone), n = pd.name;
     const D = W?.def || DEF, t = pd.ok ? `Hold left click — Take off the ${n}` : pd.openCover ? `Hold left click — Open the ${D.covers[pd.openCover].name} to get at the ${n}` : pd.why;
     if (a.type === 'fit' && (pd.ok || pd.openCover)) {   // the left button could take this part off or bolt on the one from your pack: the scroll wheel picks which (Chris, Nov 29)
@@ -128,7 +130,9 @@ function carAction0(zone, ap, W) {   // ap = the part of the car the crosshair i
   const D = W?.def || DEF, canEnter = !W || W.active;   // D: this vehicle's own definition (the Bug or the El Cajon); you can only sit in the car you drive
   const fc = fitCandidate(b, zone), h = toolInHand() ? null : held(), fcName = fc && (fc.plan.slotName || nameOfItem(fc.it) || 'part').toLowerCase();   // bolt-on upgrades blocked by a lid carry no slotName
   const where = zone === 'driver' || zone === 'passenger' ? '' : '';
-  if (fc?.plan.ok) { const label = `Bolt on the ${fcName}${fc.it.loc === 'pack' ? ' (from pack)' : ''}`; return { type: 'fit', uid: fc.it.uid, label, text: `Hold left click — ${label}` }; }
+  if (h?.kind === 'stock' && fc?.plan.ok && game.fitSocket?.uid !== h.uid) return {type:'none',text:'Aim at the mounting point'};
+  if (game.fitSocket && fc && !fc.plan.ok && !fc.plan.openCover) return { type: 'why', why: fc.plan.why, text: fc.plan.why };
+  if (fc?.plan.ok && (fc.it.kind !== 'stock' || game.fitSocket?.uid === fc.it.uid)) { const label = `Bolt on the ${fcName}${fc.it.loc === 'pack' ? ' (from pack)' : ''}`; return { type: 'fit', uid: fc.it.uid, label, text: `Hold left click — ${label}` }; }
   if (fc?.plan.openCover) return { type: 'cover', id: fc.plan.openCover, text: `Press E — Open the ${D.covers[fc.plan.openCover].name} to fit the ${fcName}` };
   if (h) return { type: 'why', why: fc?.plan.why, text: `${fc?.plan.why || ''}${canEnter ? '  ·  F — put it in the car' : ''}` };
   const cover = D.covers[game.look] ? game.look : ap === 'lid' ? 'engineLid' : ap === 'hood' ? 'hoodPanel' : null;   // anything the crosshair is on that opens: lid, hood, doors, tailgate
@@ -166,6 +170,7 @@ let promptErr = false;
 let wallCache = { src: null, list: [] };
 export default function Walker({ world, sun }) {
   const { camera, gl, scene } = useThree();
+  useEffect(()=>finishFitVisual,[]);
   const boxes=useRef(false), zones=useRef(new Map()), overlay=useRef();
   useEffect(()=>{ overlay.current=pickOverlay(scene); return ()=>overlay.current.dispose(); },[scene]);
   const st = useRef({ x: 0, z: 0, y: 0, yaw: 0, pitch: 0, vx: 0, vz: 0, t: 0, keys: {}, on: false });
@@ -179,6 +184,7 @@ export default function Walker({ world, sun }) {
   }, [camera, gl]);
 
   useFrame((_, rawDt) => {
+    stepFitVisual();
     const s = st.current, dt = Math.min(rawDt, 0.05);
     if (game.paused || game.flyMode) { overlay.current?.update(null,null); return; }
     if (pad.on && game.onFoot && (pad.lookX || pad.lookY)) { const [kx, ky] = lookScale(); s.yaw -= pad.lookX * dt * 2.6 * kx; s.pitch = Math.max(-1.3, Math.min(1.3, s.pitch - pad.lookY * dt * 2.0 * ky)); }   // right stick looks
@@ -223,7 +229,7 @@ export default function Walker({ world, sun }) {
       else s.y += (floor - s.y) * Math.min(1, dt * 16);
       s.t += Math.hypot(s.vx, s.vz) * dt * 2.1;
       const bob = Math.sin(s.t) * 0.028 * Math.min(1, Math.hypot(s.vx, s.vz) / 3);
-      camera.position.set(s.x, s.y + 1.72 + bob, s.z); camera.rotation.set(s.pitch, s.yaw, 0);
+      camera.position.set(s.x, s.y + 1.72 + bob + 0.025*Math.exp(-Math.max(0,performance.now()-(game.fitFeedbackAt ?? -10000))/65), s.z); camera.rotation.set(s.pitch, s.yaw, 0);
       if (camera.fov !== settings().fov) { camera.fov = settings().fov; camera.updateProjectionMatrix(); }
       game.pos.x = s.x; game.pos.z = s.z; game.walkPose = { x: s.x, y: s.y, z: s.z, yaw: s.yaw };
       game.face.x = -Math.sin(s.yaw); game.face.z = -Math.cos(s.yaw);
@@ -334,12 +340,19 @@ export default function Walker({ world, sun }) {
     game.snapAim=!!winner?.action?.startsWith('work:');
     if (foot) best=winner?.action || null;
     const targetVehicle=vehicles.find(v=>'work:'+v.id===best);
-    const wv=pickWork({x:px,z:pz},targetVehicle?[targetVehicle]:vehicles,targetVehicle?PICK_REACH.vehicle:1.5);
+    const wv=pickWork({x:px,z:pz},targetVehicle?[targetVehicle]:vehicles,targetVehicle || held() || game.items.some(it => it.loc === 'pack' && it.kind === 'stock') ? PICK_REACH.vehicle : 1.5);
     game.work=wv?{...wv.v,lx:wv.lx,lz:wv.lz,zone:zoneAt(wv.v.def,wv.lx,wv.lz)}:null;
+    const W = game.work;
+    const cycle = game.fitCycle ||= { offset:0 };
+    const socket = W && (!winner || winner.action === 'work:'+W.id) ?
+      aimedFit(W,eye,look,world.height(W.pose.x,W.pose.z),walls,cycle) : null;
+    if (!socket) { cycle.signature=null; game.cancelledFit=null; }
+    game.fitSocket = socket?.signature !== game.cancelledFit ? socket : null;
+    if (game.fitSocket) { best='active'; game.snapAim=true; }
     if (targetVehicle && game.work || best==='active') {
-      if ((targetVehicle?.id || game.active)==='bug' && !(game.owned.has('car:bug') || game.dev)) best='bug';
+      if ((targetVehicle?.id || game.fitSocket?.vehicle || game.active)==='bug' && !(game.owned.has('car:bug') || game.dev)) best='bug';
       else {
-        const W=targetVehicle?game.work:null;
+        const W=targetVehicle || game.fitSocket ? game.work:null;
         game.carPlan=carAction(W?.zone || cl?.zone,AIM_AP[game.look] || (W ? seatAim(eye,look,W.pose,s.y):null),W);
         best='car:'+game.carPlan.type;
       }
