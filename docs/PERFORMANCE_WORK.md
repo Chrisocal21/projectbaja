@@ -178,8 +178,23 @@ the frame's last render, often a 2-draw extra pass). Budgets (PROPOSAL) are the 
   in the garage): the car's bolts and small brackets. Garage in the car 281 -> 213 shadow draws; screenshots on / off differ only in
   the train and the FPS text; FPS change within the noise. Elsewhere the sun casts no shadows, so nothing changes.
   `window.__shadowTrim.small = false` brings them back.
-- Your own car's ~220 draws, ~25% of the frame's (merge the Classic's static parts by material; the car files are ChatGPT's area,
-  and mid-edit in its Part 2: ask first). The biggest lever left.
+- Your own car (done Dec 5): 220 draws + 144 in the sun's shadow, every frame, a quarter of the frame's, because every part is its
+  own mesh with its own copy of its material (so each panel can be painted, chipped and worn on its own). `game/carBake.js`: while
+  you are in the car, the parts that don't move and look the same (colour, finish, wear, same car's wear pattern) are merged into one
+  mesh per look, drawn with one of their own materials; the parts stay where they are on a layer nothing draws (31). A change to a
+  part (a chip, paint, a part off or on, a lid opened) puts them back within 0.25 s and they merge again once still for 0.5 s;
+  moving parts (wheels, suspension, steering wheel) are found by watching and left out; see-through ones (windows) are left as they
+  are. Getting out puts them back at once (picking on foot needs the real parts). Built a few ms a frame (worst 3.6 ms, ~7 ms in
+  all for 146 parts into 24 meshes) and kept, so getting back in reuses it; the check is ~0.9 ms four times a second.
+  Results: the car 220 + 144 shadow -> 102 + 78 draws; whole frame garage ~730 -> ~570, paddock ~1,100 -> 917, desert 643 -> 459.
+  FPS parked, alternating off / on four times: garage 40.1 -> 45.0, paddock 35.8 -> 39.0, desert 58.0 -> 61.4; driving noisier
+  (terrain streaming) but never lower (garage 31 -> 36, paddock 32 -> 41, desert 42 -> 43). Screenshots off / on (chase and cab by
+  day, night, the garage road): no pixel of the car differs; the only differences are grass and terrain shimmer, as many as between
+  two shots with it off. `window.__carBake.on = false` switches it off for checking.
+- Left on the car after that (PROPOSAL): the suspension's 35 draws (pieces share one material but move every frame: instancing
+  would make them a few); the five windows draw twice each (see-through, two-sided).
+- Getting in and out of the car (measured Dec 5, not looked into): 0.5-1 s of long tasks each time (300 ms worst), the first time
+  in a session ~2.5 s. Not the merge (the same with it off).
 - The surface slope's three graded heights (measured Dec 5, parked): the wheels already look their ground up only every 0.4 m, so in
   the car's physics the whole surface lookup is ~1% of the CPU. The slope's three heights cost more in terrain tile building (~5% of
   the CPU while tiles stream: every vertex's colour asks for the surface), but that is held to 4 ms a frame anyway; making it cheaper

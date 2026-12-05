@@ -230,6 +230,14 @@ sits by the ghost; Ctrl+Z undoes the last placement (the Build Sandbox `buildlab
   **Lights rule (Dec 5):** never add or remove a light while the game runs (`{power && <pointLight />}`), and never change a light's
   `castShadow` at run time: either one changes every material's shader, and rebuilding them all froze the game for 5-20 s. Keep the
   light mounted and set its `intensity` to 0 when it is off (see `GarageWing.jsx`, the headlights in `DriveWorld.jsx`).
+  **Your car while you drive it (Dec 5, `game/carBake.js`, Chris OK'd touching the car files for it):** while you are in the car, its
+  parts that don't move and look the same are drawn as one merged mesh per look (220 -> 102 draws); the real parts stay in place on
+  layer 31, which nothing draws. Getting out puts them back at once, so picking, fitting and painting on foot see the real parts. You
+  don't need to do anything for it: a change to a part (colour, finish, wear, shown or hidden, moved, added, removed) is noticed within
+  a quarter second and the parts go back until things are still again. Three things to know: don't use layer 31; a part that animates
+  (spins, swings, blinks) is left out on its own once it is seen to; and `weather.js` now records which car a material's wear pattern
+  is glued to (`userData.wearRoot`), so keep that line if you change `applyWeathering`. `window.__carBake.on = false` switches it off
+  for checking. Test in the `test` list.
 - **Physics, all of it** (Chris: it is Claude's job): `rigid.js`, `suspension.js`, `drivetrain.js`, `vehiclePhysics.js`, `handling*.js`,
   `bogDown.js`, `wear.js`, `wheelGround.js`, `wheelSpin.js`, `DriveWorld.jsx`, `game/gamepad.js`, `vehicle/`.
 

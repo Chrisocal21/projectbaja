@@ -38,6 +38,7 @@ import { clockHour, SUN_FOLLOW } from './game/clock.js';
 import { propObstacles } from './game/home.js';
 import { obstaclesNear } from './game/obstacleGrid.js';
 import { createWarmup } from './game/shaderWarmup.js';
+import { createCarBake } from './game/carBake.js';
 import { TRUNKS } from './worlds/biomes/trunks.js';
 import { vehicleType, standingVehicles } from './game/fleet.js';
 import TruckModel, { MeshyTruck } from './Truck.jsx';
@@ -555,7 +556,7 @@ function Vehicle({ children, hud, dims, race, sun }) {
       } }
   });
 
-  return <><primitive object={dustFx.points} /><primitive object={rutFx.mesh} /><group ref={group}>{children}<Headlights dims={dims} /><Cargo />{world.id === 'county' && <VehicleCargo veh={game.active} host={PLACEMENT} />}</group></>;
+  return <><primitive object={dustFx.points} /><primitive object={rutFx.mesh} /><group ref={group}>{children}<Headlights dims={dims} /><CarBake root={group} /><Cargo />{world.id === 'county' && <VehicleCargo veh={game.active} host={PLACEMENT} />}</group></>;
 }
 const WATER_C = new THREE.Color('#d6ecf7'), DUST_R = new THREE.Color(), DUST_C = new THREE.Color(), DUST_W = new THREE.Color('#ffffff'), DUST_P = new THREE.Vector3();
 
@@ -609,6 +610,14 @@ const WorldCtx = createContext(OPEN_WORLD);
 function ShaderWarmup() {
   const { gl, scene, camera } = useThree(), step = useMemo(() => createWarmup(), []);
   useFrame((_, dt) => { step(gl, scene, camera, dt); });
+  return null;
+}
+
+/** while you are in the car its parts that don't move are drawn merged by look (game/carBake.js); out of it, as they are */
+function CarBake({ root }) {
+  const step = useMemo(() => createCarBake(), []);
+  useEffect(() => () => step.dispose(), [step]);
+  useFrame((_, dt) => { step(root.current, !game.onFoot, dt); });
   return null;
 }
 

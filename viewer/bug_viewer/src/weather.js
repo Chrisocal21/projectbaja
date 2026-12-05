@@ -101,6 +101,7 @@ const BODY = {
 export function applyWeathering(mat, kind, mesh, root) {
   if (!kind || mat.userData.weathered === kind) return;
   mat.userData.weathered = kind;
+  mat.userData.wearRoot = root.uuid;   // which car the pattern is glued to (game/carBake.js merges only parts of the same one)
   // positions are taken relative to the car's own root, so the pattern stays glued to the car as it moves, and height means height above the ground
   const rootInv = new THREE.Matrix4();
   const prev = mesh.onBeforeRender;
