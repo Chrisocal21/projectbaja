@@ -85,7 +85,7 @@ profile. Headless Chromium with the GPU on Chris's machine, 1280x720, 11 am. Com
 | 1. Sectors in a ring, never blocking | Yes. 300 m terrain tiles in a ring out to the fog (4.5 km by day), built in 4 ms slices (11 ms when the ground near you is missing), dropped past 5.6 km. Roads: a ribbon per piece, rebuilt near you. Scenery fields re-placed in batches as you move. |
 | 2. Detail levels + a merged far level | Terrain: fine tiles (120 segments) within 430 m, coarse (24 / 12) beyond, plus `TerrainBackdrop`, a 4.8 km stand-in sheet under everything (the "SLOD"). Roads: coarse past 380 m. Objects: mostly one level only. |
 | 3. Swap distance by size | **Was missing** (one 650 m `DETAIL_RADIUS` for signs, poles and sites, and nothing at all for Walt's, Dusty's or El Centro). **S1 adds it for everything** (below). |
-| 4. Look further ahead at speed | Not yet: the ring is centred on you. |
+| 4. Look further ahead at speed | **Was missing** (the ring was centred on you). **S3 adds it** for terrain tiles (below). |
 | 5. Parent stays until children load | Yes for terrain (coarse tile stays until the fine one is built; backdrop under all), and for scenery (old instances stay until the new field is ready). |
 | 6. Population ring | Not needed yet (no traffic or pedestrians; birds and the train are tiny). |
 | 7. Budgets | Readouts only (`?perf`, FPS counter). No budget the game enforces. |
@@ -116,10 +116,23 @@ each judged by one copy at its nearest edge; Scrub, the road furniture and the r
 `gl.render` time at the paddock 27 -> 17 ms, farm valley 24 -> 18 ms. Screenshots before and after at every spot look the same.
 (El Centro's frame is set by the CPU road lookup, so its number moves more from run to run; open desert was within run-to-run noise.)
 
+**S2, the road lookups (done Dec 5):** a second, fine grid (25 m cells) of paved segments only for the short questions (paved here?
+in the lanes? a higher road?), and blocks of 8 segments with a box round each for the wide ones (`near`, `nearAll`, reach 130 m). The
+rail crossing search (F2) tested every road segment against every track segment: 2.5 s on the first ground lookup; now a grid. Node
+bench (`scratchpad/bench/ground2.mjs`, 80,000 points; fingerprint of every height, surface, paved and lanes answer and the rail
+crossings identical before and after): `height` 8.0 -> 7.2 us, `surface` 44 -> 24 us, paved lookups 35 -> 3.9 us, first ground lookup
+2.6 s -> 0.17 s. In the game (after S1): El Centro 28 -> 32 fps, open desert 39 -> 46, west hill climb 35 -> 40, farm valley 28 -> 31,
+paddock 34 (same), garage 40 -> 42; **the worst frame on first arriving went from 20.6 s to 56 ms.**
+
+**S3, look ahead at speed (done Dec 5):** the terrain streamer keeps a smoothed velocity (a teleport resets it) and builds tiles outward
+from where you will be in 5 s (at most 500 m ahead); fine tiles are built when near you or that point; a queued fine tile you have
+already passed is dropped. Standing still it is as before. Flying the Nov 29 route (8.4 km, 3 m up) at 45 m/s (100 mph): coarse
+ground under you 10.7% -> 0% of frames; 200 m ahead 26.7% -> 7.9%; frame times the same (43 / 42 fps, median 20.9 ms both).
+
 **Next (PROPOSAL, in order):**
-- S2: the road lookup. `pavedSurfaceAt` and the other short-reach lookups walk every 4 m segment within 130 m of a 100 m cell;
-  give them their own fine grid (same answers, checked on sample points like Nov 29). Find who calls `nearAll` every frame while you stand still.
-- S3: look ahead at speed: queue the terrain tiles (and the fine tile) along your direction of travel first, further ahead the faster you go.
+- Who still calls `nearAll` while you stand still in town: the car's physics (every wheel, every substep, about 14% of the CPU in
+  El Centro) and terrain tiles still building. A per-wheel cache of the road neighbours (they change only when the wheel moves metres)
+  would cut it; must give the same heights.
 - S4: a draw budget: the `?perf` readout shows draws and triangles by system, so new content can be checked against a budget.
 - Later: your own car's ~200 draws (merge the Classic's static parts by material; the car files are ChatGPT's area, ask first);
   impostors for far trees if tree triangles show up next.
