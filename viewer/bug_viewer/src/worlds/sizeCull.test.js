@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import { tooSmall, farLimit, installSizeCull, setCullCamera } from './sizeCull.js';
+import { tooSmall, farLimit, installSizeCull, setCullCamera, setGlowFar } from './sizeCull.js';
 
 const K = 360 / Math.tan(Math.PI / 6);   // 720 px tall, 60 degree field of view
 
@@ -22,6 +22,7 @@ test('three culls a small far mesh, keeps a near one, a big one, a glowing one a
   assert.ok(!frustum.intersectsObject(at(200, 0.1)));
   assert.ok(frustum.intersectsObject(at(2000, 8)));
   assert.ok(frustum.intersectsObject(at(200, 0.1, new THREE.MeshStandardMaterial({ emissive: '#ff2a1a', emissiveIntensity: 2 }))));
+  setGlowFar(false); assert.ok(!frustum.intersectsObject(at(200, 0.1, new THREE.MeshStandardMaterial({ emissive: '#ff2a1a', emissiveIntensity: 2 })))); setGlowFar(true);   // by day a lamp is judged by its size
   const kf = at(200, 0.1); kf.userData.keepFar = true; assert.ok(frustum.intersectsObject(kf));
   const scaled = at(200, 0.1); scaled.scale.setScalar(20); scaled.updateMatrixWorld(); assert.ok(frustum.intersectsObject(scaled));   // scale counts
   assert.ok(!frustum.intersectsObject(at(-50, 0.5)));   // behind the camera: three's own test still decides

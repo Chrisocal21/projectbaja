@@ -154,7 +154,11 @@ the frame's last render, often a 2-draw extra pass). Budgets (PROPOSAL) are the 
 | paddock | cars 221; **home 185 draws from 2.5 km away**; racing 127; plants 1.32M tris |
 
 **Next (PROPOSAL, in order):**
-- Home draws from far off (343 at the farm valley, 185 at the paddock): find what in `Home` / `Sites` / `WaltsYard` still draws there.
+- Glowing things by day (done Dec 5): the size cull kept anything with an emissive colour however small, day or night; now only once
+  it gets dark (`setGlowFar`, set by the sky). Paddock 842 -> 790 draws by day, farm valley home 343 -> 319.
+- Home draws from far off (319 at the farm valley, 153 at the paddock): Walt's garage and yard are dozens of separate box meshes,
+  each still a few pixels at 750 m, so the size rule rightly keeps them. The fix is the reference's parent/child swap (HLOD): past
+  ~300 m, one merged stand-in for the whole place. PROPOSAL; touches the garage scene (`worlds/Home.jsx`), check with ChatGPT's Part 3.
 - The garage's 668 shadow draws (lamp shadows, six faces each?): fewer shadow-casting lamps or a shorter shadow reach.
 - Your own car's ~220 draws (merge the Classic's static parts by material; the car files are ChatGPT's area, ask first).
 - Plants: 1.3M triangles at the paddock and hill climb: impostors or fewer triangles for far trees.

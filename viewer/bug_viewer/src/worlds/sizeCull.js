@@ -3,14 +3,18 @@
 // only past the fog. It is one extra test in three.js's own culling (Frustum.intersectsObject, used by the main pass and the shadow
 // pass), so the game's own show / hide logic is never touched and moving things (cars, the train, what you carry) are judged where they
 // are this frame. Off by default; the real map switches it on and tells it where the camera is every frame (<SizeCull />).
-// Exempt: anything glowing (lamps, signals, lit windows; a light at night is seen from far off) and objects marked userData.keepFar.
+// Exempt: anything glowing (lamps, signals, lit windows; a light at night is seen from far off) while it is dark (setGlowFar: the sky
+// switches it off by day, when a lamp is no easier to see than anything else), and objects marked userData.keepFar.
 // Instanced meshes are judged by the sphere round all their copies, so a scattered set is never dropped by this, unless it says how big
 // one copy is (userData.itemR): then it goes once one copy at its nearest edge would be too small. chunkBy() splits a map-wide set into
 // squares so each can go on its own.
 import * as THREE from 'three';
 
 export const MIN_PX = 1;   // radius on screen, pixels (PROPOSAL: raise for more frame rate, lower if things pop in)
-const cam = { on: false, x: 0, y: 0, z: 0, k: 0 };   // k = pixels per (radius / distance)
+const cam = { on: false, x: 0, y: 0, z: 0, k: 0, glowFar: true };   // k = pixels per (radius / distance)
+
+/** keep glowing things however far off (true: night, and any world without a day / night sky) or judge them like the rest (day) */
+export function setGlowFar(on) { cam.glowFar = !!on; }
 
 /** is a sphere of radius r, d2 = squared distance from the camera, smaller than minPx on screen? k = (screen height / 2) / tan(fov / 2) */
 export const tooSmall = (r, d2, k, minPx = MIN_PX) => r * k < minPx * Math.sqrt(d2);
@@ -34,7 +38,7 @@ export function installSizeCull() {
     const d2 = x * x + y * y + z * z, item = object.userData.itemR;
     if (item) { const edge = Math.max(0, Math.sqrt(d2) - s.radius * sc); if (!tooSmall(item, edge * edge, cam.k)) return true; }   // a set of copies: one copy, at the set's nearest edge
     else if (!tooSmall(s.radius * sc, d2, cam.k)) return true;
-    return glows(object.material);
+    return cam.glowFar && glows(object.material);
   };
 }
 
