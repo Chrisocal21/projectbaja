@@ -1198,17 +1198,15 @@ export default function CountyScene() {
   useEffect(() => { camera.far = 5200; camera.updateProjectionMatrix(); }, [camera]);
   return <>
     {/* sky, fog, sun and the day/night cycle are DriveWorld.jsx's DayNightSky, so the drive and on-foot cameras share one clock */}
+    {/* each group is one system in the ?perf draw budget (game/drawBudget.js, streaming S4) */}
+    <group userData={{ budget: 'ground' }}>
     {REAL ? <><TerrainBackdrop /><StreamTerrain /><WaterSheet bit={1} y={SEA_Y} color="#2f7fa0" /><WaterSheet bit={2} y={border().lakeY} color="#4f8f9a" /></> : <Terrain />}
+    </group>
+    <group userData={{ budget: 'roads' }}>
     {ROADS.map((r, i) => { const look = ROAD_LOOK[r.kind], dirt = r.kind === 'dirt' || r.kind === 'gravel'; return <GRibbon key={'r' + i} path={r.path} half={ROAD_HALF[r.kind]} heightFn={height} {...look} {...(REAL && dirt ? { material: dirtMat(r.kind), colorAt: roadSoil } : {})} hide={dirt ? p => pavedRoadAt(p.x, p.z, ROAD_HALF[r.kind] + 1) : null} lift={0.014 + (r.kind === 'highway' ? 0.004 : 0)} />; })}
     {REAL && <HighwayRibbons connections={roadConnections} />}
     {REAL && <JunctionMouths />}
     {roadConnections && <HighwayJunctionSurfaces connections={roadConnections} />}
-    {REAL && <HighwayFurniture />}
-    {REAL && <RoadsidePlaces />}
-    {REAL && <GasBrandSigns />}
-    {REAL && <ShopSigns />}
-    {REAL && <StreetLights />}
-    {REAL && <RoadsideWrecks />}
     {REAL && <RoadsideDriveways />}
     {propertyDrives.map((d,i) => <GRibbon key={"access"+i} path={d.path} half={d.core} heightFn={height} makeTexture={d.material === "dirt" ? dirtTex : rampTex} tile={18} feather lift={0.012} segs={4} />)}
     {TRAILS.map((t, i) => <GRibbon key={'t' + i} path={t.path} half={2.8} tile={22} makeTexture={looseTex} feather detail={{ grain: 0.5, bump: 1, macro: 0.15 }} lift={0.014} segs={4} heightFn={height} hide={p => pavedRoadAt(p.x, p.z, 4)} {...(REAL ? { material: dirtMat('dirt'), colorAt: roadSoil } : {})} />)}
@@ -1216,6 +1214,14 @@ export default function CountyScene() {
     <GRibbon path={pitLane} half={4.6} tile={9.2} makeTexture={pitTex} detail={{ grain: 0.2, bump: 0.3, macro: 0.08 }} step={1} lift={0.012} segs={2} heightFn={height} />
     <GRibbon path={dirtStrip} half={4.6} tile={25} makeTexture={dirtTex} feather detail={{ grain: 0.4, bump: 0.7, macro: 0.15 }} lift={0.012} segs={4} heightFn={height} hide={p => pavedRoadAt(p.x, p.z, 6)} />
     <GRibbon path={offroad} half={5} tile={25} makeTexture={looseTex} feather detail={{ grain: 0.45, bump: 0.85, macro: 0.15 }} lift={0.012} segs={4} heightFn={height} hide={p => { const f = p.s / offroad.total; return (f > 0.715 && f < 0.825) || (f > 0.875 && f < 0.965) || pavedRoadAt(p.x, p.z, 6); }} />
+    </group>
+    <group userData={{ budget: 'roadside' }}>
+    {REAL && <HighwayFurniture />}
+    {REAL && <RoadsidePlaces />}
+    {REAL && <GasBrandSigns />}
+    {REAL && <ShopSigns />}
+    {REAL && <StreetLights />}
+    {REAL && <RoadsideWrecks />}
     <Poles />
     {REAL && <RegionalUtilityPoles />}
     {REAL && <RegionalPlaceSigns />}
@@ -1223,25 +1229,33 @@ export default function CountyScene() {
     {REAL && <RegionalCurveWarnings />}
     {REAL && <RegionalRanchFences />}
     {SIGNS.map(([x, z, ry, lines], i) => <RoadSign key={i} x={x} z={z} ry={ry} lines={lines} />)}
+    {REAL && <TrailSigns />}
+    </group>
+    <group userData={{ budget: 'plants' }}>
     <Scrub />
     {!REAL && <BiomeScene />}
-    <BoundaryWall />
     <React.Suspense fallback={null}><Flora /></React.Suspense>
     {REAL && <WildScenery />}
     <React.Suspense fallback={null}><Desert /></React.Suspense>
     {REAL && <React.Suspense fallback={null}><RealScenery heightAt={height} surfaceAt={surface} regionAt={border().regionAt} roadAt={(x, z) => highways().near(x, z)} avoid={(x, z) => onCore(x, z) || isRoad(x, z) || highways().isNear(x, z, 14) || onFarmland(x, z) || inTown(x, z, 4)} /></React.Suspense>}
     {REAL && <ValleyTrees />}
-    {REAL && <WaltsYard />}
+    {!REAL && <Mesas d0={3500} dr={700} sc={4} n={30} />}
+    </group>
+    <group userData={{ budget: 'farms' }}>
     {REAL && <FarmGroundUpdater />}
     <LandClaims />
     <BuildSites />
-    {REAL && <TrailSigns />}
     {REAL && <React.Suspense fallback={null}><FarmScenery /></React.Suspense>}
-    {REAL && <Birds />}
-    {REAL && <Rail />}
-    {REAL && <Train />}
+    </group>
+    <group userData={{ budget: 'town' }}>
     {REAL && <ElCentro />}
     {TOWN.map((b, i) => <Storefront key={i} b={b} />)}
+    </group>
+    <group userData={{ budget: 'rail' }}>
+    {REAL && <Rail />}
+    {REAL && <Train />}
+    </group>
+    <group userData={{ budget: 'racing' }}>
     <Proving />
     <Rallycross />
     <MXCompound />
@@ -1251,10 +1265,17 @@ export default function CountyScene() {
     {MAP_STAGES.map(L => <HillClimb key={L.id} L={L} title="RALLY STAGE" />)}
     {REAL && <StompSigns />}
     <Paddock />
+    </group>
+    <group userData={{ budget: 'home' }}>
+    {REAL && <WaltsYard />}
     <Sites />
     <Home />
     <ShopWorkEffects />
-    {!REAL && <Mesas d0={3500} dr={700} sc={4} n={30} />}
+    </group>
+    <group userData={{ budget: 'wildlife' }}>
+    <BoundaryWall />
+    {REAL && <Birds />}
+    </group>
   </>;
 }
 void toWorld;

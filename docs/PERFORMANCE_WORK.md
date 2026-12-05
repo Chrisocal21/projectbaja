@@ -138,7 +138,24 @@ was tried and measured no better, so it was left out. In the game (same run cond
 farm valley 26.4 -> 35.6, garage 37.6 -> 43.1, west hill climb 36.8 -> 41.8, paddock 30.3 -> 33.5, open desert 44.0 -> 47.4; `nearAll`
 in El Centro 16% -> 5.5% of the CPU.
 
+**S4, the draw budget (done Dec 5):** each big system's root group carries `userData.budget` (County.jsx: ground, roads, roadside,
+plants, farms, town, rail, racing, home, wildlife; DriveWorld.jsx: cars, items, sky). With `?perf` the counter counts one frame a second
+by system (`game/drawBudget.js` wraps `gl.renderBufferDirect` for that frame and reads what each draw adds to three's counters),
+main pass and shadow pass apart, and marks anything over its budget. The "Draw" line now shows the whole frame (it used to show only
+the frame's last render, often a 2-draw extra pass). Budgets (PROPOSAL) are the worst of six spots plus about 20%. What it shows:
+
+| spot | biggest systems (draws + shadow draws, triangles) |
+|---|---|
+| garage | home 59 + 668 shadow; cars 220 + 212 shadow; plants 1.2M tris |
+| El Centro | cars 220 + 212 shadow; town 602k tris; plants 415k tris |
+| farm valley | **home 343 draws from 750 m away**; cars 220; plants 901k tris |
+| open desert | cars 220; plants 995k tris |
+| west hill climb | cars 221; plants 102 draws, 1.28M tris |
+| paddock | cars 221; **home 185 draws from 2.5 km away**; racing 127; plants 1.32M tris |
+
 **Next (PROPOSAL, in order):**
-- S4: a draw budget: the `?perf` readout shows draws and triangles by system, so new content can be checked against a budget.
-- Later: your own car's ~200 draws (merge the Classic's static parts by material; the car files are ChatGPT's area, ask first);
-  impostors for far trees if tree triangles show up next; the surface slope's three graded heights per wheel.
+- Home draws from far off (343 at the farm valley, 185 at the paddock): find what in `Home` / `Sites` / `WaltsYard` still draws there.
+- The garage's 668 shadow draws (lamp shadows, six faces each?): fewer shadow-casting lamps or a shorter shadow reach.
+- Your own car's ~220 draws (merge the Classic's static parts by material; the car files are ChatGPT's area, ask first).
+- Plants: 1.3M triangles at the paddock and hill climb: impostors or fewer triangles for far trees.
+- The surface slope's three graded heights per wheel.

@@ -4,6 +4,7 @@ import { game } from './store.js';
 import { takePerfMetrics } from './perfMetrics.js';
 import { unproject } from './region.js';
 import { border } from '../worlds/border.js';
+import { countFrame, budgetRows, budgetLines, frameTotal } from './drawBudget.js';
 
 const detailed = typeof location !== 'undefined' && /[?&]perf(?:[=&]|$)/.test(location.search);
 
@@ -26,7 +27,7 @@ function roomFor(el) {
  *   slow frame     Chrome's report of which script held a frame up (when the browser offers it)
  *   pos            where you are: map x / z (metres), the ground height there, your heading, and latitude / longitude on the real map
  *                  (so a screenshot says exactly where it was taken)
- * ?perf adds renderer statistics and the slowest streaming jobs.
+ * ?perf adds renderer statistics, the slowest streaming jobs and the draw budget: one frame a second counted by system (game/drawBudget.js).
  */
 /** 'pos x 1840 z -1580  ground 38.7 m  hdg 090  32.71234 N 115.40321 W' */
 export function posLine(p, camera) {
@@ -41,8 +42,9 @@ export function posLine(p, camera) {
 }
 
 export default function PerfHud() {
-  const { gl, scene, camera } = useThree(), node = useRef(null), samples = useRef([]), elapsed = useRef(0), loaf = useRef(null), last = useRef('');
+  const { gl, scene, camera } = useThree(), node = useRef(null), samples = useRef([]), elapsed = useRef(0), loaf = useRef(null), last = useRef(''), cap = useRef(null), budget = useRef([]);
   useEffect(() => { window.__perfScene = { gl, scene }; }, [gl, scene]);   // test hook: scene breakdown
+  useEffect(() => () => { cap.current?.(); cap.current = null; }, []);   // never leave the renderer wrapped
   useEffect(() => {
     try {
       const o = new PerformanceObserver(list => {
@@ -63,6 +65,7 @@ export default function PerfHud() {
   }, []);
   useFrame((_, dt) => {
     if (!node.current) return;
+    if (cap.current) { budget.current = budgetRows(cap.current()); cap.current = null; window.__drawBudget = budget.current; }   // last frame's draws by system
     const visible = detailed || game.settings?.showFps !== false;
     node.current.style.display = visible ? '' : 'none';
     if (!visible) { samples.current = []; elapsed.current = 0; roomFor(null); return; }
@@ -85,8 +88,11 @@ export default function PerfHud() {
     if (last.current) lines.push(last.current);
     if (lo) lines.push(`slow frame ${lo.ms.toFixed(0)} ms in: ${lo.who}`);
     if (detailed) {
-      lines.push(`Draw ${gl.info.render.calls}  tris ${Math.round(gl.info.render.triangles / 1000)}k  geom ${gl.info.memory.geometries}  tex ${gl.info.memory.textures}`);
+      const ft = frameTotal(budget.current);   // every render of the frame (gl.info only holds the last one, often a small extra pass)
+      lines.push(`Draw ${ft.draws} (+${ft.shadowDraws} shadow)  tris ${Math.round(ft.tris / 1000)}k  geom ${gl.info.memory.geometries}  tex ${gl.info.memory.textures}`);
       for (const [name, m] of takePerfMetrics().slice(0, 5)) lines.push(`${name}: ${m.count}x max ${m.max.toFixed(1)} ms`);
+      if (budget.current.length) lines.push('draws by system (+ shadow), triangles:', ...budgetLines(budget.current));
+      cap.current = countFrame(gl);   // count the frame about to be drawn
     }
     node.current.textContent = lines.join('\n');
     roomFor(node.current);

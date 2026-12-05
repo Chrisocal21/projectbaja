@@ -609,7 +609,7 @@ export default function DriveWorld({ children, hud, dims = DEFAULT_DIMS, worldId
   const race = useRef(newRace());
   const sun = useRef();
   return <WorldCtx.Provider value={world}>
-    {world.id === 'county' || world.id === 'border' ? <DayNightSky sun={sun} /> : <>
+    {world.id === 'county' || world.id === 'border' ? <group userData={{ budget: 'sky' }}><DayNightSky sun={sun} /></group> : <>
       {world.id === 'open' && <><color attach="background" args={['#cfd9e0']} /><fog attach="fog" args={['#cfd9e0', 80, 380]} /></>}
       <ambientLight intensity={0.9} />
       <hemisphereLight args={['#dfeaff', '#8a6e45', 1.1]} />
@@ -618,12 +618,18 @@ export default function DriveWorld({ children, hud, dims = DEFAULT_DIMS, worldId
         shadow-camera-near={1} shadow-camera-far={120} shadow-normalBias={0.025} />
     </>}
     {world.id === 'open' ? <><Terrain />{SHOW_SCENERY && <Scenery />}<Gates race={race} /></> : world.id === 'county' ? <CountyScene /> : world.id === 'border' ? <BorderScene /> : <TestCenterScene />}
-    <GameObjects kind={world.id} height={world.height} bodyId={bodyId} />
-    <Vehicle key={vehKey} hud={hud} dims={dims} race={race} sun={sun}>{children}</Vehicle>
-    {world.id === 'county' && <Walker world={world} sun={sun} />}
-    {world.id === 'county' && CO.raceCourses().length > 0 && <RaceMarkers />}
-    {world.id === 'county' && <Items />}{world.id === 'county' && <DeliveryTruck />}
-    {world.id === 'county' && <Fleet />}
+    {/* systems for the ?perf draw budget (game/drawBudget.js): the world's own are tagged in its scene */}
+    <group userData={{ budget: 'cars' }}>
+      <Vehicle key={vehKey} hud={hud} dims={dims} race={race} sun={sun}>{children}</Vehicle>
+      {world.id === 'county' && <DeliveryTruck />}
+      {world.id === 'county' && <Fleet />}
+    </group>
+    <group userData={{ budget: 'items' }}>
+      <GameObjects kind={world.id} height={world.height} bodyId={bodyId} />
+      {world.id === 'county' && <Walker world={world} sun={sun} />}
+      {world.id === 'county' && CO.raceCourses().length > 0 && <RaceMarkers />}
+      {world.id === 'county' && <Items />}
+    </group>
     <PerfHud />
     <TelemetryHud />
     <Governor />
