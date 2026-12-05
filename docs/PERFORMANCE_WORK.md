@@ -193,8 +193,12 @@ the frame's last render, often a 2-draw extra pass). Budgets (PROPOSAL) are the 
   two shots with it off. `window.__carBake.on = false` switches it off for checking.
 - Left on the car after that (PROPOSAL): the suspension's 35 draws (pieces share one material but move every frame: instancing
   would make them a few); the five windows draw twice each (see-through, two-sided).
-- Getting in and out of the car (measured Dec 5, not looked into): 0.5-1 s of long tasks each time (300 ms worst), the first time
-  in a session ~2.5 s. Not the merge (the same with it off).
+- Getting in and out of the car (profiled Dec 5, nothing to fix): the "0.5-1 s each time, 2.5 s the first time" first noted here
+  came from the test setting `game.onFoot` directly (no walker placed beside the car) on the dev server. With the real E key on the
+  built game at the garage: the first get-out of a session has one ~100 ms frame (React putting the on-foot pieces up the first
+  time), later ones a single ~55 ms frame, getting in one ~75 ms frame or none; the garage has ~55 ms frames without either.
+- On foot, the walker's per-frame look for stations and pumps to offer (`game/Walker.jsx`, the `area(...)` loop over TARGETS and
+  `stationsNear`) is ~4% of the CPU (dev server, 3 s profile at the garage). PROPOSAL: re-check it only after moving ~1 m.
 - The surface slope's three graded heights (measured Dec 5, parked): the wheels already look their ground up only every 0.4 m, so in
   the car's physics the whole surface lookup is ~1% of the CPU. The slope's three heights cost more in terrain tile building (~5% of
   the CPU while tiles stream: every vertex's colour asks for the surface), but that is held to 4 ms a frame anyway; making it cheaper
