@@ -12,6 +12,7 @@ from mathutils.bvhtree import BVHTree
 # World coordinates in the game: +X left, +Y up, +Z forward.
 SPECS = {
     # left X, right X, front Z, rear Z, tire radius, cut half-width
+    'OldPickup': (.867, -.867, 1.772, -1.186, .382, .145),
     'BlueRustPickup': (.887, -.887, 1.881, -1.367, .392, .155),
     'BlueTwoTone': (.913, -.928, 1.866, -1.329, .430, .204),
     'BrownRustPickup': (.918, -.915, 1.643, -1.506, .402, .183),
@@ -123,7 +124,7 @@ def main(source, output):
     body.data.transform(world)
     body.matrix_world = Matrix.Identity(4)
 
-    model = source.stem.removeprefix('VEH_M_')
+    model = source.stem.removeprefix('VEH_').removeprefix('M_')
     left, right, front, rear, radius, half_width = SPECS[model]
     fit = {}
     for axle, z in [('F',front),('R',rear)]:

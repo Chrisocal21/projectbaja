@@ -8,11 +8,12 @@ import { OBSTACLES as SITE_OBSTACLES } from '../worlds/siteData.js';
 import { STALLS } from '../worlds/lot.js';
 import { clearSpot } from './clearSpot.js';
 import { propObstacles } from './home.js';
-import { standingVehicles } from './fleet.js';
+import { adminVehicleGroups } from './vehicleTypes.js';
+import { tankOf } from '../rules/fuel.js';
 import { defOf } from './projects.js';
 import { teleportPlaces } from './whereAmI.js';
 import { FRESH, summary, clues, wearNote } from '../wear.js';
-import { game, useGame, save, say, addCash, catalogFor, nameOf } from './store.js';
+import { game, useGame, save, say, addCash, catalogFor, nameOf, interact, priceOf } from './store.js';
 import { SECTIONS, sectionOfSlot } from '../build.js';
 import { cajonCatalog } from './cajonParts.js';
 import { GARAGE_SUPPLIES, itemOf } from './garageSupplies.js';
@@ -23,10 +24,9 @@ import { adminAddProp, BUILD_ITEMS } from './home.js';
 import { JUNK, MEMENTOS, TOOLS } from './items.js';
 import { addProject, nextProjectUid } from './projects.js';
 import { shellBuild } from './cajonParts.js';
-import { VEHICLE_TYPES, switchTo, owned } from './fleet.js';
+import { VEHICLE_TYPES, switchTo, owned, standingVehicles } from './fleet.js';
 import { bodies, defaultBuild, normalize } from '../build.js';
 import { BUG } from '../rules/vehicles.js';
-import { priceOf } from './store.js';
 
 /**
  * Admin (test tool, on the phone). Home = one big tile per vehicle (Bug, Baja Bug, truck, El Cajon) and per tool (items, props, teleport, races, cheats, search).
@@ -50,7 +50,7 @@ const TILES = [
   ['cajon', 'El Cajon', 'Dusty\'s coupe-utility project'],
   ['items', 'Items & tools', 'Junk, tools, supplies, scrap'],
   ['props', 'Props', 'Garage and yard pieces'],
-  ['teleport', 'Teleport', 'Cities, towns, spots; bring a vehicle'],
+  ['teleport', 'Bring a vehicle', 'Drive here or choose where to go'],
   ['races', 'Races', 'Courses: go to start or finish'],
   ['cheats', 'Cash · time · wear', 'Money, time of day, tires, diff, features'],
   ['search', 'Search everything', 'Every part, item, vehicle and prop'],
@@ -123,16 +123,59 @@ export default function AdminApp({ onBack }) {
   const everything = [...partRows, ...wheelRows, ...rimRows, ...cajonRows, ...vehicleRows, ...shellRows, ...itemRows, ...propRows];
   const filtered = list => { const t = q.trim().toLowerCase(); return t ? list.filter(r => (r.label + ' ' + r.id + ' ' + (r.info || '')).toLowerCase().includes(t)) : list; };
   const go = (p, label) => { game.teleportTo = { x: p.x, z: p.z, h: p.h || 0 }; setLast(`Going to ${label}. Close the phone.`); };   // (Walker / the vehicle pick this up next frame)
-  /** teleport to a place and, if a vehicle is picked, bring it along: the one you drive jumps with you, any other is added to your vehicles (if needed), parked there and entered */
-  const goTo = p => {
-    const dest = { x: p.x, z: p.z, h: p.h || 0 }, side = { x: p.x + Math.cos(dest.h) * 5, z: p.z - Math.sin(dest.h) * 5, h: dest.h };
-    game.home = { ...game.home, adminUsed: true };
-    if (!veh) { game.teleportTo = dest; return setLast('Going to ' + p.name + '. Close the phone.'); }
-    if (!owned(veh)) game.fleet = { ...game.fleet, [veh]: { pose: null } };
-    if (veh === game.active) { game.carTo = dest; if (game.onFoot) game.teleportTo = side; else game.teleportTo = dest; }
-    else { switchTo(veh, !game.onFoot); game.pose = { ...dest }; game.spawnAt = { ...dest }; game.keepPose = true; game.teleportTo = game.onFoot ? side : null; }
-    save(); setLast('Going to ' + p.name + ' with ' + (VEHICLE_TYPES[veh]?.name || veh) + '. Close the phone.');
-  };
+  function driveHere(id, destination) {
+    if (!need()) return;
+    const type = VEHICLE_TYPES[id];
+    const pos = game.pos;
+    const heading = game.onFoot ? Math.atan2(game.face?.x || 0, game.face?.z ?? 1) : (game.pose?.h || 0);
+    const wanted = destination || { x: pos.x, z: pos.z, h: heading };
+    const obstacles = [...SITE_OBSTACLES, ...propObstacles(),
+      ...standingVehicles().filter(v => v.id !== id).map(v => [v.pose.x, v.pose.z, VEHICLE_TYPES[v.id].length / 2]),
+      ...game.projects.map(p => [p.pose.x, p.pose.z, defOf(p).length / 2]),
+      ...game.jobs.map(w => [w.x, w.z, 2.6])];
+    if (id !== game.active && game.pose) obstacles.push([game.pose.x, game.pose.z, VEHICLE_TYPES[game.active].length / 2]);
+    const dest = clearSpot(wanted, type.length, type.width, obstacles);
+    if (!dest) { setLast('No room for this vehicle here. Choose another place.'); return false; }
+    const switched = id !== game.active;
+    if (switched) {
+      game.fleet = { ...game.fleet, [id]: { ...game.fleet[id], pose: dest } };
+      switchTo(id, true);
+    }
+    game.flyMode = false;
+    game.walkStart = null;
+    game.teleportTo = null;
+    game.carTo = switched ? null : dest;
+    game.pose = dest;
+    game.pos = { ...dest };
+    interact('enter');
+    save();
+    setVeh(id);
+    setLast(destination ? type.name + ' at ' + destination.name : 'Driving ' + type.name);
+    return true;
+  }
+  function goTo(p) {
+    if (veh) return driveHere(veh, p);
+    if (need()) go(p, p.name);
+  }
+  function completeBug() {
+    if (!game.adminSetBuild || !driveHere('bug')) return;
+    const stock = bugFull();
+    game.adminSetBuild(stock);
+    game.build = stock;
+    game.home = { ...game.home, bugFired: true };
+    game.spawnAt = game.pose;
+    game.keepPose = true;
+    save();
+    setLast('Driving your finished stock Bug.');
+  }
+  function serviceActive() {
+    if (!need()) return;
+    const id = game.active;
+    game.home = { ...game.home, fuel: { ...game.home.fuel, [id]: tankOf(id) },
+      wear: { ...game.home.wear, [id]: FRESH() } };
+    save();
+    setLast(VEHICLE_TYPES[id].name + ' filled and serviced.');
+  }
 
   // ---- one view per vehicle ----
   const partsPicker = (extra = []) => {
@@ -177,7 +220,19 @@ export default function AdminApp({ onBack }) {
     if (view === 'teleport') {
       const t = q.trim().toLowerCase(), list = teleportPlaces().filter(p => !t || p.name.toLowerCase().includes(t));
       return <>
-        <Section title="Bring a vehicle"><select className="adm-select" value={veh} onChange={e => setVeh(e.target.value)}><option value="">none (just me)</option><option value={game.active}>the one I'm in ({VEHICLE_TYPES[game.active]?.name || game.active})</option>{Object.values(VEHICLE_TYPES).filter(v => v.dims && v.id !== game.active).map(v => <option key={v.id} value={v.id}>{v.name}{owned(v.id) ? ' (mine)' : ' (adds it)'}</option>)}</select></Section>
+        <Section title="Bring a vehicle">
+          <select aria-label="Bring a vehicle" className="adm-select" value={veh} onChange={e => e.target.value ? driveHere(e.target.value) : setVeh('')}>
+            <option value="">Choose a vehicle</option>
+            {adminVehicleGroups().map(([label, types]) => <optgroup key={label} label={label}>
+              {types.map(t => <option key={t.id} value={t.id}>{t.name}{owned(t.id) ? ' (owned)' : ''}</option>)}
+            </optgroup>)}
+          </select>
+          <div className="adm-chips">
+            <button className="ph-entry adm-chip" onClick={completeBug} title="Fit and start your stock '71 Bug">Complete Bug</button>
+            <button className="ph-entry adm-chip" onClick={() => act(vehicleRows.find(r => r.id === 'bug-bare'))}>Bare Bug shell</button>
+            <button className="ph-entry adm-chip" onClick={serviceActive}>Fill up and fix</button>
+          </div>
+        </Section>
         <Section title="Where to"><Search placeholder="Search places…" />
           <div className="adm-list">{list.map((p, i) => <button key={p.name + i} className="ph-entry adm-row" onClick={() => game.pos ? goTo(p) : say('Walk into the world first.')}><b>{p.name}</b><small>{p.kind === 'town' ? 'city / town' : 'spot'}{veh ? ' · with a vehicle' : ''}</small></button>)}{!list.length && <small>No match.</small>}</div></Section></>;
     }
