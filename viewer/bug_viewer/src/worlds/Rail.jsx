@@ -37,9 +37,11 @@ const box = (w, h, d, x, y, z, color) => paint(new THREE.BoxGeometry(w, h, d).tr
 const wheel = (x, z) => paint(new THREE.CylinderGeometry(0.42, 0.42, 0.14, 12).rotateZ(Math.PI / 2).translate(x, 0.42, z), '#2d2a27');
 
 /** a freight car `len` long on two trucks, nose along +z, standing on the rails (y = 0 at the top of the ties) */
-function freightCar(kind, len) {
+export function freightCar(kind, len) {
   const trucks = [-len / 2 + 2.4, len / 2 - 2.4].flatMap(z => [box(2.4, 0.5, 2.6, 0, 0.35, z, '#2d2a27'), ...[-1, 1].flatMap(dz => [-0.72, 0.72].map(x => wheel(x, z + dz * 0.85)))]);
   const ends = [-1, 1].map(sd => box(0.3, 0.25, 0.3, 0, 1.05, sd * (len / 2 + 0.1), '#2d2a27'));
+  if (kind === 'tank') return mergeGeometries([...trucks, ...ends, box(2.6, 0.3, len, 0, 0.9, 0, '#2d2a27'), paint(new THREE.CylinderGeometry(1.45, 1.45, len - 1.2, 16).rotateX(Math.PI / 2).translate(0, 2.55, 0), '#2f2f31'),
+    paint(new THREE.CylinderGeometry(0.55, 0.6, 0.45, 12).translate(0, 4.15, 0), '#2f2f31'), box(1.6, 0.06, 1.0, 0, 4.0, 0, '#575652'), ...[-1, 1].map(sd => box(0.05, 0.05, len - 2, sd * 1.5, 1.2, 0, '#575652'))]);
   if (kind === 'boxcar') return mergeGeometries([...trucks, ...ends, box(3.0, 0.3, len, 0, 0.9, 0, '#3a2f29'), box(3.0, 3.1, len - 0.2, 0, 1.2, 0, '#7a3b2a'), box(3.1, 0.12, len, 0, 4.3, 0, '#6a3324'),
     ...[-1, 1].map(sd => box(0.06, 2.6, 3.0, sd * 1.53, 1.35, 0, '#6b3426')), ...[-1, 1].flatMap(sd => Array.from({ length: 7 }, (_, i) => box(0.04, 3.0, 0.1, sd * 1.52, 1.25, -len / 2 + 1.5 + i * (len - 3) / 6, '#5e2e22')))]);
   return mergeGeometries([...trucks, ...ends, box(3.0, 0.3, len, 0, 0.9, 0, '#3a3a38'),   // a covered hopper: sloped bays under a round-shouldered body
@@ -50,8 +52,21 @@ function freightCar(kind, len) {
 function crossbuck(signal) {
   const parts = [box(0.12, 3.6, 0.12, 0, 0, 0, '#c9c9c4'), ...[0.6, -0.6].map(a => paint(new THREE.BoxGeometry(1.5, 0.24, 0.04).rotateZ(a).translate(0, 3.35, 0.08), '#f0efe8'))];
   if (signal) parts.push(box(1.3, 0.1, 0.1, 0, 2.45, 0.1, '#2b2b2b'), ...[-0.55, 0.55].flatMap(x => [paint(new THREE.CylinderGeometry(0.17, 0.17, 0.08, 14).rotateX(Math.PI / 2).translate(x, 2.45, 0.2), '#7a1d16'), paint(new THREE.CylinderGeometry(0.28, 0.28, 0.03, 14).rotateX(Math.PI / 2).translate(x, 2.45, 0.16), '#1f1f1f')]),
-    box(0.5, 0.9, 0.4, 0.45, 0, -0.1, '#9a9b98'), ...Array.from({ length: 8 }, (_, i) => box(0.1, 0.6, 0.1, 0.45, 1.0 + i * 0.6, -0.1, i % 2 ? '#b8261c' : '#f0efe8')));   // the gate arm stands up beside the mast (no train coming)
+    box(0.5, 0.9, 0.4, 0.45, 0, -0.1, '#9a9b98'));   // the gate mechanism (the arm itself swings: worlds/Train.jsx)
   return mergeGeometries(parts);
+}
+/** where each crossing's signs stand: [{ x, z, ry, signal, half, cs (the crossing's arc length) }] (local +z faces the traffic coming
+ *  toward the track, local -x points across the road) */
+export function crossingSigns() {
+  const out = [];
+  for (const c of railCrossings()) {
+    const signal = /CA-|I-|US-|highway/.test(c.name || '');
+    for (const sd of [-1, 1]) {   // on the right of the road for traffic coming toward the track from each side
+      const fx = c.rd.x * sd, fz = c.rd.z * sd, x = c.x - fx * (BALLAST.foot / 2 + 2.5) - fz * (c.half + 3.5), z = c.z - fz * (BALLAST.foot / 2 + 2.5) + fx * (c.half + 3.5);
+      out.push({ x, z, ry: Math.atan2(-fx, -fz), signal, half: c.half, cs: c.s });
+    }
+  }
+  return out;
 }
 const bufferStop = () => mergeGeometries([...[-0.75, 0.75].map(x => box(0.2, 1.1, 0.2, x, 0, 0, '#3a3836')), box(2.0, 0.5, 0.3, 0, 0.7, 0.1, '#b8261c'), box(1.0, 0.5, 0.31, 0, 0.7, 0.1, '#f0efe8'),
   ...[-0.75, 0.75].map(x => paint(new THREE.BoxGeometry(0.15, 0.15, 1.8).rotateX(-0.55).translate(x, 0.5, -0.75), '#3a3836'))]);
@@ -88,12 +103,8 @@ function build() {
   for (const c of railCrossings()) {
     const L = c.half / Math.sin(c.angle * Math.PI / 180) + 1.5;
     painted.push(paint(new THREE.BoxGeometry(TIE.w + 0.4, 0.05, L * 2), '#3d3b38').rotateY(c.ry).translate(c.x, height(c.x, c.z) + 0.01, c.z));
-    const signal = /CA-|I-|US-|highway/.test(c.name || '');
-    for (const sd of [-1, 1]) {   // on the right of the road for traffic coming toward the track from each side
-      const fx = c.rd.x * sd, fz = c.rd.z * sd, x = c.x - fx * (BALLAST.foot / 2 + 2.5) - fz * (c.half + 3.5), z = c.z - fz * (BALLAST.foot / 2 + 2.5) + fx * (c.half + 3.5);
-      place(crossbuck(signal), x, z, Math.atan2(-fx, -fz)); solid.push([x, z, 0.3, 99]);
-    }
   }
+  for (const g of crossingSigns()) { place(crossbuck(g.signal), g.x, g.z, g.ry); solid.push([g.x, g.z, 0.3, 99]); }
   const m = RAIL.main, e0 = along(m, 2), e1 = along(m, lineLen(m) - 2);
   place(bufferStop(), e0.x, e0.z, e0.ry, height(e0.x, e0.z) + TIE.h); place(bufferStop(), e1.x, e1.z, e1.ry + Math.PI, height(e1.x, e1.z) + TIE.h);   // facing back along the track
   const cars = { boxcar: freightCar('boxcar', 15.5), hopper: freightCar('hopper', 18) };

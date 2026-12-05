@@ -195,7 +195,7 @@ sits by the ghost; Ctrl+Z undoes the last placement (the Build Sandbox `buildlab
 - **Frame rate:** instancing and draw distances; measure the same spot before and after and report it honestly.
 - **Git:** work on `main`, commit only your own files (`git add` your files by name, never `git add -A` or `git add .`: on Nov 30 a
   "commit and push" swept up Claude's unfinished work. "Commit everything" from Chris means everything YOU made), never `node_modules`, `.env` or raw art from `assets/`. Run `npm test` in
-  `viewer/bug_viewer` (807 pass). A new test file must be added to the list in `package.json`.
+  `viewer/bug_viewer` (818 pass with your pickRay test). A new test file must be added to the list in `package.json`.
 
 ## Claude's files right now: don't edit (ask here first)
 - **The Proving Grounds and the map pieces:** `worlds/rallycross.js`, `mx.js`, `stomp.js`, `stadium.js`, `hillclimb.js`, `paddock.js`,
@@ -204,7 +204,7 @@ sits by the ghost; Ctrl+Z undoes the last placement (the Build Sandbox `buildlab
   `worlds/skyLook.js`, `worlds/DayNightSky.jsx`, `worlds/kit.js`, `worlds/GlbKit.jsx` (places your
   models), Walt's yard (`worlds/waltsYard.js`, `WaltsYard.jsx`, `cover.js`), the birds (`worlds/birds.js`, `Birds.jsx`) and the
   farmstead and canal-gate placement in `worlds/farmYards.js` / `FarmScenery.jsx` (`PARKED`, `MAILBOX`, `canalGates`, `WORK` / `yardUse` for packing sheds and hay yards; the shapes are yours to replace).
-- **The rail line:** `worlds/railLine.js`, `Rail.jsx` (code shapes: freight cars, crossbucks, signals; real models welcome later), the `RAIL` part of `county.js`.
+- **The rail line and train:** `worlds/railLine.js`, `Rail.jsx`, `train.js`, `Train.jsx` (code shapes: diesel, boxcar, covered hopper, tank car, crossbucks, signals; real models welcome later), the `RAIL` part of `county.js`.
 - **Roads and land:** `worlds/highways.js`, `roadNetwork.js`, `landLayout.js`, `farmLayout.js`, `farm*` files (except the shape
   functions above), `elCentro.js`, `roadLines.js`, `landClaims*`.
 - **Physics, all of it** (Chris: it is Claude's job): `rigid.js`, `suspension.js`, `drivetrain.js`, `vehiclePhysics.js`, `handling*.js`,

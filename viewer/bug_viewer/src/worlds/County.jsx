@@ -54,6 +54,7 @@ import { inTown } from './elCentro.js';   // El Centro grows no desert rocks or 
 import FarmScenery from './FarmScenery.jsx';
 import Birds from './Birds.jsx';
 import Rail from './Rail.jsx';
+import Train from './Train.jsx';
 import LandClaims from './LandClaims.jsx';
 import BuildSites from './BuildSites.jsx';
 import TrailSigns from './TrailSigns.jsx';
@@ -1229,6 +1230,7 @@ export default function CountyScene() {
     {REAL && <React.Suspense fallback={null}><FarmScenery /></React.Suspense>}
     {REAL && <Birds />}
     {REAL && <Rail />}
+    {REAL && <Train />}
     {REAL && <ElCentro />}
     {TOWN.map((b, i) => <Storefront key={i} b={b} />)}
     <Proving />
