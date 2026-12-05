@@ -3,7 +3,22 @@
 **Standing rule (Chris, Nov 22):** whenever ChatGPT should do or know something, Claude adds it here in the same session. Chris pastes this
 page into ChatGPT. This page holds **only what matters now**. The full history up to Nov 29 is in
 [CHATGPT_HANDOFF_ARCHIVE.md](./CHATGPT_HANDOFF_ARCHIVE.md): don't work from it unless Chris points you there.
-Last updated: Dec 4, 2026 (finish the detour, then the new job: grabbing and building feel).
+Last updated: Dec 5, 2026 (you ran out partway through Part 2: fix what it broke first).
+
+## FIRST THING NEXT TIME (Chris, Dec 5): fix what Part 2 broke
+You ran out partway through **Part 2 (click and place parts on a vehicle)**. Chris: "it needs to fix what it broke next time around."
+Your unfinished work is still **uncommitted** in the folder: `BuildModel.jsx`, `cajon/CajonModel.jsx`, `game/Walker.jsx`,
+`game/carSnap.js`, `game/workshop.js`, `main.jsx`, `placement/GarageCargo.jsx`, `placement/VehicleCargo.jsx`, your `package.json` line,
+and new `game/aimedFit.js`, `fitVisual.js`, `socketRay.js`, `socketRay.test.js`, `docs/review/vehicle-placement/`.
+- `npm test` (822 pass) and the build both pass with it, so the breakage shows up **in play**, not in the tests. Ask Chris what he saw
+  broken, reproduce it in the garage, and add a test for it.
+- Things to check first (Claude read the diff, didn't run it): the old fit flow for parts that aren't stock (`carFitPlan` now only
+  takes stock parts when the crosshair is on a socket, `carAction0` shows "Aim at the mounting point" until then); the held part no longer
+  flies into place (`SnapIn` hides it every frame and hands off to `fitVisual.js`); the hologram now shows whenever you're at the car
+  (`SnapPair`), not only while lining up; the engine ghost; the El Cajon and the donor cars.
+- Fix it, test it, show Chris, commit Part 2 (your files by name), **then** Part 3. Don't start over.
+- Streaming (frame rate) is Claude's focus right now: see the new files in "Claude's files" below. Measure FPS in the garage before and
+  after your change, as before.
 
 ## START HERE
 1. `git pull`, then `git status`. Files changed that you did not touch belong to Claude: leave them alone.
@@ -195,7 +210,7 @@ sits by the ghost; Ctrl+Z undoes the last placement (the Build Sandbox `buildlab
 - **Frame rate:** instancing and draw distances; measure the same spot before and after and report it honestly.
 - **Git:** work on `main`, commit only your own files (`git add` your files by name, never `git add -A` or `git add .`: on Nov 30 a
   "commit and push" swept up Claude's unfinished work. "Commit everything" from Chris means everything YOU made), never `node_modules`, `.env` or raw art from `assets/`. Run `npm test` in
-  `viewer/bug_viewer` (818 pass with your pickRay test). A new test file must be added to the list in `package.json`.
+  `viewer/bug_viewer` (822 pass on Dec 5). A new test file must be added to the list in `package.json`.
 
 ## Claude's files right now: don't edit (ask here first)
 - **The Proving Grounds and the map pieces:** `worlds/rallycross.js`, `mx.js`, `stomp.js`, `stadium.js`, `hillclimb.js`, `paddock.js`,
@@ -207,6 +222,9 @@ sits by the ghost; Ctrl+Z undoes the last placement (the Build Sandbox `buildlab
 - **The rail line and train:** `worlds/railLine.js`, `Rail.jsx`, `train.js`, `Train.jsx` (code shapes: diesel, boxcar, covered hopper, tank car, crossbucks, signals; real models welcome later), the `RAIL` part of `county.js`.
 - **Roads and land:** `worlds/highways.js`, `roadNetwork.js`, `landLayout.js`, `farmLayout.js`, `farm*` files (except the shape
   functions above), `elCentro.js`, `roadLines.js`, `landClaims*`.
+- **Streaming / frame rate (Dec 5):** `worlds/sizeCull.js` (things too small to see are not drawn), `worlds/ChunkedInstances.jsx`
+  (map-wide instanced sets split into squares), the terrain streaming in `worlds/County.jsx` (`StreamTerrain`). If something you add
+  vanishes at a distance it shouldn't, mark its object `userData.keepFar = true`, or tell Claude here.
 - **Physics, all of it** (Chris: it is Claude's job): `rigid.js`, `suspension.js`, `drivetrain.js`, `vehiclePhysics.js`, `handling*.js`,
   `bogDown.js`, `wear.js`, `wheelGround.js`, `wheelSpin.js`, `DriveWorld.jsx`, `game/gamepad.js`, `vehicle/`.
 
