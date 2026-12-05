@@ -91,9 +91,23 @@ function shapes() {
     ...[-0.48, 0.48].map(x => box(0.06, 1.05, 0.06, x, 0.7, 0.36, steel)), box(1.02, 0.08, 0.1, 0, 1.72, 0.36, steel), tube(0.025, 0.025, 1.1, 0, 0.7, 0.36, '#55524c', 6), handwheel(1.86, 0.36)]);
   const check = merge([box(0.45, 0.9, CANAL + 0.8, 0, -0.25, 0, conc), box(0.12, 0.7, 1.4, 0.26, -0.05, 0, steel),
     ...[-0.78, 0.78].map(z => box(0.08, 1.45, 0.08, 0.26, 0.6, z, steel)), box(0.1, 0.1, 1.66, 0.26, 2.0, 0, steel), tube(0.025, 0.025, 1.3, 0.26, 0.7, 0, '#55524c', 6), handwheel(2.16, 0).translate(0.26, 0, 0)]);
-  return { turnout, check, glow, pickup, pickupRed, car, mailbox, house, barn, hayshed, bins, tank, tractor, trailer, stack, culvert, shade, bale: bale1, citrus, palm };
+  // F1 (PROPOSAL): packing sheds and hay yards. Local +z is the back of the yard, so the loading dock faces -z (the road side).
+  const hayA = '#bda964', hayB = '#ad9a57', seam = '#8d7c45', steelG = '#8a8d8e';
+  const packing = merge([box(84, 1.2, 30, 0, 0, 0, conc), ...[-42, -30, -18, -6, 6, 18, 30, 42].flatMap(x => [-14.6, 14.6].map(z => box(0.3, 6.5, 0.3, Math.max(-41.8, Math.min(41.8, x)), 1.2, z, steelG))),
+    gable(86, 32, 1.6, 7.7, '#c4c6c2'), box(16, 6.5, 29.4, 33, 1.2, 0, '#e4e2dc'), ...[27.5, 33, 38.5].map(x => box(3, 3.2, 0.12, x, 1.2, -14.76, '#55606a')),
+    ...[[-30, -6], [-24, -6], [-30, 4], [-8, 2], [-2, 2], [10, -4], [16, 6]].map(([x, z]) => box(4.8, 2.4, 2.4, x, 1.2, z, '#9a7a52')), box(84.2, 0.3, 0.3, 0, 0.9, -15.05, '#3a3836')]);
+  const reefer = merge([box(15.6, 2.9, 2.55, 0, 1.25, 0, '#e8e8e4'), box(0.6, 1.6, 2.2, 8.1, 2.3, 0, '#9a9c9a'), box(0.04, 2.7, 2.4, -7.82, 1.35, 0, '#c9c9c4'),
+    ...[-0.9, 0.9].map(z => box(0.15, 1.25, 0.15, 5, 0, z, '#3a3836')), ...[-6.6, -5.4].flatMap(x => [-1.02, 1.02].map(z => wheel(0.5, 0.32, x, z)))]);
+  const crates = merge([0, 1].flatMap(t => [-0.62, 0.62].flatMap(x => [-0.62, 0.62].map(z => box(1.2, 1.2, 1.2, x, t * 1.22, z, (t + (x > 0) + (z > 0)) % 2 ? '#9a7a52' : '#8a6c48')))));
+  const haystack = merge([...[0, 1, 2, 3, 4].map(t => box(30 - t * 0.3, 1.15, 7 - t * 0.2, 0, t * 1.16, 0, t % 2 ? hayB : hayA)),
+    ...Array.from({ length: 13 }, (_, i) => -14.4 + i * 2.4).flatMap(x => [-1, 1].map(sd => box(0.06, 5.6, 0.04, x, 0, sd * 3.52, seam)))]);
+  const polebarn = merge([...[-20.5, -10.25, 0, 10.25, 20.5].flatMap(x => [-7.8, 7.8].map(z => box(0.35, 8, 0.35, x, 0, z, '#6c6256'))), gable(43, 17, 1.4, 8, '#a8aaa4'),
+    box(38, 5.8, 13, 0, 0, 0, hayA), ...[1.16, 2.32, 3.48, 4.64].map(y => box(38.1, 0.06, 13.1, 0, y, 0, seam))]);
+  const flatbed = merge([box(13, 0.25, 2.5, 0, 1.0, 0, '#4a4743'), box(12.6, 0.9, 2.4, 0, 1.25, 0, hayA), box(12.6, 0.9, 2.4, 0, 2.16, 0, hayB),
+    ...[-0.9, 0.9].map(z => box(0.15, 1.0, 0.15, 5.4, 0, z, '#3a3836')), ...[-5.4, -4.2].flatMap(x => [-1.02, 1.02].map(z => wheel(0.48, 0.3, x, z)))]);
+  return { packing, reefer, crates, haystack, polebarn, flatbed, turnout, check, glow, pickup, pickupRed, car, mailbox, house, barn, hayshed, bins, tank, tractor, trailer, stack, culvert, shade, bale: bale1, citrus, palm };
 }
-const CAP = { turnout: 400, check: 160, glow: 60, pickup: 60, pickupRed: 60, car: 60, mailbox: 60, house: 60, barn: 60, hayshed: 90, bins: 60, tank: 60, tractor: 60, trailer: 60, stack: 120, culvert: 60, shade: 120, bale: 700, citrus: 2600, palm: 1400 };
+const CAP = { packing: 30, reefer: 90, crates: 60, haystack: 120, polebarn: 30, flatbed: 30, turnout: 400, check: 160, glow: 60, pickup: 60, pickupRed: 60, car: 60, mailbox: 60, house: 60, barn: 60, hayshed: 90, bins: 60, tank: 60, tractor: 60, trailer: 60, stack: 120, culvert: 60, shade: 120, bale: 700, citrus: 2600, palm: 1400 };
 
 /** open farm ground: inside the valley, clear of roads and of the game's own places */
 const open = (x, z, r = 0) => !!farmAt(x, z)?.parcel && !builtAt(x, z) && !claimAt(savedClaims(), x, z, r + 2) && !onShoulder(x, z, r) && !Object.values(SITES).some(s => Math.hypot(x - s.x, z - s.z) < s.r + SITE_CLEAR) && [[0, 0], [r, 0], [-r, 0], [0, r], [0, -r]].every(([dx, dz]) => !onCore(x + dx, z + dz));
@@ -105,7 +119,7 @@ export function pieceScenery(pc) {
   canalGates(pc, out);
   for (const p of pc.parcels) {
     if (p.type === 'yard') for (const it of yardItems(p)) {
-      if (!open(it.x, it.z, it.kind === 'culvert' || it.kind === 'mailbox' ? 0 : BUILDINGS[it.kind]?.w < 6 ? 3 : 9)) continue;
+      const B0 = BUILDINGS[it.kind]; if (!open(it.x, it.z, !B0 ? 0 : Math.min(9, Math.min(B0.w, B0.d) / 2 + 1))) continue;   // as wide as the thing (a long trailer is narrow)
       out.built.push({ ...it, y: height(it.x, it.z) });
       if (it.lit) out.built.push({ ...it, kind: 'glow', y: height(it.x, it.z) });
       for (const [x, z, r] of footprint(it)) out.colliders.push([x, z, r, 99]);

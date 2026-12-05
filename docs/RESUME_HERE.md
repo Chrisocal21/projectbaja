@@ -25,6 +25,7 @@ and pushed. Tests: **781 pass**; build clean; the classic map loads.
   the driveway, a windbreak behind the garage and down the west side, shade trees by the front. Chris to look.
 - **E1. Farmsteads lived in (Nov 30, PROPOSAL):** each of the 16 farmsteads has a mailbox at the road, a pickup and/or car parked by the house, and most houses light their windows after dark. Next in E: irrigation gates, birds, ambient sound.
 - **E2. Canal gates and birds (Dec 4, PROPOSAL):** a turnout gate into every field along a canal, a check gate across each canal run, blackbird flocks over the fields and vultures circling high (daytime). Sound is on hold (Chris, Dec 4: no placeholders); `worlds/soundSpots.js` only marks where each ambient sound will come from, nothing plays.
+- **F1. Packing sheds and hay yards (Dec 4, PROPOSAL):** some farmstead yards are work sites: hay yards (bale stacks, pole barn, loaded flatbed) and, near El Centro, packing sheds (dock, cold room, refrigerated trailers). Open for Chris: how the real rail line passes Walt's (it runs within ~30 m of the garage).
 - **Everything on the map from the start (Chris, Nov 30):** every place, track, hill climb, stage and stomping ground shows on the big
   map, the GPS and the compass, named, before you have been there (`MAP_SHOWS_ALL` in `game/compass.js`). Finds are still recorded, so
   turning it off later brings back reveal-as-you-explore with saves intact. Keep it on until Chris says to start hiding things.

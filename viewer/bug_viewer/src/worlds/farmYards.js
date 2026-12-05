@@ -6,7 +6,7 @@ import { yardFrame, CANAL } from './landLayout.js';
 /** footprint of each building along x (w) and z (d) before turning, in m. FarmScenery.jsx builds them to these sizes */
 export const BUILDINGS = {
   house: { w: 12, d: 9 }, barn: { w: 22, d: 13 }, hayshed: { w: 24, d: 11 }, bins: { w: 13, d: 6.4 }, tank: { w: 5, d: 5 },
-  tractor: { w: 4.4, d: 2.4 }, stack: { w: 9, d: 3.8 }, trailer: { w: 8, d: 2.6 }, pickup: { w: 5.4, d: 2.1 }, pickupRed: { w: 5.4, d: 2.1 }, car: { w: 4.8, d: 1.9 },
+  tractor: { w: 4.4, d: 2.4 }, stack: { w: 9, d: 3.8 }, trailer: { w: 8, d: 2.6 }, pickup: { w: 5.4, d: 2.1 }, packing: { w: 84, d: 30 }, reefer: { w: 16, d: 2.6 }, haystack: { w: 30, d: 7 }, polebarn: { w: 42, d: 16 }, flatbed: { w: 14, d: 2.6 }, pickupRed: { w: 5.4, d: 2.1 }, car: { w: 4.8, d: 1.9 },
 };
 // [kind, x, z, quarter turns]: x along the yard's front (the side on the road), z back from it, in m
 const LAYOUTS = [
@@ -24,10 +24,29 @@ const PARKED = [
 ];
 const MAILBOX = [16, 2.5];
 
+// World plan F1, landmarks (PROPOSAL, Dec 4): not every yard is a home. Imperial Valley's produce goes through packing sheds (a long
+// open shed on a loading dock, a cold room at one end, refrigerated trailers backed up to the dock) and its hay through hay yards
+// (long stacks of big bales, a pole barn, a flatbed being loaded). Yards near El Centro that face a road can be packing sheds; a few
+// others anywhere are hay yards. Same yard, same ground: only what stands on it changes, so the fields don't move.
+export const WORK = {
+  packing: [['packing', 63, 36, 0], ['reefer', 34, 11, 1], ['reefer', 47, 11, 1], ['reefer', 84, 11, 1], ['crates', 100, 8, 0], ['crates', 104, 8, 0], ['pickup', 116, 30, 1]],
+  hay: [['polebarn', 35, 40, 0], ['haystack', 88, 14, 0], ['haystack', 88, 26, 0], ['haystack', 88, 38, 0], ['haystack', 88, 50, 0], ['flatbed', 38, 14, 0], ['tractor', 60, 20, 1], ['pickup', 18, 14, 1]],
+};
+export const EL_CENTRO = { x: -49, z: 699 };
+
+/** what a farmstead yard is used for: 'farm' (a home), 'packing' or 'hay' */
+export function yardUse(yard) {
+  const c = yardFrame(yard).at(63, 30), k = yard.seed % 7;
+  if (k === 3) return 'hay';
+  return yard.piece.road[yard.front] && Math.hypot(c.x - EL_CENTRO.x, c.z - EL_CENTRO.z) < 2600 && k < 3 ? 'packing' : 'farm';
+}
+
 /** the buildings of a farmstead yard (a field of type 'yard') as [{ kind, x, z, ry }] in world metres */
 export function yardItems(yard) {
   if (yard?.type !== 'yard') return [];
-  const F = yardFrame(yard), layout = LAYOUTS[yard.seed % LAYOUTS.length];
+  const F = yardFrame(yard), use = yardUse(yard);
+  if (use !== 'farm') return WORK[use].map(([kind, lx, lz, turns]) => ({ kind, ...F.at(lx, lz), ry: F.turn + turns * Math.PI / 2 })).concat(yard.piece.canal[yard.front] ? [{ kind: 'culvert', ...F.at(22, -CANAL / 2), ry: F.turn }] : []);
+  const layout = LAYOUTS[yard.seed % LAYOUTS.length];
   const items = layout.map(([kind, lx, lz, turns]) => ({ kind, ...F.at(lx, lz), ry: F.turn + turns * Math.PI / 2 }));
   const life = Math.floor(yard.seed / LAYOUTS.length) % 4;   // 0: the white pickup, 1: the red one, 2: pickup and car, 3: car only
   const [truck, car] = PARKED[yard.seed % LAYOUTS.length], parked = life === 2 ? [truck, car] : life === 3 ? [car] : [[life ? 'pickupRed' : 'pickup', ...truck.slice(1)]];
