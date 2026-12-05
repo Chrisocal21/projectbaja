@@ -429,6 +429,28 @@ export function makeHighways(roads, ground, { avoid = [], water = () => null, le
   const SAX = new Float64Array(segR.length), SAZ = new Float64Array(segR.length), SDX = new Float64Array(segR.length), SDZ = new Float64Array(segR.length), SL2 = new Float64Array(segR.length);
   for (let s = 0; s < segR.length; s++) { const a = list[segR[s]].pts[segI[s]], b = list[segR[s]].pts[segI[s] + 1]; SAX[s] = a.x; SAZ[s] = a.z; SDX[s] = b.x - a.x; SDZ[s] = b.z - a.z; SL2[s] = SDX[s] * SDX[s] + SDZ[s] * SDZ[s] || 1; }
   const REACH2 = REACH * REACH * (1 + 1e-9);
+  // near() and nearAll() walk blocks of up to 8 consecutive segments of one road (about 32 m) with a box round each, so a block that is
+  // out of reach, or can be no nearer than what that road already has, is passed over in one test (streaming S2b, Dec 5). Blocks and
+  // the segments in them are visited in the same order as the segments were, so every answer is the same.
+  const BLK = 8, blkS = [], blkE = [];
+  for (let s = 0; s < segR.length; s++) { const b = blkS.length - 1; if (b < 0 || segR[s] !== segR[blkS[b]] || s - blkS[b] >= BLK) { blkS.push(s); blkE.push(s + 1); } else blkE[b] = s + 1; }
+  const NB = blkS.length, BX0 = new Float64Array(NB), BX1 = new Float64Array(NB), BZ0 = new Float64Array(NB), BZ1 = new Float64Array(NB), BR = new Int32Array(NB);
+  for (let b = 0; b < NB; b++) {
+    let a0 = Infinity, a1 = -Infinity, c0 = Infinity, c1 = -Infinity;
+    for (let s = blkS[b]; s < blkE[b]; s++) { const ex = SAX[s] + SDX[s], ez = SAZ[s] + SDZ[s]; a0 = Math.min(a0, SAX[s], ex); a1 = Math.max(a1, SAX[s], ex); c0 = Math.min(c0, SAZ[s], ez); c1 = Math.max(c1, SAZ[s], ez); }
+    BX0[b] = a0; BX1[b] = a1; BZ0[b] = c0; BZ1[b] = c1; BR[b] = segR[blkS[b]];
+  }
+  const bCells = (b, f) => {
+    const c0 = Math.floor((BX0[b] - REACH - x0) / CELL), c1 = Math.floor((BX1[b] + REACH - x0) / CELL), r0 = Math.floor((BZ0[b] - REACH - z0) / CELL), r1 = Math.floor((BZ1[b] + REACH - z0) / CELL);
+    for (let rr = Math.max(0, r0); rr <= Math.min(NZ - 1, r1); rr++) for (let cc = Math.max(0, c0); cc <= Math.min(NX - 1, c1); cc++) f(rr * NX + cc);
+  };
+  const bStart = new Int32Array(NX * NZ + 1);
+  for (let b = 0; b < NB; b++) bCells(b, c => bStart[c + 1]++);
+  for (let c = 0; c < NX * NZ; c++) bStart[c + 1] += bStart[c];
+  const bFill = bStart.slice(0, NX * NZ), bItems = new Int32Array(bStart[NX * NZ]);
+  for (let b = 0; b < NB; b++) bCells(b, c => (bItems[bFill[c]++] = b));
+  /** squared distance from (x, z) to block b's box, shaved a hair so rounding can never pass over a segment that counts */
+  const boxD2 = (b, x, z) => { const dx = x < BX0[b] ? BX0[b] - x : x > BX1[b] ? x - BX1[b] : 0, dz = z < BZ0[b] ? BZ0[b] - z : z > BZ1[b] ? z - BZ1[b] : 0; return (dx * dx + dz * dz) * (1 - 1e-9) - 1e-9; };
   // a second, fine grid of the paved segments only, for the lookups that reach no further than a road's edge plus a little (paved?,
   // in the lanes?, a higher road here?): the grid above lists every 4 m segment within 130 m of a 100 m cell, which in town is
   // thousands to walk for an answer 10 m away (streaming S2, Dec 5). Same answers: every segment within S_REACH of a point is in its cell.
@@ -502,12 +524,15 @@ export function makeHighways(roads, ground, { avoid = [], water = () => null, le
     const c = Math.floor((x - x0) / CELL), rr = Math.floor((z - z0) / CELL);
     if (c < 0 || rr < 0 || c >= NX || rr >= NZ) return null;
     let best = Infinity, best2 = REACH2;
-    for (let k = start[rr * NX + c], e = start[rr * NX + c + 1]; k < e; k++) {
-      const s = items[k], ax = SAX[s], az = SAZ[s], dx = SDX[s], dz = SDZ[s], l2 = SL2[s];
-      const raw = ((x - ax) * dx + (z - az) * dz) / l2, t = raw < 0 ? 0 : raw > 1 ? 1 : raw;
-      const ex = ax + dx * t - x, ez = az + dz * t - z; if (ex * ex + ez * ez > best2) continue;
-      const d = Math.hypot(ex, ez);
-      if (d < best && d <= REACH) { const r = list[segR[s]], i = segI[s], a = r.pts[i], b = r.pts[i + 1]; best = d; best2 = Math.min(REACH2, d * d * (1 + 1e-9)); hit.d = d; hit.h = a.hs + (b.hs - a.hs) * t; hit.road = r; hit.i = i; hit.t = t; hit.past = pastEnd(r, i, raw, Math.sqrt(l2)); }
+    for (let kb = bStart[rr * NX + c], eb = bStart[rr * NX + c + 1]; kb < eb; kb++) {
+      const blk = bItems[kb]; if (boxD2(blk, x, z) > best2) continue;
+      for (let s = blkS[blk], se = blkE[blk]; s < se; s++) {
+        const ax = SAX[s], az = SAZ[s], dx = SDX[s], dz = SDZ[s], l2 = SL2[s];
+        const raw = ((x - ax) * dx + (z - az) * dz) / l2, t = raw < 0 ? 0 : raw > 1 ? 1 : raw;
+        const ex = ax + dx * t - x, ez = az + dz * t - z; if (ex * ex + ez * ez > best2) continue;
+        const d = Math.hypot(ex, ez);
+        if (d < best && d <= REACH) { const r = list[segR[s]], i = segI[s], a = r.pts[i], b = r.pts[i + 1]; best = d; best2 = Math.min(REACH2, d * d * (1 + 1e-9)); hit.d = d; hit.h = a.hs + (b.hs - a.hs) * t; hit.road = r; hit.i = i; hit.t = t; hit.past = pastEnd(r, i, raw, Math.sqrt(l2)); }
+      }
     }
     return best < Infinity ? hit : null;
   }
@@ -572,15 +597,19 @@ export function makeHighways(roads, ground, { avoid = [], water = () => null, le
     const c = Math.floor((x - x0) / CELL), rr = Math.floor((z - z0) / CELL);
     if (c < 0 || rr < 0 || c >= NX || rr >= NZ) return 0;
     let n = 0;
-    for (let k = start[rr * NX + c], e = start[rr * NX + c + 1]; k < e; k++) {
-      const s = items[k], ax = SAX[s], az = SAZ[s], dx = SDX[s], dz = SDZ[s], l2 = SL2[s];
-      const raw = ((x - ax) * dx + (z - az) * dz) / l2, t = raw < 0 ? 0 : raw > 1 ? 1 : raw;
-      const ex = ax + dx * t - x, ez = az + dz * t - z; if (ex * ex + ez * ez > REACH2) continue;
-      const d = Math.hypot(ex, ez); if (d > REACH) continue;
-      const ri = segR[s], r = list[ri], i = segI[s], a = r.pts[i], b = r.pts[i + 1];
-      let j = 0; while (j < n && nR[j] !== ri) j++;
-      if (j === n) { if (n === MAXN) continue; n++; nR[j] = ri; nD[j] = Infinity; }
-      if (d < nD[j]) { nD[j] = d; nH[j] = a.hs + (b.hs - a.hs) * t; nI[j] = i; nT[j] = t; nP[j] = r.openEnds ? pastEnd(r, i, raw, Math.sqrt(l2)) : 0; }
+    for (let kb = bStart[rr * NX + c], eb = bStart[rr * NX + c + 1]; kb < eb; kb++) {
+      const blk = bItems[kb], bd2 = boxD2(blk, x, z); if (bd2 > REACH2) continue;
+      const ri = BR[blk]; let j = 0; while (j < n && nR[j] !== ri) j++;
+      if (j < n && bd2 > nD[j] * nD[j]) continue;   // this road already has a point nearer than anything in the block
+      for (let s = blkS[blk], se = blkE[blk]; s < se; s++) {
+        const ax = SAX[s], az = SAZ[s], dx = SDX[s], dz = SDZ[s], l2 = SL2[s];
+        const raw = ((x - ax) * dx + (z - az) * dz) / l2, t = raw < 0 ? 0 : raw > 1 ? 1 : raw;
+        const ex = ax + dx * t - x, ez = az + dz * t - z; if (ex * ex + ez * ez > REACH2) continue;
+        const d = Math.hypot(ex, ez); if (d > REACH) continue;
+        const r = list[ri], i = segI[s], a = r.pts[i], b = r.pts[i + 1];
+        if (j === n) { if (n === MAXN) continue; n++; nR[j] = ri; nD[j] = Infinity; }
+        if (d < nD[j]) { nD[j] = d; nH[j] = a.hs + (b.hs - a.hs) * t; nI[j] = i; nT[j] = t; nP[j] = r.openEnds ? pastEnd(r, i, raw, Math.sqrt(l2)) : 0; }
+      }
     }
     return n;
   }

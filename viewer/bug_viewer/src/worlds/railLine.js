@@ -76,11 +76,25 @@ export function ballastAt(d) {
 }
 
 /** where the track crosses a road: roads [{ pts: [{ x, z }], half, name }] -> [{ x, z, s, angle (deg), half, name, ry (the track's heading), rd (the road's direction, unit) }] */
-export function crossings(path, roads) {
+export function crossings(path, roads, cell = 64) {
+  // the track's segments on a coarse grid, so each road segment is tested only against the track segments near it (was every one
+  // against every one: 2.5 s on the first ground lookup). The near ones are tested in the same order as before, so the answer is the same.
+  const grid = new Map(), key = (a, b) => a * 100003 + b, cand = [];
+  for (let i = 0; i < path.length - 1; i++) {
+    const a = path[i], b = path[i + 1];
+    for (let gi = Math.floor(Math.min(a.x, b.x) / cell); gi <= Math.floor(Math.max(a.x, b.x) / cell); gi++) for (let gj = Math.floor(Math.min(a.z, b.z) / cell); gj <= Math.floor(Math.max(a.z, b.z) / cell); gj++) {
+      const k = key(gi, gj); if (!grid.has(k)) grid.set(k, []); grid.get(k).push(i);
+    }
+  }
   const out = [];
   for (const r of roads) for (let j = 0; j < r.pts.length - 1; j++) {
     const c = r.pts[j], e = r.pts[j + 1];
-    for (let i = 0; i < path.length - 1; i++) {
+    cand.length = 0;
+    for (let gi = Math.floor(Math.min(c.x, e.x) / cell); gi <= Math.floor(Math.max(c.x, e.x) / cell); gi++) for (let gj = Math.floor(Math.min(c.z, e.z) / cell); gj <= Math.floor(Math.max(c.z, e.z) / cell); gj++) { const l = grid.get(key(gi, gj)); if (l) cand.push(...l); }
+    if (!cand.length) continue;
+    cand.sort((p, q) => p - q);
+    for (let q = 0; q < cand.length; q++) {
+      const i = cand[q]; if (q && i === cand[q - 1]) continue;
       const a = path[i], b = path[i + 1], rx = b.x - a.x, rz = b.z - a.z, sx = e.x - c.x, sz = e.z - c.z, den = rx * sz - rz * sx;
       if (Math.abs(den) < 1e-9) continue;
       const t = ((c.x - a.x) * sz - (c.z - a.z) * sx) / den, u = ((c.x - a.x) * rz - (c.z - a.z) * rx) / den;
