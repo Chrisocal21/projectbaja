@@ -429,6 +429,35 @@ export function makeHighways(roads, ground, { avoid = [], water = () => null, le
   const SAX = new Float64Array(segR.length), SAZ = new Float64Array(segR.length), SDX = new Float64Array(segR.length), SDZ = new Float64Array(segR.length), SL2 = new Float64Array(segR.length);
   for (let s = 0; s < segR.length; s++) { const a = list[segR[s]].pts[segI[s]], b = list[segR[s]].pts[segI[s] + 1]; SAX[s] = a.x; SAZ[s] = a.z; SDX[s] = b.x - a.x; SDZ[s] = b.z - a.z; SL2[s] = SDX[s] * SDX[s] + SDZ[s] * SDZ[s] || 1; }
   const REACH2 = REACH * REACH * (1 + 1e-9);
+  // a second, fine grid of the paved segments only, for the lookups that reach no further than a road's edge plus a little (paved?,
+  // in the lanes?, a higher road here?): the grid above lists every 4 m segment within 130 m of a 100 m cell, which in town is
+  // thousands to walk for an answer 10 m away (streaming S2, Dec 5). Same answers: every segment within S_REACH of a point is in its cell.
+  const S_CELL = 25, S_REACH = 30, SNX = Math.ceil((x1 - x0 + S_REACH + S_CELL) / S_CELL), SNZ = Math.ceil((z1 - z0 + S_REACH + S_CELL) / S_CELL);
+  const sStart = new Int32Array(SNX * SNZ + 1);
+  const sCellsOf = (s, f) => {
+    if (list[segR[s]].kind === 'dirt') return;
+    const a = list[segR[s]].pts[segI[s]], b = list[segR[s]].pts[segI[s] + 1];
+    const c0 = Math.floor((Math.min(a.x, b.x) - S_REACH - x0) / S_CELL), c1 = Math.floor((Math.max(a.x, b.x) + S_REACH - x0) / S_CELL);
+    const r0 = Math.floor((Math.min(a.z, b.z) - S_REACH - z0) / S_CELL), r1 = Math.floor((Math.max(a.z, b.z) + S_REACH - z0) / S_CELL);
+    for (let rr = r0; rr <= r1; rr++) for (let cc = c0; cc <= c1; cc++) f(rr * SNX + cc);
+  };
+  for (let s = 0; s < segR.length; s++) sCellsOf(s, c => sStart[c + 1]++);
+  for (let c = 0; c < SNX * SNZ; c++) sStart[c + 1] += sStart[c];
+  const sFill = sStart.slice(0, SNX * SNZ), sItems = new Int32Array(sStart[SNX * SNZ]);
+  for (let s = 0; s < segR.length; s++) sCellsOf(s, c => (sItems[sFill[c]++] = s));
+  const PAVED_HALF = Math.max(0, ...list.filter(r => r.kind !== 'dirt').map(r => r.style.half));
+  /** the segments to look at for a paved-road question that reaches `reach` m from (x, z): [start, end, items], or null off the grid */
+  const span = [0, 0, null];
+  function segsFor(x, z, reach) {
+    if (reach <= S_REACH) {
+      const c = Math.floor((x - x0) / S_CELL), rr = Math.floor((z - z0) / S_CELL);
+      if (c < 0 || rr < 0 || c >= SNX || rr >= SNZ) return null;
+      span[0] = sStart[rr * SNX + c]; span[1] = sStart[rr * SNX + c + 1]; span[2] = sItems; return span;
+    }
+    const c = Math.floor((x - x0) / CELL), rr = Math.floor((z - z0) / CELL);
+    if (c < 0 || rr < 0 || c >= NX || rr >= NZ) return null;
+    span[0] = start[rr * NX + c]; span[1] = start[rr * NX + c + 1]; span[2] = items; return span;
+  }
 
   // Survey intersecting centre lines once, using the same segment index as terrain.
   const junctions = [];
@@ -484,12 +513,11 @@ export function makeHighways(roads, ground, { avoid = [], water = () => null, le
   }
   /** Paved roads own crossings: dirt grading, texture, and map strokes stop at their edge. */
   function pavedSurfaceAt(x, z, pad = 0) {
-    const c = Math.floor((x - x0) / CELL), rr = Math.floor((z - z0) / CELL);
-    if (c < 0 || rr < 0 || c >= NX || rr >= NZ) return null;
+    const g = segsFor(x, z, PAVED_HALF + pad); if (!g) return null;
     let edge = null;
-    for (let k = start[rr * NX + c], e = start[rr * NX + c + 1]; k < e; k++) {
-      const r = list[segR[items[k]]]; if (r.kind === 'dirt') continue;
-      const i = segI[items[k]], a = r.pts[i], b = r.pts[i + 1], dx = b.x - a.x, dz = b.z - a.z, l2 = dx * dx + dz * dz || 1;
+    for (let k = g[0], e = g[1], its = g[2]; k < e; k++) {
+      const r = list[segR[its[k]]]; if (r.kind === 'dirt') continue;
+      const i = segI[its[k]], a = r.pts[i], b = r.pts[i + 1], dx = b.x - a.x, dz = b.z - a.z, l2 = dx * dx + dz * dz || 1;
       const raw = ((x - a.x) * dx + (z - a.z) * dz) / l2, t = Math.max(0, Math.min(1, raw));
       if (pastEnd(r, i, raw, Math.sqrt(l2)) > 0) continue;   // past the tip of a road that just ends: not paved
       const d = Math.hypot(x - a.x - dx * t, z - a.z - dz * t);
@@ -501,11 +529,10 @@ export function makeHighways(roads, ground, { avoid = [], water = () => null, le
   const pavedAt = (x, z, pad = 0) => pavedSurfaceAt(x, z, pad) != null;
   /** inside the lane paint of a paved road other than those in `except` (a junction mouth must not cover another road's lines) */
   function inLanes(x, z, except = []) {
-    const c = Math.floor((x - x0) / CELL), rr = Math.floor((z - z0) / CELL);
-    if (c < 0 || rr < 0 || c >= NX || rr >= NZ) return false;
-    for (let k = start[rr * NX + c], e = start[rr * NX + c + 1]; k < e; k++) {
-      const r = list[segR[items[k]]]; if (r.kind === 'dirt' || except.includes(r)) continue;
-      const i = segI[items[k]], a = r.pts[i], b = r.pts[i + 1], dx = b.x - a.x, dz = b.z - a.z;
+    const g = segsFor(x, z, PAVED_HALF); if (!g) return false;
+    for (let k = g[0], e = g[1], its = g[2]; k < e; k++) {
+      const r = list[segR[its[k]]]; if (r.kind === 'dirt' || except.includes(r)) continue;
+      const i = segI[its[k]], a = r.pts[i], b = r.pts[i + 1], dx = b.x - a.x, dz = b.z - a.z;
       const t = Math.max(0, Math.min(1, ((x - a.x) * dx + (z - a.z) * dz) / (dx * dx + dz * dz || 1)));
       if (Math.hypot(x - a.x - dx * t, z - a.z - dz * t) < r.style.lanes - 0.3) return true;
     }
@@ -513,13 +540,12 @@ export function makeHighways(roads, ground, { avoid = [], water = () => null, le
   }
   /** True where this road meets a paved road that should carry through. */
   function higherRoadAt(x, z, road, pad = 0) {
-    const c = Math.floor((x - x0) / CELL), rr = Math.floor((z - z0) / CELL);
-    if (c < 0 || rr < 0 || c >= NX || rr >= NZ) return false;
+    const g = segsFor(x, z, PAVED_HALF + pad); if (!g) return false;
     const priority = r => r.kind === 'major' ? 3 : r.kind === 'secondary' ? 2 : r.kind === 'ramp' ? 1 : 0;
-    for (let k = start[rr * NX + c], e = start[rr * NX + c + 1]; k < e; k++) {
-      const other = list[segR[items[k]]];
+    for (let k = g[0], e = g[1], its = g[2]; k < e; k++) {
+      const other = list[segR[its[k]]];
       if (other === road || other.kind === 'dirt' || priority(other) < priority(road) || (priority(other) === priority(road) && other.index > road.index)) continue;
-      const i = segI[items[k]], a = other.pts[i], b = other.pts[i + 1], dx = b.x - a.x, dz = b.z - a.z;
+      const i = segI[its[k]], a = other.pts[i], b = other.pts[i + 1], dx = b.x - a.x, dz = b.z - a.z;
       const t = Math.max(0, Math.min(1, ((x - a.x) * dx + (z - a.z) * dz) / (dx * dx + dz * dz || 1)));
       if (Math.hypot(x - a.x - dx * t, z - a.z - dz * t) < other.style.half + pad - 0.3) return true;
     }
