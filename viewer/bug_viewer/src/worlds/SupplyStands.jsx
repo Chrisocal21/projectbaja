@@ -1,3 +1,4 @@
+import { PickGroup } from '../game/PickGroup.jsx';
 import { brushedFinish, matteFinish } from './shopFinishes.js';
 import ShopBoxGeometry from './ShopBoxGeometry.jsx';
 import React, { useMemo } from 'react';
@@ -71,12 +72,12 @@ function Stand({ s }) {
   const n = stockOf(game.home, s.id);
   const accent = { oil: '#99502e', bulb: '#345b72', plug: '#8b4335', wipers: '#355f60', belt: '#62533d', battery: '#a43229' }[s.id];
   const hanging = s.id === 'belt' || s.id === 'wipers';
-  if (s.id === 'plug') return <group position={[s.lx,0,s.lz]} rotation={[0,s.ry,0]}>
+  if (s.id === 'plug') return <PickGroup pick={'stand:' + s.id} position={[s.lx,0,s.lz]} rotation={[0,s.ry,0]}>
     <RepairDisplay count={n} />
-  </group>;
+  </PickGroup>;
   const battery = s.id === 'battery';
   const frame = battery ? accent : '#456466';
-  return <group position={[s.lx, 0, s.lz]} rotation={[0, s.ry, 0]}>
+  return <PickGroup pick={'stand:' + s.id} position={[s.lx, 0, s.lz]} rotation={[0, s.ry, 0]}>
     {[-1, 1].flatMap(side => [-1, 1].map(end => <Box key={side + '/' + end}
       p={[side * (W / 2 - 0.02), H / 2, end * (D / 2 - 0.02)]} s={[0.036, H, 0.036]} c={frame} metal={0.42} />))}
     {(battery ? [0.02, 0.27, 0.52, 0.77, 1.02] : [0.5, 1]).map(y =>
@@ -92,6 +93,6 @@ function Stand({ s }) {
         p={[col * 0.15, y + (s.id === 'belt' ? 0.26 : 0.34), -0.075]} s={[0.015,0.016,0.2]} c="#939b99" metal={0.6} />))}
     </>}
     {Array.from({ length: n }, (_, i) => <Unit key={i} s={s} i={i} />)}
-  </group>;
+  </PickGroup>;
 }
 export default function SupplyStands() { return <>{STANDS.map(s => <Stand key={s.id} s={s} />)}</>; }

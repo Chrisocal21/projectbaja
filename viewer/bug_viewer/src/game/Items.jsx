@@ -1,3 +1,4 @@
+import { PickGroup } from '../game/PickGroup.jsx';
 import React, { useMemo, useRef } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
@@ -120,7 +121,7 @@ function Containers() {
     if (tick.current++ % 15) return;
     for (let i = 0; i < containers.length; i++) { const g = refs.current[i]; if (g) g.visible = Math.hypot(containers[i].x - camera.position.x, containers[i].z - camera.position.z) < 260; }
   });
-  return containers.map((c, i) => <group key={c.id} ref={el => { refs.current[i] = el; }} position={[c.x, c.y, c.z]} rotation={[0, c.wry, 0]}><Container type={c.type} open={!!game.boxes[c.id]?.searched} /></group>);
+  return containers.map((c, i) => <PickGroup pick={'box:' + c.id} key={c.id} ref={el => { refs.current[i] = el; }} position={[c.x, c.y, c.z]} rotation={[0, c.wry, 0]}><Container type={c.type} open={!!game.boxes[c.id]?.searched} /></PickGroup>);
 }
 
 /** the wrench or the jack, whichever the work needs (both are cheap, so the right one is just switched on) */
@@ -166,8 +167,8 @@ export default function Items() {
     g.rotation.order = 'YXZ'; g.rotation.set(HOLD.tilt, camera.rotation.y + HOLD.turn, 0);
   });
   return <>
-    {loose.filter(it => it.kind === 'shell').map(it => <group key={it.uid} position={[it.x, groundHeight(it.x, it.z) + 0.02, it.z]} rotation={[0, it.ry || 0, 0]}><React.Suspense fallback={null}><ShellProp bodyId={it.id} /></React.Suspense></group>)}
-    {loose.filter(it => it.kind !== 'shell').map(it => <group key={it.uid} position={[it.x, itemY(it), it.z]} rotation={[0, it.ry ?? it.uid * 1.7, 0]}><Crate item={it} /></group>)}
+    {loose.filter(it => it.kind === 'shell').map(it => <PickGroup pick={'item:' + it.uid} key={it.uid} position={[it.x, groundHeight(it.x, it.z) + 0.02, it.z]} rotation={[0, it.ry || 0, 0]}><React.Suspense fallback={null}><ShellProp bodyId={it.id} /></React.Suspense></PickGroup>)}
+    {loose.filter(it => it.kind !== 'shell').map(it => <PickGroup pick={'item:' + it.uid} key={it.uid} position={[it.x, itemY(it), it.z]} rotation={[0, it.ry ?? it.uid * 1.7, 0]}><Crate item={it} /></PickGroup>)}
     <Containers />
     <DustyGoods Item={Crate} />
     <MatFinds />
@@ -223,5 +224,5 @@ function MatFinds() {
   useGame();
   const list = game.items.filter(i => i.loc === 'world' && i.kind === 'mat'), refs = useRef([]), { camera } = useThree();
   useFrame(() => { for (let i = 0; i < list.length; i++) { const g = refs.current[i]; if (g) g.visible = Math.hypot(list[i].x - camera.position.x, list[i].z - camera.position.z) < 200; } });
-  return list.map((it, i) => <group key={it.uid} ref={g => (refs.current[i] = g)} position={[it.x, itemY(it), it.z]} rotation={[0, it.ry || 0, 0]}><Crate item={it} /></group>);
+  return list.map((it, i) => <PickGroup pick={'item:' + it.uid} key={it.uid} ref={g => (refs.current[i] = g)} position={[it.x, itemY(it), it.z]} rotation={[0, it.ry || 0, 0]}><Crate item={it} /></PickGroup>);
 }

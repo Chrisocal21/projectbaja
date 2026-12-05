@@ -1,3 +1,4 @@
+import { PickGroup } from './game/PickGroup.jsx';
 import React, { useMemo } from 'react';
 import * as THREE from 'three';
 import { useGLTF } from '@react-three/drei';
@@ -19,7 +20,7 @@ export default function TruckModel() {
     c.traverse(o => { const m = /^(C?Wheel_)(FL|FR|RL|RR)$/.exec(o.name); if (m) o.name = m[1] + swap[m[2]]; });
     return c;
   }, [scene]);
-  return <primitive object={obj} />;
+  return <PickGroup pick="vehicle:pickup84"><primitive object={obj} /></PickGroup>;
 }
 useGLTF.preload(FILE);
 
@@ -35,5 +36,5 @@ export function MeshyTruck({ type }) {
     c.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
     return c;
   }, [scene, type.shiftX]);
-  return <primitive object={obj} />;
+  return <PickGroup pick={'vehicle:' + type.id}><primitive object={obj} /></PickGroup>;
 }

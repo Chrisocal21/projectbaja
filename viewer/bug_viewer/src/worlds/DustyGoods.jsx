@@ -1,3 +1,4 @@
+import { PickGroup } from '../game/PickGroup.jsx';
 // The things for sale at Dusty's, standing on their shelf spots with a price card. Kept outside the merged static
 // meshes (their models load late). Taking one is dustyShop.takeGood; the shelf stays stocked.
 import React, { useMemo, useRef } from 'react';
@@ -26,7 +27,7 @@ export default function DustyGoods({ Item }) {
     const [kind, id] = what.split(':'), [x, z] = toWorld(s, lx, lz), price = STORE_ITEMS.find(r => r[0] === what)[2];
     const onFloor = ly < 0.2, depth = onFloor ? 0.42 : 0.38;
     return <group key={what} position={[x, s.y + ly, z]} rotation={[0, s.rot, 0]}>
-      <group scale={onFloor || kind === 'stock' || kind === 'junk' ? 1 : 1.4}><Item item={{ uid: 0, kind, id, n: MAT_PACKS[id]?.n }} /></group>
+      <PickGroup pick={'good:' + what} scale={onFloor || kind === 'stock' || kind === 'junk' ? 1 : 1.4}><Item item={{ uid: 0, kind, id, n: MAT_PACKS[id]?.n }} /></PickGroup>
       {/* the card faces the aisle: the island is read from both sides */}
       <group position={[0, onFloor ? 0.06 : -0.05, depth]}><PriceCard price={price} /></group>
       {kind !== 'mat' && ly > 0.9 && lz > -14 && <group position={[0, -0.05, -depth]} rotation={[0, Math.PI, 0]}><PriceCard price={price} /></group>}

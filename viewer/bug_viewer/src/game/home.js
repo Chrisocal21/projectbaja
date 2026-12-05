@@ -457,11 +457,12 @@ export function propObstacles() {
   if (cache.v !== v || cache.nOpen !== openingKeys().length || cache.nExt !== extC.length || cache.n !== game.props.length || cache.mv !== mv || cache.office !== office || cache.wing !== ol) cache = { v, mv, office, wing: ol, nExt: extC.length, nOpen: openingKeys().length, n: game.props.length, list: [...wc, ...extC, ...annexC, ...DRESS_C, ...game.props.filter(p => p.uid !== mv && (isPiece(p.id) || buildById[p.id]?.r > 0)).flatMap(p => {
     if (isPiece(p.id)) { const m = homeLocal(p.x, p.z); return pieceCircles(p.id, m.lx, m.lz, (p.ry || 0) - G.rot).map(([cx, cz, r]) => { const [wx, wz] = toWorld(G, cx, cz); return [wx, wz, r, 99]; }); }
     const it = buildById[p.id], ry = p.ry || 0;
-    if (it.posts) return localCircles(p, it.posts);   // car lift: just the two posts, the car drives between
+    const furniture = circles => circles.map(c => Object.assign(c, { furniture: true }));
+    if (it.posts) return furniture(localCircles(p, it.posts));   // car lift: just the two posts, the car drives between
     if (it.wallMount) return [];   // wall-mounted (pegboard): nothing to bump into
-    if (!it.len) return [[p.x, p.z, it.r, 99]];
+    if (!it.len) return furniture([[p.x, p.z, it.r, 99]]);
     const n = Math.ceil(it.len / 0.8), c = Math.cos(ry), s = Math.sin(ry);
-    return Array.from({ length: n + 1 }, (_, i) => { const t = (i / n - 0.5) * (it.len - 0.4); return [p.x + c * t, p.z - s * t, it.r, 99]; });
+    return furniture(Array.from({ length: n + 1 }, (_, i) => { const t = (i / n - 0.5) * (it.len - 0.4); return [p.x + c * t, p.z - s * t, it.r, 99]; }));
   })] };
   const gl = garageLevelOf(ownedStages(game.home));
   const fkey = `${v}|${game.props.length}|${gl}|${wing}`;

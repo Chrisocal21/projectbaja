@@ -1,3 +1,4 @@
+import { registerPick } from './game/PickGroup.jsx';
 import { meshIs, meshOnly } from './meshMatch.js';
 import React, { useEffect, useMemo, useRef } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
@@ -318,8 +319,9 @@ const visibleChain = o => { for (let n = o; n; n = n.parent) if (!n.visible) ret
 /** assembly guide §9.3c: empty-handed, the part you aim at glows white (it can come off) or red with what's in the way amber. Sets game.aim for the R key. */
 export function DetachGlow({ build, r, carRef, vehId }) {
   // glows the REAL part (emissive pulse on its own material copies, guide §9.3c option B), so it follows doors and lids wherever they've swung
-  const { camera } = useThree();
-  const ray = useMemo(() => { const rc = new THREE.Raycaster(); rc.far = 4; return rc; }, []), centre = useMemo(() => new THREE.Vector2(0, 0), []);
+  useEffect(() => registerPick('work:' + vehId, carRef.current, (object, point) =>
+    object ? slotForMesh(object,r) || wheelNear(carRef.current.worldToLocal(point.clone()),r) : null
+  ), [vehId, build, r, carRef]);
   const st = useRef({ tick: 0, aim: null, lit: [] });
   const unlight = () => { for (const { m } of st.current.lit) if (m.userData.e0) m.emissive.copy(m.userData.e0); st.current.lit = []; };
   useEffect(() => () => { unlight(); if (game.work?.id === vehId) game.aim = null; }, []);
@@ -327,24 +329,8 @@ export function DetachGlow({ build, r, carRef, vehId }) {
   useFrame(({ clock }) => {
     const S = st.current, car = carRef.current, mineNow = game.work?.id === vehId;
     if (!mineNow && S.aim) { unlight(); S.aim = null; }   // you walked away from this vehicle: stop lighting its part
-    if (mineNow && S.tick++ % 4 === 0) try {   // aim pick every 4th frame: the body is ~120k triangles
-      let id = null;
-      if (game.onFoot && !game.buildMode && car) {
-        ray.setFromCamera(centre, camera);
-        for (const h of ray.intersectObject(car, true)) {
-          const m = h.object.material; if (!h.object.isMesh || (m && m.transparent && m.depthWrite === false) || !visibleChain(h.object)) continue;
-          id = slotForMesh(h.object, r) || wheelNear(car.worldToLocal(h.point.clone()), r);   // the mesh under the crosshair decides; a tire, hub, brake or arm near a wheel counts as that wheel
-          if (window.__aimDebug) console.log('[aim]', h.object.name, sourceNameFor(h.object), '->', id);
-          break;   // nearest solid hit wins
-        }
-      }
-      let near = false;               // is the crosshair on the car, or right at a bare wheel hub? (then a held part snaps to the car; looking elsewhere puts it down there)
-      if (game.onFoot && car) {
-        const inv = new THREE.Matrix4().copy(car.matrixWorld).invert(), rl = ray.ray.clone().applyMatrix4(inv), v = new THREE.Vector3();
-        near = !!id || (r.mounts || []).some(m => (build.stripped || []).includes(r.wheelSlot ? r.wheelSlot(m.name) : 'wheel' + m.name) && rl.distanceToPoint(v.set(...m.center)) < 0.9);
-      }
-      game.snapAim = near;
-      game.look = id;                 // what the crosshair is on (doors, hood, lid, seats use this for E)
+    if (mineNow) try {
+      const id = game.pickKey === 'work:' + vehId ? game.look : null;
       const gid = toolInHand() ? id : null; // what a hold-click would take off: only with empty hands
       game.aim = gid;
       if (gid !== S.aim) {

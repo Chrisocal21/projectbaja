@@ -1,3 +1,4 @@
+import { PickGroup } from '../game/PickGroup.jsx';
 import { signTex } from '../lot/CarLot.jsx';
 import LiftHardware from './LiftHardware.jsx';
 import { brushedFinish, matteFinish } from './shopFinishes.js';
@@ -742,7 +743,7 @@ function BlueprintProp({ uid, id, T }) {
 function TirePile() {
   useGame();
   const n = Math.min(24, game.home?.tiresScrapped || 0), { x, z } = tirePileWorld;
-  return <group position={[x, groundHeight(x, z), z]} rotation={[0, G.rot, 0]}>
+  return <PickGroup pick="tirepile" position={[x, groundHeight(x, z), z]} rotation={[0, G.rot, 0]}>
     <mesh position={[0, 0.03, 0]} receiveShadow><boxGeometry args={[2.8, 0.06, 2.8]} /><meshStandardMaterial color="#6b5a3a" roughness={1} /></mesh>
     {[[-1.3, -1.3], [1.3, -1.3], [-1.3, 1.3], [1.3, 1.3]].map(([a, b]) => <mesh key={a + ',' + b} position={[a, 0.45, b]} castShadow><boxGeometry args={[0.12, 0.9, 0.12]} /><meshStandardMaterial color="#c9a227" roughness={0.8} /></mesh>)}
     <group position={[-1.3, 1.15, -1.3]} rotation={[0, Math.PI / 4, 0]}>
@@ -753,7 +754,7 @@ function TirePile() {
       const col = i % 4, row = Math.floor(i / 4);
       return <group key={i} position={[(col % 2 ? .55 : -.55) + Math.sin(i*7)*.08, .06 + row*.211, (col < 2 ? -.55 : .55) + Math.cos(i*5)*.08]} rotation={[0,i*1.7,0]}><SmallModel file="PROP_WornTire" /></group>;
     })}
-  </group>;
+  </PickGroup>;
 }
 
 /** fixed yard junk (game/yardDressing.js): the dumpster by the scrap pile, old truck tires by the side bay */
@@ -768,12 +769,12 @@ function Customer() {
   const yardT = useRef(0);
   useFrame((_, dt) => { if ((yardT.current += dt) > 0.5) { yardT.current = 0; tickYard(); } tickJobs(Math.min(dt, 0.1)); tickTray(Math.min(dt, 0.1)); tickEngineStand(Math.min(dt, 0.1)); tickBenches(Math.min(dt, 0.1)); });
   return <>{game.jobs.map(w => { const j = jobById[w.id]; if (!j) return null;
-    return <group key={w.uid} position={[w.x, groundHeight(w.x, w.z), w.z]} rotation={[0, w.h, 0]}>
+    return <PickGroup pick={'job:' + w.uid} key={w.uid} position={[w.x, groundHeight(w.x, w.z), w.z]} rotation={[0, w.h, 0]}>
       <CustomerRide ride={rideOf(w)} body={paintOf(w)[0]} trim={paintOf(w)[1]} />
       {/* the owner stands just behind the vehicle, toward the lane, waiting (PROPOSAL spot) */}
       {personFor(w) ? <Person file={personFor(w)} position={[-0.9, 0, -(rideLen(w) / 2 + 0.75)]} rotation={[0, Math.PI, 0]} />
         : <Suspense fallback={null}><CustomerPerson variant={w.look} position={[-0.9, 0, -(rideLen(w) / 2 + 0.75)]} rotation={[0, Math.PI, 0]} /></Suspense>}
-    </group>; })}</>;
+    </PickGroup>; })}</>;
 }
 
 export default function Home() {
@@ -781,9 +782,9 @@ export default function Home() {
   const T = useTex();
   return <>
     <group position={[G.x, G.y, G.z]} rotation={[0, G.rot, 0]}><Forecourt /><Trailer T={T} /><Windmill /><Tank T={T} /><OfficePhoto /></group>{/* grandpa's #7 is not here: it sits in a shed behind the co-driver's son's shop in Iron Flats (docs/CANON.md). RaceCar stays for when it is moved. */}
-    {junkWorld.filter(j => !isCleared(j.id)).map(j => <group key={j.id} position={[j.x, groundHeight(j.x, j.z), j.z]} rotation={[0, j.lx * 0.7, 0]}><ShrinkingPile j={j}><Junk kind={j.kind} /></ShrinkingPile></group>)}
-    {SCRAP_HEAPS.filter(h => !heapTaken(h.id)).map((h, i) => <group key={h.id} position={[h.x, groundHeight(h.x, h.z), h.z]} rotation={[0, i * 1.3, 0]}><ScrapHeap seed={i} /></group>)}
-    {game.props.filter(p => p.uid !== game.buildMode?.moving?.uid).map(p => <group key={p.uid} position={[p.x, isPiece(p.id) ? height(p.x, p.z) : groundHeight(p.x, p.z), p.z]} rotation={[0, p.ry || 0, 0]}>{p.bp ? <BlueprintProp uid={p.uid} id={p.id} T={T} /> : <>{contactSize[p.id] && <ShopContact size={contactSize[p.id]} />}{MERGE_OK(p.id) ? <MergedStatic><PropModel id={p.id} T={T} mat={p.mat} uid={p.uid} /></MergedStatic> : <PropModel id={p.id} T={T} mat={p.mat} uid={p.uid} />}</>}</group>)}
+    {junkWorld.filter(j => !isCleared(j.id)).map(j => <PickGroup pick={'junk:' + j.id} key={j.id} position={[j.x, groundHeight(j.x, j.z), j.z]} rotation={[0, j.lx * 0.7, 0]}><ShrinkingPile j={j}><Junk kind={j.kind} /></ShrinkingPile></PickGroup>)}
+    {SCRAP_HEAPS.filter(h => !heapTaken(h.id)).map((h, i) => <PickGroup pick={'heap:' + h.id} key={h.id} position={[h.x, groundHeight(h.x, h.z), h.z]} rotation={[0, i * 1.3, 0]}><ScrapHeap seed={i} /></PickGroup>)}
+    {game.props.filter(p => p.uid !== game.buildMode?.moving?.uid).map(p => <PickGroup pick={'prop:' + p.uid} key={p.uid} position={[p.x, isPiece(p.id) ? height(p.x, p.z) : groundHeight(p.x, p.z), p.z]} rotation={[0, p.ry || 0, 0]}>{p.bp ? <BlueprintProp uid={p.uid} id={p.id} T={T} /> : <>{contactSize[p.id] && <ShopContact size={contactSize[p.id]} />}{MERGE_OK(p.id) ? <MergedStatic><PropModel id={p.id} T={T} mat={p.mat} uid={p.uid} /></MergedStatic> : <PropModel id={p.id} T={T} mat={p.mat} uid={p.uid} />}</>}</PickGroup>)}
     {PLACEMENT && <GarageCargo />}
     <Customer />
     <TirePile />

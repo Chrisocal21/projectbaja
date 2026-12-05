@@ -45,6 +45,7 @@
 .xhair { position: absolute; left: 50%; top: 50%; width: 22px; height: 22px; margin: -11px; pointer-events: none; }
 .xhair i { position: absolute; left: 50%; top: 50%; width: 4px; height: 4px; margin: -2px; border-radius: 50%; background: #fff; box-shadow: 0 0 3px #000; }
 .xhair::before { content: ''; position: absolute; inset: 0; border: 1.5px solid rgba(255, 255, 255, 0.28); border-radius: 50%; transition: transform 0.15s, border-color 0.15s; }
+.xhair:not(.hot):not(.build)::before, .xhair.hot:not(.build) i { opacity: 0; }
 .xhair.hot::before { border-color: var(--hud-acc); transform: scale(1.25); }
 .xhair.build::before { border-radius: 2px; border-color: rgba(255, 255, 255, 0.5); transform: scale(1.1); clip-path: polygon(0 0, 35% 0, 35% 100%, 0 100%, 0 0, 65% 0, 100% 0, 100% 100%, 65% 100%, 65% 0); }
 

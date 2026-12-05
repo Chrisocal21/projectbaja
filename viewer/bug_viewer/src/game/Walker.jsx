@@ -14,9 +14,9 @@ import { SITES, junctions } from '../worlds/county.js';
 import { stationLayout, siteToWorld } from '../worlds/stationLayout.js';
 import { GAS_BRANDS } from '../worlds/brands.js';
 import { shopName, isShop } from '../worlds/shopSites.js';
-import { activeType, vehicleType, localTo, standingVehicles } from './fleet.js';
-import { nearestProp, benchSpot, PEG } from './fixtures.js';
-import { aimedProp } from './furnish.js';
+import { activeType, vehicleType, standingVehicles } from './fleet.js';
+
+
 // what the crosshair is on comes from the real mesh under it (BuildModel's DetachGlow sets game.look), not from guessed boxes
 /** looking at a seat through the cage tubes: the mesh ray hits the tubes first, so a seat also answers to a plain look-at box */
 const seatAim = (eye, look, pose, y) => {   // two roomy boxes over each seat (floor to roof, with a cage and lift in the way)
@@ -41,21 +41,21 @@ import { CAMPER, walkingLevel, STAIRS, LOFT, inOffice, inWing, wingLevel } from 
 import { hasStage } from './upgrades.js';
 import { sunDirection } from '../worlds/clock.js';
 import { clockHour, SUN_FOLLOW } from './clock.js';
-import { aimsAt, aimsAtBox, lookDir, wallBlocks } from './aim.js';   // one rule
+import { aimsAtBox, lookDir } from './aim.js';   // one rule
 import { pad } from './gamepad.js';
 import { FEEL } from './restPose.js';
-import { carFitReady } from './carSnap.js';
 import { pickWork } from './workTarget.js';
 import { workVehicles } from './projects.js';
 import { zoneAt, isDriveable, missingToDrive } from '../rules/restore.js';
-import { machineNear, planAtMachine } from './tireMachine.js';
+import { planAtMachine } from './tireMachine.js';
 import { aimingHeld } from '../placement/input.js';   // ?placement=1: Shift snaps (not runs) while a held item is aimed at a vehicle surface
 const TRAILER_DOOR = (() => { const [x, z] = toW(SITES.garage, CAMPER.doorX, CAMPER.doorZ); return { x, z }; })();
 import { finishPrompt } from './finishWork.js';
 import { pressurePrompt } from './pressureWork.js';
 import { recoveryPrompt } from './recoveryWork.js';
 import { canPrompt } from './fuelCan.js';
-import { aimDist } from './aim.js';
+import { PICK_REACH, firstPick } from './pickRay.js';
+import { modelHit, pickModel, pickOverlay, zone } from './PickGroup.jsx';
 import { held, toolInHand, nameOfItem, sizeOf, inGarageZone, boxItems, carItems } from './items.js';
 import { containers, containerById, CONTAINER_RULES } from './loot.js';
 import { partById, partState, bodyById, wheelSetFits, wheelById } from '../build.js';
@@ -151,10 +151,8 @@ function carAction0(zone, ap, W) {   // ap = the part of the car the crosshair i
   }
   return { type: 'none', text: '' };
 }
-// PROPOSAL (design guesses): aim volumes for fixed targets. r = how far the crosshair may be from the centre line, h = height, dy = height of the base above the floor.
-const AIM_DEFAULT = { r: 1.0, h: 1.8 };
-const ITEM_AIM = { 1: { r: 0.17, h: 0.3 }, 2: { r: 0.25, h: 0.4 }, 3: { r: 0.34, h: 0.5 }, 4: { r: 0.42, h: 0.6 } };   // an item's hit volume by its size: about the size of the crate it is drawn as
-const AIM_TARGET = { tarp: { r: 1.4, h: 0.8 }, al: { r: 1.0, h: 1.8 }, bench: { r: 1.3, h: 1.2 }, letter: { r: 0.4, h: 0.2, dy: 0.98 }, breaker: { r: 0.5, h: 1.0, dy: 0.9 }, openSwitch: { r: 0.6, h: 1.2, dy: 0.5 }, pump: { r: 0.8, h: 1.8 }, store: { r: 2.5, h: 3.0 } };
+// Interaction areas on static sites which do not expose a separate model.
+const SERVICE = { tarp:[2.4,1.3,0], al:[0.7,1.8,0], breaker:[0.55,0.8,0.9], openSwitch:[0.5,0.7,0.6], pump:[1.4,1.8,0], store:[2,1.3,0] };
 let STATION_LIST = null;
 /** the highway stations within 60 m of (x, z), with their layouts (computed once) */
 function stationsNear(x, z) {
@@ -167,20 +165,22 @@ const SHOP = SITES.shop, PUMPS = TARGETS.filter(t => t.id === 'pump');
 let promptErr = false;
 let wallCache = { src: null, list: [] };
 export default function Walker({ world, sun }) {
-  const { camera, gl } = useThree();
+  const { camera, gl, scene } = useThree();
+  const boxes=useRef(false), zones=useRef(new Map()), overlay=useRef();
+  useEffect(()=>{ overlay.current=pickOverlay(scene); return ()=>overlay.current.dispose(); },[scene]);
   const st = useRef({ x: 0, z: 0, y: 0, yaw: 0, pitch: 0, vx: 0, vz: 0, t: 0, keys: {}, on: false });
   useEffect(() => {
     const s = st.current, el = gl.domElement;
     window.__walk = s;   // test hook
     const move = e => { if (!game.onFoot || game.flyMode || document.pointerLockElement !== el || game.paused) return; const [kx, ky] = lookScale(); s.yaw -= e.movementX * 0.0022 * kx; s.pitch = Math.max(-1.3, Math.min(1.3, s.pitch - e.movementY * 0.0022 * ky)); };
-    const kd = e => { s.keys[e.code] = true; }, ku = e => { s.keys[e.code] = false; }, blur = () => { s.keys = {}; };
+    const kd = e => { if (e.code === 'F8' && !e.repeat && new URLSearchParams(location.search).has('dev')) { e.preventDefault(); boxes.current = !boxes.current; } s.keys[e.code] = true; }, ku = e => { s.keys[e.code] = false; }, blur = () => { s.keys = {}; };
     window.addEventListener('mousemove', move); window.addEventListener('keydown', kd); window.addEventListener('keyup', ku); window.addEventListener('blur', blur);
     return () => { window.removeEventListener('mousemove', move); window.removeEventListener('keydown', kd); window.removeEventListener('keyup', ku); window.removeEventListener('blur', blur); camera.rotation.order = 'XYZ'; };
   }, [camera, gl]);
 
   useFrame((_, rawDt) => {
     const s = st.current, dt = Math.min(rawDt, 0.05);
-    if (game.paused || game.flyMode) return;
+    if (game.paused || game.flyMode) { overlay.current?.update(null,null); return; }
     if (pad.on && game.onFoot && (pad.lookX || pad.lookY)) { const [kx, ky] = lookScale(); s.yaw -= pad.lookX * dt * 2.6 * kx; s.pitch = Math.max(-1.3, Math.min(1.3, s.pitch - pad.lookY * dt * 2.0 * ky)); }   // right stick looks
     if (game.teleportTo && game.onFoot) { const t = game.teleportTo; game.teleportTo = null; s.x = t.x; s.z = t.z; if (!t.keepYaw) s.yaw = t.h + Math.PI; s.y = world.height(t.x, t.z) + 0.3; s.vx = s.vz = 0; }   // Admin > Races: go to a course
     if (game.onFoot) {
@@ -233,95 +233,120 @@ export default function Walker({ world, sun }) {
     // ---- what would E do right now? ----  (guarded: an error here must never stop the frame, or the whole screen goes black)
     try {
     const px = game.pos.x, pz = game.pos.z, foot = game.onFoot, pose = game.pose;
-    let best = null, bd = 1e9;
-    const eye = { x: camera.position.x, y: camera.position.y, z: camera.position.z }, look = lookDir(s.yaw, s.pitch);
-    // shape = { r, h, dy } vertical post (radius, height, offset above the floor you stand on) or { box:{hx,hz,h,yaw} }. On foot the view ray must pass through it.
-    if (wallCache.src !== world.obstacles) wallCache = { src: world.obstacles, list: world.obstacles.filter(c => c[3] === 99) };   // solid walls only: nothing can be reached through them
-    const consider = (id, x, z, r, face, bonus = 1, shape = AIM_DEFAULT) => {
-      const dx = x - px, dz = z - pz, d = Math.hypot(dx, dz); if (d > r) return;
-      if (foot && wallBlocks(eye, x, z, shape.own ? wallCache.list.filter(w => Math.hypot(w[0] - x, w[1] - z) > w[2] + 0.7) : wallCache.list)) return;   // own: a bin or chest is solid itself, so its own circle must not block the view of it
-   // (cheap distance first: the terrain height below is costly and most targets are far away)
-      if (foot && world.id === 'county' && s.y > world.height(x, z) + 1.4) return;
-      if (foot && !(shape.box ? aimsAtBox(eye, look, { x, z, y: s.y, ...shape.box }, r) : aimsAt(eye, look, { x, z, y: s.y + (shape.dy || 0), h: shape.h, r: shape.r }, r))) return;
-      if (d * bonus < bd) { bd = d * bonus; best = id; }
-      return d;   // reached and aimed at: how far
-    };
-    if (Math.hypot(px - SHOP.x, pz - SHOP.z) < 11) consider('shop', SHOP.x, SHOP.z, 11, false, 1, { r: 3.5, h: 4 });
+    const eye = camera.position, look = lookDir(s.yaw, s.pitch), hits = [], debug = boxes.current ? [] : null;
+    const obstacles = world.obstacles;
+    if (wallCache.src !== obstacles) wallCache = { src: obstacles, list: obstacles.filter(c => c[3] === 99 && !c.furniture) };
+    const walls = wallCache.list;
+    let best = null, driveDistance = Infinity;
+    function offer(entry, action, reach, precise = false) {
+      if (!foot || !entry) return;
+      const hit = modelHit(entry,eye,look,reach,walls,precise);
+      if (debug && !entry.dirty) debug.push(entry);
+      if (hit) hits.push({ ...hit, action });
+    }
+    function nearby(x,z,r) { return Math.abs(px-x)<=r && Math.abs(pz-z)<=r; }
+    function model(key,action,x,z,reach,precise=false) {
+      if (nearby(x,z,reach+5)) offer(pickModel(key),action,reach,precise);
+    }
+    function area(id,x,z,width,height,length=width,yaw=0,dy=0,reach=PICK_REACH.station,driveReach=0) {
+      if (!nearby(x,z,Math.max(driveReach,reach+Math.max(width,length)))) return;
+      if (!foot) {
+        const d = Math.hypot(px-x,pz-z);
+        if (d < driveReach && d < driveDistance) { driveDistance=d; best=id; }
+        return;
+      }
+      const key = id+'@'+x+','+z;
+      let e = zones.current.get(key);
+      if (!e) { e=zone(key,x,world.height(x,z)+dy,z,width,height,length,yaw); zones.current.set(key,e); }
+      offer(e,id,reach);
+    }
+    area('shop',SHOP.x,SHOP.z,4,3,4,0,0,PICK_REACH.station,11);
     let nearPump = false;
     for (const t of TARGETS) {
-      if (t.id === 'pump') { if (Math.hypot(px - t.x, pz - t.z) < 14) nearPump = true; if (!foot && game.fueled) continue; }
+      if (t.id === 'bench') continue;
+      if (t.id === 'pump') { if (Math.hypot(px-t.x,pz-t.z)<14) nearPump=true; if (!foot && game.fueled) continue; }
       if (!foot && !t.car) continue;
-      if (t.id === 'bench') { const b = nearestProp(game.props, 'workbench', px, pz); if (!b) continue; const [bx, bz] = benchSpot(b); consider('bench', bx, bz, t.r, t.face, t.bonus || 1, AIM_TARGET.bench); continue; }   // Stage 4d: the workbench is a prop, E works wherever it stands
-      consider(t.id, t.x, t.z, t.r, t.face, t.bonus || 1, AIM_TARGET[t.id]);
+      const [width,height,dy] = SERVICE[t.id] || [1,1.8,0];
+      area(t.id,t.x,t.z,width,height,width,0,dy,PICK_REACH.station,t.car?t.r:0);
     }
     game.nearStation = null;
-    for (const st of stationsNear(px, pz)) {   // highway gas stations and rest stops: fuel, shop, wash and the quick-fix bay
-      const L = st.layout, w = (lx, lz) => siteToWorld(st.s, lx, lz), brand = L.brand >= 0 ? GAS_BRANDS[L.brand].name : isShop(st.s) ? shopName(st.s) : 'REST STOP';
-      if (Math.hypot(px - st.s.x, pz - st.s.z) < 40) game.nearStation = { name: brand, brand: L.brand >= 0 ? brand : undefined, type: st.s.type, site: st.s };
-      for (const [lx, lz] of L.spots.pump) { const [x, z] = w(lx, lz); if (Math.hypot(px - x, pz - z) < 14) nearPump = true; if (!foot && game.fueled) continue; consider('pump', x, z, foot ? 5 : 7, false, 1, AIM_TARGET.pump); }
-      if (L.spots.shop && foot) { const [x, z] = w(...L.spots.shop); consider('stshop', x, z, 3, false, 0.8, { r: 1.4, h: 2.2 }); }
-      if (L.spots.wash) { const [x, z] = w(...L.spots.wash); consider('wash', x, z, 5, false, 0.9, { r: 2, h: 2.4 }); }
-      if (L.spots.fix) { const [x, z] = w(...L.spots.fix); consider('stfix', x, z, 5, false, 0.9, { r: 2, h: 2.4 }); }
-    }
-    if (!nearPump) game.fueled = false;
-    tickDustyShop();   // anything unpaid goes back on the shelf once you are out of the store
-    if (foot) { const [wx, wz] = toW(SITES.warehouse, -9.4, 0); consider('warehouse', wx, wz, 3.2, false, 0.8, { r: 0.9, h: 1.5 }); }   // the scrap buyer's counter
-    if (foot) for (const st of STANDS) { const [sx, sz] = toW(SITES.garage, st.lx, st.lz); consider('stand:' + st.id, sx, sz, 3.0, false, 0.7, { r: 0.55, h: 1.7 }); }   // Walt's supply stands
-    if (foot) for (const q of game.props) if (q.bp) { const it = buildById[q.id]; consider('bp:' + q.uid, q.x, q.z, 3.4, false, 0.4, { box: { hx: (it?.len || 1) / 2 + 0.1, hz: 0.5, h: 2.2, yaw: q.ry || 0 }, own: true }); }   // a blueprint: put materials in, build it by hand (game/bpWork.js)
-    if (foot) for (const q of game.props) if (isBin(q.id) && !q.bp) consider('bin:' + q.uid, q.x, q.z, 2.4, false, 0.85, { r: 0.6, h: 1.1, own: true });   // bins, tool chests and racks hold things
-    if (foot) { const pc = nearestProp(game.props, 'computer', px, pz); if (pc) consider('pc', pc.x, pc.z, 2.2, false, 0.9, { r: 1.1, h: 1.2 }); }
-    if (foot && held()) { const tm = machineNear(); if (tm && planAtMachine()) consider('tirem', tm.x, tm.z, 2.8, false, 0.8, { r: 1.0, h: 1.6 }); }   // a wheel, rim or tire in hand, at the tire machine
-    if (foot) { const pb = nearestProp(game.props, 'pegboard', px, pz); if (pb) consider('peg', pb.x, pb.z, 4.5, false, 0.9, { box: { hx: PEG.w / 2, hz: 0.6, y: s.y + PEG.y - PEG.h / 2, h: PEG.h, yaw: pb.ry || 0 } }); }
-    const cl = foot && pose ? carLocal() : null;
-    game.nearCar = !!cl?.near; game.carZone = cl?.zone || null;
-    const wv = foot && !game.buildMode ? pickWork({ x: px, z: pz }, workVehicles()) : null;   // the restorable vehicle you stand at: the Bug, or a donor / project
-    game.work = wv ? { id: wv.id, active: wv.v.active, uid: wv.v.uid, name: wv.v.name, build: wv.v.build, pose: wv.v.pose, width: wv.v.width, length: wv.v.length, def: wv.v.def, lx: wv.lx, lz: wv.lz, zone: zoneAt(wv.v.def, wv.lx, wv.lz) } : null;
-    game.inGarage = !!pose && inGarageZone(px, pz) && inGarageZone(pose.x, pose.z);
-    // loose items: the hit volume is the size of the item, and the pick is the FIRST item the view ray reaches (not the nearest to your feet, not one behind the thing you look at)
-    let aimedItem = null, aimedD = 1e9;
-    if (foot) for (const it of game.items) if (it.loc === 'world') {
-      if (it.kind === 'shell') { consider('item:' + it.uid, it.x, it.z, 3.6, true, 0.5, { r: 0.9, h: 0.9, dy: it.y || 0 }); continue; }
-      const dx = it.x - px, dz = it.z - pz; if (dx * dx + dz * dz > 5.76) continue;   // 2.4 m
-      const sz = ITEM_AIM[sizeOf(it.kind, it.id)] || ITEM_AIM[2], onTop = (it.y || 0) > 0.5;   // onTop: lying on a bench or shelf, so the furniture's own solid circles must not hide it
-      if (wallBlocks(eye, it.x, it.z, onTop ? wallCache.list.filter(w => Math.hypot(w[0] - it.x, w[1] - it.z) > w[2] + 0.7) : wallCache.list)) continue;
-      const d = aimDist(eye, look, { x: it.x, z: it.z, y: s.y + (it.y || 0), h: sz.h, r: sz.r }, 2.4);
-      if (d !== null && d < aimedD) { aimedD = d; aimedItem = 'item:' + it.uid; }
-    }
-    // Dusty's goods: only from inside the store; like loose items, the first one the view ray reaches wins
-    if (foot && Math.hypot(px - SITES.gas.x, pz - SITES.gas.z) < 25) {
-      const G2 = SITES.gas, gc = Math.cos(G2.rot), gn = Math.sin(G2.rot), dx = px - G2.x, dz = pz - G2.z;
-      if (inStore(dx * gc - dz * gn, dx * gn + dz * gc)) for (const [what, lx, ly, lz] of GOODS_SPOTS) {
-        const [x, z] = toW(G2, lx, lz); if (Math.hypot(x - px, z - pz) > 2.4) continue;
-        const d = aimDist(eye, look, { x, z, y: G2.y + ly, h: ly < 0.2 ? 0.5 : 0.3, r: 0.32 }, 2.4);
-        if (d !== null && d < aimedD) { aimedD = d; aimedItem = 'good:' + what; }
+    for (const st of stationsNear(px,pz)) {
+      const L=st.layout, w=(lx,lz)=>siteToWorld(st.s,lx,lz);
+      if (Math.hypot(px-st.s.x,pz-st.s.z)<40) game.nearStation={name:L.brand>=0?GAS_BRANDS[L.brand].name:isShop(st.s)?shopName(st.s):'REST STOP',brand:L.brand>=0?L.brand:undefined,type:st.s.type,site:st.s};
+      for (const p of L.spots.pump) {
+        const [x,z]=w(...p); if (Math.hypot(px-x,pz-z)<14) nearPump=true;
+        if (foot || !game.fueled) area('pump',x,z,1.6,1.8,1.6,0,0,PICK_REACH.station,7);
+      }
+      for (const [spot,id] of [['shop','stshop'],['wash','wash'],['fix','stfix']]) if (L.spots[spot]) {
+        const [x,z]=w(...L.spots[spot]); area(id,x,z,2,2.4,2,0,0,PICK_REACH.station,spot==='shop'?0:5);
       }
     }
-    if (aimedItem && !(best && !best.startsWith('item:') && best !== 'bench' && bd < aimedD * 0.5)) { best = aimedItem; bd = Math.min(bd, aimedD * 0.5); }
-    if (foot) for (const c of containers) { if (c.id === 'racecar' && raceCarStage() < 2) continue; consider('box:' + c.id, c.x, c.z, c.type === 'car' ? 3.4 : 2.2, c.type !== 'car', 0.55, c.type === 'car' ? { r: 1.3, h: 1.5 } : { r: 0.8, h: 1.1, own: true }); }   // own: a tool chest is solid itself, its own circle must not hide it
-    if (foot) for (const h of SCRAP_HEAPS) if (!heapTaken(h.id)) consider('heap:' + h.id, h.x, h.z, 2.6, true, 0.6, { r: 1.2, h: 1.0 });
-    if (foot) for (const w of game.jobs) consider('job:' + w.uid, w.x, w.z, 4.6, false, 0.5, { r: 1.0, h: 1.9 });
-    if (foot && held() && isTire(held())) consider('tirepile', tirePileWorld.x, tirePileWorld.z, 3.4, false, 0.8, { r: 1.5, h: 1.4 });   // yard cleanup
-    if (foot) consider('trailer', TRAILER_DOOR.x, TRAILER_DOOR.z, 2.6, false, 0.8, { r: 0.9, h: 2.0 });
-    if (foot) for (const j of junkWorld) if (!isCleared(j.id)) consider('junk:' + j.id, j.x, j.z, 2.8, true, 0.6, { r: 0.8, h: 0.9 });
-    if (foot) for (const v of standingVehicles()) { const t = vehicleType(v.id), l = localTo(v.pose, px, pz); if (Math.abs(l.lx) < t.width / 2 + 1.9 && Math.abs(l.lz) < t.length / 2 + 1.6) consider(v.forSale ? 'dealer' : 'veh:' + v.id, v.pose.x, v.pose.z, 9, false, 0.7, { box: { hx: t.width / 2, hz: t.length / 2, h: 1.7, yaw: v.pose.h } }); }
-    const W = game.work, wAimed = !!W && aimsAtBox(eye, look, { x: W.pose.x, z: W.pose.z, y: s.y, hx: W.width / 2 + 0.1, hz: W.length / 2, h: 1.7, yaw: W.pose.h }, 4.5);
-    if (W && (wAimed || carFitReady()) && (!best || bd > 0.9) && (W.id !== 'bug' || game.owned.has('car:bug') || game.dev)) {
-      game.carPlan = carAction(W.zone, AIM_AP[game.look] || seatAim(eye, look, W.pose, s.y), W); best = 'car:' + game.carPlan.type;   // work in place on this vehicle (its own parts)
-    } else if (pose) {
-      const bt = activeType(), carAimed = foot && cl?.near && aimsAtBox(eye, look, { x: pose.x, z: pose.z, y: s.y, hx: bt.width / 2 + 0.1, hz: bt.length / 2, h: 1.7, yaw: pose.h }, 4.5);   // the car itself (door/hood/boot zone still comes from where you stand)
-      if ((carAimed || carFitReady()) && (!best || bd > 0.9)) {   // holding a part that fits: the car is the target even when the crosshair is on the empty hub
-        if (!(game.owned.has('car:bug') || game.dev)) best = 'bug';
-        else { game.carPlan = carAction(cl.zone, activeType().kind === 'build' ? AIM_AP[game.look] || seatAim(eye, look, pose, s.y) : null); best = 'car:' + game.carPlan.type; }
+    if (!nearPump) game.fueled=false;
+    tickDustyShop();
+    const cl=foot && pose ? carLocal():null;
+    game.nearCar=!!cl?.near; game.carZone=cl?.zone || null;
+    game.inGarage=!!pose && inGarageZone(px,pz) && inGarageZone(pose.x,pose.z);
+    game.onProperty=foot && onProperty(px,pz); game.canBuild=game.onProperty && garageClean();
+    const vehicles=foot && !game.buildMode ? workVehicles():[];
+    if (foot && !game.buildMode) {
+      const {hand,furniture,vehicle}=PICK_REACH;
+      for (const it of game.items) if (it.loc==='world') model('item:'+it.uid,'item:'+it.uid,it.x,it.z,hand);
+      for (const p of game.props) {
+        if (!nearby(p.x,p.z,9)) continue;
+        let action=null;
+        if (p.bp) action='bp:'+p.uid;
+        else if (isBin(p.id)) action='bin:'+p.uid;
+        else if (p.id==='workbench') action='bench';
+        else if (p.id==='computer') action='pc';
+        else if (p.id==='pegboard') action='peg';
+        else if (p.id==='tireChanger' && held() && planAtMachine()) action='tirem';
+        else if (!isPiece(p.id) && game.canBuild) action='furn:'+p.uid;
+        model('prop:'+p.uid,action,p.x,p.z,furniture,true);
       }
-      else if (!foot && bugAsleep()) best = 'crank';
-      else if (!foot && !best && Math.abs(game.speed) < 4) best = 'exit';
+      for (const c of containers) if (c.id!=='racecar' || raceCarStage()>=2) model('box:'+c.id,'box:'+c.id,c.x,c.z,furniture);
+      for (const st of STANDS) { const [x,z]=toW(SITES.garage,st.lx,st.lz); model('stand:'+st.id,'stand:'+st.id,x,z,furniture,true); }
+      for (const h of SCRAP_HEAPS) if (!heapTaken(h.id)) model('heap:'+h.id,'heap:'+h.id,h.x,h.z,furniture);
+      for (const j of junkWorld) if (!isCleared(j.id)) model('junk:'+j.id,'junk:'+j.id,j.x,j.z,hand);
+      for (const w of game.jobs) model('job:'+w.uid,'job:'+w.uid,w.x,w.z,vehicle,true);
+      if (held() && isTire(held())) model('tirepile','tirepile',tirePileWorld.x,tirePileWorld.z,furniture);
+      const G=SITES.gas, dx=px-G.x,dz=pz-G.z,c=Math.cos(G.rot),n=Math.sin(G.rot);
+      if (inStore(dx*c-dz*n,dx*n+dz*c)) for (const [what,lx,,lz] of GOODS_SPOTS) {
+        const [x,z]=toW(G,lx,lz); model('good:'+what,'good:'+what,x,z,hand);
+      }
+      const [wx,wz]=toW(SITES.warehouse,-9.4,0); area('warehouse',wx,wz,1.6,1.5);
+      area('trailer',TRAILER_DOOR.x,TRAILER_DOOR.z,1,2);
+      for (const v of vehicles) model('work:'+v.id,'work:'+v.id,v.pose.x,v.pose.z,vehicle,true);
+      for (const v of standingVehicles()) {
+        if (vehicles.some(w=>w.id===v.id)) continue;
+        const t=vehicleType(v.id), action=v.forSale?'dealer':'veh:'+v.id;
+        if (pickModel('vehicle:'+v.id)) model('vehicle:'+v.id,action,v.pose.x,v.pose.z,vehicle,true);
+        else area(action,v.pose.x,v.pose.z,t.width,1.7,t.length,v.pose.h,0,vehicle);
+      }
+      if (pose && !vehicles.some(w=>w.active)) {
+        const t=activeType();
+        if (pickModel('vehicle:'+t.id)) model('vehicle:'+t.id,'active',pose.x,pose.z,vehicle,true);
+        else area('active',pose.x,pose.z,t.width,1.7,t.length,pose.h,0,vehicle);
+      }
     }
-    if (game.buildMode) best = null;
-    game.onProperty = foot && onProperty(px, pz); game.canBuild = game.onProperty && garageClean();
-    if (foot && !best && !game.buildMode && game.canBuild) {   // Stage 4f: furniture is picked up by clicking it, no build menu needed
-      const fp = aimedProp(game.props.filter(q => !isPiece(q.id)).map(q => ({ uid: q.uid, x: q.x, z: q.z, r: buildById[q.id]?.pickR ?? buildById[q.id]?.r })), px, pz, game.face, 5, { origin: eye, dir: look });
-      if (fp) { const q = game.props.find(o => o.uid === fp.uid); if (!q || !wallBlocks(eye, q.x, q.z, wallCache.list)) best = 'furn:' + fp.uid; }
-    }
+    const winner=firstPick(hits,game.pickKey);
+    game.pickKey=winner?.key || null;
+    game.look=winner?.slot || null;
+    game.snapAim=!!winner?.action?.startsWith('work:');
+    if (foot) best=winner?.action || null;
+    const targetVehicle=vehicles.find(v=>'work:'+v.id===best);
+    const wv=pickWork({x:px,z:pz},targetVehicle?[targetVehicle]:vehicles,targetVehicle?PICK_REACH.vehicle:1.5);
+    game.work=wv?{...wv.v,lx:wv.lx,lz:wv.lz,zone:zoneAt(wv.v.def,wv.lx,wv.lz)}:null;
+    if (targetVehicle && game.work || best==='active') {
+      if ((targetVehicle?.id || game.active)==='bug' && !(game.owned.has('car:bug') || game.dev)) best='bug';
+      else {
+        const W=targetVehicle?game.work:null;
+        game.carPlan=carAction(W?.zone || cl?.zone,AIM_AP[game.look] || (W ? seatAim(eye,look,W.pose,s.y):null),W);
+        best='car:'+game.carPlan.type;
+      }
+    } else if (!foot && pose && bugAsleep()) best='crank';
+    else if (!foot && pose && !best && Math.abs(game.speed)<4) best='exit';
+    if (game.buildMode) best=null;
+    overlay.current?.update(best ? winner:null,debug);
     game.target = best; setPrompt(game.buildMode ? '' : promptText(best));
     game.choiceMenu = !game.buildMode && best?.startsWith('car:') && game.carPlan?.choices ? { items: game.carPlan.choices, pick: game.carPick.i % game.carPlan.choices.length } : null;
     } catch (err) { if (!promptErr) { promptErr = true; console.error('[walker] prompt failed (game keeps running):', err); } game.target = null; game.choiceMenu = null; setPrompt(''); }
