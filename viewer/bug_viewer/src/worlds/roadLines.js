@@ -1,6 +1,7 @@
 // Every road, track and drive in the county as one list, for the things that must keep clear of them (the farmland, build sites).
-import { ROADS, TRAILS, circuit, pitLane, dirtStrip, offroad, propertyDrives, highways, junctions, RXC, MXC, SCC, HCC, MAP_HCC, MAP_STAGES, PDC } from './county.js';
+import { RAIL, ROADS, TRAILS, circuit, pitLane, dirtStrip, offroad, propertyDrives, highways, junctions, RXC, MXC, SCC, HCC, MAP_HCC, MAP_STAGES, PDC } from './county.js';
 import { makeRoadIndex } from './farmRoads.js';
+import { CLEAR } from './railLine.js';
 
 const ROADS_HALF = { highway: 5.5, street: 5, gravel: 4, dirt: 3.2 };   // PROPOSAL half widths for the hand-built roads
 let cached = null;
@@ -18,6 +19,7 @@ export function roadLines() {
   PDC.roads.forEach(r => add(r.path.pts, 3.6, true, r.name));
   propertyDrives.forEach(d => add(d.pts, d.core, d.material === 'dirt', 'property drive'));
   (junctions()?.roadside?.sites || []).forEach(s => s.drive && add(s.drive.pts, 4.5, s.drive.material !== 'asphalt', 'roadside drive'));
+  if (RAIL) [RAIL.main, ...RAIL.sidings].forEach((L, i) => add(L, CLEAR, false, i ? 'rail siding' : 'rail line'));   // the right of way: fields, trees and buildings keep off
   return out;
 }
 export const roadIndex = () => (cached ??= makeRoadIndex(roadLines()));

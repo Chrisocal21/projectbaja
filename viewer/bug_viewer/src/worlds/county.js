@@ -20,6 +20,7 @@ import { regionalDirtRoads } from './regionalRoads.js';
 import { buildRoadside } from './roadside.js';
 import { buildShops } from './shopSites.js';
 import { REAL_PLACES, projectPlace } from '../game/realPlaces.js';
+import { railPath, offsetPath, lineIndex, ballastAt, crossings as railCrossingsOf, SIDINGS, BALLAST, STEP as RAIL_STEP } from './railLine.js';
 import { buildRaceCourses } from './raceCourses.js';
 import { townStreets, MAIN_Z as MAIN_Z_EC } from './elCentro.js';
 import { layoutRallycross } from './rallycross.js';
@@ -576,7 +577,27 @@ function accessAt(x,z,baseHeight) {
   }
   return baseHeight;
 }
-export const height = (x,z) => accessAt(x,z,terrainBeforeDrive(x,z));
+// World plan F2 (PROPOSAL): the rail line (worlds/railLine.js) on its stone bed. The bed is part of the ground, so wheels ride up
+// onto it; it sinks to nothing where a road crosses, and the rails there sit in the road. ?realmap only.
+export const RAIL = REAL ? (() => {
+  const main = railPath(), sidings = SIDINGS.map(sd => offsetPath(main, sd.off, sd.s0, sd.s1)), all = [main, ...sidings];
+  const xs = all.flat().map(p => p.x), zs = all.flat().map(p => p.z), pad = BALLAST.foot;
+  return { main, sidings, index: lineIndex(all), box: { x0: Math.min(...xs) - pad, x1: Math.max(...xs) + pad, z0: Math.min(...zs) - pad, z1: Math.max(...zs) + pad } };
+})() : null;
+let railX = null;
+/** where the track crosses a road (worked out once the highways are in) */
+export const railCrossings = () => !RAIL || !HW ? [] : railX ??= railCrossingsOf(RAIL.main, [
+  ...ROADS.map(r => ({ pts: r.path.pts, half: { highway: 5.5, street: 5, gravel: 4, dirt: 3.2 }[r.kind] ?? 4, name: r.kind })),
+  ...HW.roads.map(r => ({ pts: r.pts, half: r.style.half, name: r.name || r.kind }))]);
+/** metres the stone bed stands above the ground at (x, z): 0 off the bed and at road crossings */
+export function railBed(x, z) {
+  const b = RAIL?.box; if (!b || x < b.x0 || x > b.x1 || z < b.z0 || z > b.z1) return 0;
+  const n = RAIL.index.near(x, z, BALLAST.foot / 2); if (!n) return 0;
+  let k = 1;
+  if (n.line === 0) { const s = RAIL.main[n.i].s + n.t * RAIL_STEP; for (const c of railCrossings()) k = Math.min(k, Math.max(0, Math.min(1, (Math.abs(s - c.s) - c.half / Math.sin(c.angle * Math.PI / 180) - 2) / 12))); }
+  return ballastAt(n.d) * k;
+}
+export const height = (x,z) => accessAt(x,z,terrainBeforeDrive(x,z)) + (RAIL ? railBed(x, z) : 0);
 export const offroadFeatureCount = FIELD ? FIELD.count : 0;
 /** metres of creek / river water over the ground at (x, z), 0 = dry */
 export const waterDepthAt = FIELD ? (x, z) => FIELD.waterDepthAt(x, z, groundOnly(x, z)) : () => 0;
@@ -587,7 +608,7 @@ export const wildDecks = () => FIELD?.decks || [];
 export const waterFlowAt = FIELD ? (x, z) => (FIELD.waterDepthAt(x, z, groundOnly(x, z)) > 0.05 ? FIELD.flowAt(x, z) : null) : () => null;
 export const wildTrunksNear = FIELD ? FIELD.trunksNear : () => [];
 export const offroadPlan = () => FEAT;   // test / map hook
-export const surface = (x, z) => { if (localPavedAt(x, z)) return SURFACES.asphalt; if (FIELD && waterDepthAt(x, z) > 0.05) return SURFACES.mud; /* a creek bed is wet mud */ if (REAL) { const paved = HW.surfaceKey(x, z); if (paved === 'asphalt' || paved === 'gravel') return SURFACES[paved]; } const drive = accessAt(x,z); return drive ? SURFACES[drive] : localSurface(x, z); };
+export const surface = (x, z) => { if (localPavedAt(x, z)) return SURFACES.asphalt; if (RAIL && railBed(x, z) > 0.05) return SURFACES.gravel; if (FIELD && waterDepthAt(x, z) > 0.05) return SURFACES.mud; /* a creek bed is wet mud */ if (REAL) { const paved = HW.surfaceKey(x, z); if (paved === 'asphalt' || paved === 'gravel') return SURFACES[paved]; } const drive = accessAt(x,z); return drive ? SURFACES[drive] : localSurface(x, z); };
 BIO.paint(R, { SID, ground: base, height });   // biome rivers and trails (after the roads they leave)
 export const isRoad = REAL ? (x, z) => (x >= -HALF && x < HALF && z >= -HALF && z < HALF && (R.isRoad(x, z) || RC.isRoad(x, z))) || HW.isNear(x, z, 3) || !!accessAt(x,z) : R.isRoad;
 // ---------------- floors: slabs and paving that stand above the levelled pad (what wheels and feet actually stand on) ----------------

@@ -315,7 +315,11 @@ export function buildLand({ bounds, valley, roads = [], wet = [], sites = [], wa
     const B = p.piece.block, mu = (p.u0 + p.u1) / 2, mv = (p.v0 + p.v1) / 2, area = (p.u1 - p.u0) * (p.v1 - p.v0);
     p.x = mu * B.ca - mv * B.sa; p.z = mu * B.sa + mv * B.ca; p.area = area;
     const c = cellAt(p.x, p.z), openDesert = c < 0 || (cls[c] === OUT && coarse(CV, p.x, p.z) < KEEP);   // (its middle may be a yard or road: not desert)
-    const out = !p.cells || openDesert || coarse(CV, p.sx / p.cells, p.sz / p.cells) < KEEP, small = p.cells * res * res < Math.max(MIN_FIELD, area * 0.25);
+    const cx0 = p.sx / p.cells, cz0 = p.sz / p.cells, cc = p.cells ? cellAt(cx0, cz0) : -1;
+    // a field wrapped right round a built place (Walt's yard) has that place as its middle: judge it by points on its own ground instead
+    const ownIn = ([a, b]) => { const u = p.u0 + (p.u1 - p.u0) * a, v = p.v0 + (p.v1 - p.v0) * b, x = u * B.ca - v * B.sa, z = u * B.sa + v * B.ca, k = cellAt(x, z); return k >= 0 && lab[k] === p.index && coarse(CV, x, z) >= KEEP; };
+    const ringed = cc >= 0 && cls[cc] === BUILT && [[0.2, 0.2], [0.8, 0.2], [0.2, 0.8], [0.8, 0.8], [0.5, 0.1], [0.5, 0.9], [0.1, 0.5], [0.9, 0.5]].filter(ownIn).length >= 4;
+    const out = !p.cells || openDesert || (coarse(CV, cx0, cz0) < KEEP && !ringed), small = p.cells * res * res < Math.max(MIN_FIELD, area * 0.25);
     p.dropped = out || small; p.fallow = small && !out;
   }
   // 10a. a field that reaches the water or the beach is left out whole (open ground, not weeds): the farmland ends in straight field
