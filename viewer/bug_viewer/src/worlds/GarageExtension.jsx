@@ -150,7 +150,8 @@ export default function GarageExtension({ level, power }) {
     {[e.x0 + W / 3, e.x0 + (2 * W) / 3].map(x => <Box key={`pu${x}`} p={[x, H - 0.1, cz]} s={[0.1, 0.12, D]} color="#7a868e" metal={0.5} rough={0.5} cast={false} />)}
     {/* LED high-bay rows: glow always, light the room only with the power on */}
     {lightRows.flatMap(x => lightZ.map(z => <Box key={`l${x}${z}`} p={[x, H - 0.55, z]} s={[0.5, 0.06, 1.3]} color={power ? '#ffffff' : '#9a9d9e'} emissive={power ? '#f6f8ff' : undefined} ei={1.8} cast={false} />))}
-    {power && lightRows.filter((_, i) => i % 2 === 0).map(x => <pointLight key={`pl${x}`} position={[x + 2, H - 0.9, cz]} intensity={level >= 3 ? 40 : 28} distance={D + 10} decay={1.5} color="#f3f4ff" />)}
+    {/* always there, dark without power: adding or removing a light rebuilds every material's shader (a freeze of seconds) */}
+    {lightRows.filter((_, i) => i % 2 === 0).map(x => <pointLight key={`pl${x}`} position={[x + 2, H - 0.9, cz]} intensity={power ? (level >= 3 ? 40 : 28) : 0} distance={D + 10} decay={1.5} color="#f3f4ff" />)}
     {/* painted bays: side lines stop short of the walls, a number at the end a car drives in from (the back door or the aisle) */}
     {bays.flatMap(b => [-1, 1].map(side => <Decal key={`${b.id}${side}`} p={[b.x + side * (BAY.w / 2 - 0.06), 0.131, b.z]} s={[0.1, BAY.d - 0.6]} color="#e2b53a" />))}
     {bays.map(b => <Decal key={`n${b.id}`} p={[b.x, 0.132, b.z - BAY.d / 2 + 0.9]} s={[1.4, 0.7]} map={label(b.id)} color="#ffffff" rz={Math.PI} />)}

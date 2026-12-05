@@ -81,6 +81,10 @@ export default function DayNightSky({ sun }) {
     const L = look.current = skyLook(clockHour());
     setGlowFar(L.night > 0.02);   // lamps and lit windows are kept far off only once it gets dark (worlds/sizeCull.js)
     setShadowSun(sun?.current);   // its shadow pass skips casters whose shadow can't be in view (worlds/sizeCull.js)
+    // after dark, or with shadows off (Settings, or the governor on a slow machine), the sun's shadow is switched off by strength and its
+    // pass skipped, not by castShadow: that changes every material's shader, and rebuilding them all froze the game for 5-20 s
+    // (game/shaderWarmup.js)
+    const sh = sun?.current?.shadow, lit = L.day > 0.08 && shadowMode() !== 'off'; if (sh) { sh.intensity = lit ? 1 : 0; sh.autoUpdate = lit; }
     if (fog.current) {   // the fog takes the sky's colour at the horizon straight ahead
       camera.getWorldDirection(fwd); fwd.y = 0; fwd.normalize();
       const c = skyAt(L, [fwd.x, 0, fwd.z]); fog.current.color.setRGB(c[0], c[1], c[2]);
@@ -96,7 +100,7 @@ export default function DayNightSky({ sun }) {
     <fog ref={fog} attach="fog" args={['#c6d3de', 300, 4300]} />
     <ambientLight intensity={L.ambient} />
     <hemisphereLight color={col(L.hemiSky)} groundColor={col(L.hemiGround)} intensity={L.hemi} />
-    <directionalLight ref={sun} position={pos} color={col(L.sun)} intensity={L.sunIntensity} castShadow={L.day > 0.08 && sm !== 'off'} shadow-mapSize={REAL ? [1024, 1024] : [2048, 2048]}
+    <directionalLight ref={sun} position={pos} color={col(L.sun)} intensity={L.sunIntensity} castShadow shadow-mapSize={REAL ? [1024, 1024] : [2048, 2048]}
       shadow-camera-left={-reach} shadow-camera-right={reach} shadow-camera-top={reach} shadow-camera-bottom={-reach} shadow-camera-near={1} shadow-camera-far={120} shadow-normalBias={0.025} />
   </>;
 }

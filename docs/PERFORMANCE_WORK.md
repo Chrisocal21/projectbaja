@@ -188,7 +188,20 @@ the frame's last render, often a 2-draw extra pass). Budgets (PROPOSAL) are the 
   Walt's place twice a frame, wherever you were. Now a grid over the list (`game/obstacleGrid.js`) gives the few near the car, in the
   list's order, so the pushes are the same. Driving with a weave, three runs each: the car's physics 15.5-16.3% -> 9.6-10.6% of the CPU
   in the open desert (25-33 -> 33-39 fps) and ~14% -> 9.5% on the road by the garage.
-- Coming home from far away (lead, not yet looked at): driving away from the garage 30 s after teleporting there from the open desert
-  ran at ~4.5 fps for the whole 4.5 s measured, before and after the obstacle change; a second drive from the same spot ran at 36.
-  Something builds or uploads when you come back (scenery around the home, or the terrain streaming back). Profile it next.
+- Shader builds (done Dec 5; was "coming home from far away"): three builds a material's shader the first time something is drawn
+  with it, on that frame, and on Windows (D3D11) a standard material with the yard's 17 lamps takes ~0.5 s. Profiled: the coming-home
+  stall was 92% `getProgramInfoLog` (waiting on shader builds for the parked truck, plants and home pieces first seen from the road).
+  Worse, any change to the set of lights or to which cast shadows rebuilds every shader: at nightfall the sun's `castShadow` went off
+  and the game froze 5-21 s (the old code's own counter: "worst 21554 ms"); the frame-rate governor turning shadows off on a slow
+  machine did the same (a 23 s freeze measured). Now:
+  - `game/shaderWarmup.js` hands three every material not yet built, the way it will be drawn, within a second of it entering the
+    scene, ~6 ms a frame (load: 2,378 objects in 32 frames, 203 ms in all, worst frame 21 ms; after that only what streams in:
+    the desert's roadside, 64 objects in 2 frames). The browser builds them on other threads before they are seen.
+  - The sun keeps `castShadow`; at night or with shadows off its shadow goes to strength 0 and its pass is skipped
+    (`worlds/DayNightSky.jsx`). Same picture (day and night compared), no rebuild. The extension's lamps stay mounted, dark without
+    power (`GarageExtension.jsx`), as the wing's and the headlights already did.
+  Results: 93 shader programs from load through desert, home, night and dawn (none built later); teleporting home 15.7, 25.8,
+  28.6, 14.9, **0.1** fps by second -> 12.9, 24.7, 28.2, 33.9, 38.6; nightfall 1 frame in 6 s -> 23, 34, 34; driving unchanged
+  (desert 34-39 fps, physics ~10%). Left: the trailer's lamp still appears when its upgrade is bought (one hitch, once); three's
+  see-through two-sided materials are re-keyed twice a frame (`forceSinglePass` would stop it, small).
 - The HUD's text is rebuilt (innerHTML) every frame its numbers change: ~1.8% of the CPU while driving.

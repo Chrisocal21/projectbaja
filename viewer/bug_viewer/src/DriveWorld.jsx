@@ -37,6 +37,7 @@ import { sunDirection } from './worlds/clock.js';
 import { clockHour, SUN_FOLLOW } from './game/clock.js';
 import { propObstacles } from './game/home.js';
 import { obstaclesNear } from './game/obstacleGrid.js';
+import { createWarmup } from './game/shaderWarmup.js';
 import { TRUNKS } from './worlds/biomes/trunks.js';
 import { vehicleType, standingVehicles } from './game/fleet.js';
 import TruckModel, { MeshyTruck } from './Truck.jsx';
@@ -604,6 +605,12 @@ const BORDER_WORLD = {
   get bounds() { return border().bounds; }, get spawn() { return { x: 0, z: 0, h: 0 }; }, area: () => 'Imperial Valley (real map, dev)',
 };
 const WorldCtx = createContext(OPEN_WORLD);
+/** builds shaders before they are first seen (game/shaderWarmup.js): whatever was added, a few milliseconds a frame */
+function ShaderWarmup() {
+  const { gl, scene, camera } = useThree(), step = useMemo(() => createWarmup(), []);
+  useFrame((_, dt) => { step(gl, scene, camera, dt); });
+  return null;
+}
 
 export default function DriveWorld({ children, hud, dims = DEFAULT_DIMS, worldId = 'test', bodyId, vehKey }) {
   if (worldId === 'border' && !border()) throw loadBorder();   // Suspense: wait for the real map file
@@ -633,6 +640,7 @@ export default function DriveWorld({ children, hud, dims = DEFAULT_DIMS, worldId
       {world.id === 'county' && <Items />}
     </group>
     <PerfHud />
+    <ShaderWarmup />
     <TelemetryHud />
     <Governor />
     {world.id === 'county' && <Discoveries />}
