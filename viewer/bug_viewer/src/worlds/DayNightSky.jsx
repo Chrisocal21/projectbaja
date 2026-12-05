@@ -12,7 +12,7 @@ import { tickClock, clockHour } from '../game/clock.js';
 import { sunPosition } from './clock.js';
 import { skyLook, skyAt } from './skyLook.js';
 import { REAL } from './world.js';
-import { setGlowFar } from './sizeCull.js';
+import { setGlowFar, setShadowSun } from './sizeCull.js';
 import { shadowMode } from '../game/settings.js';
 
 const VERT = /* glsl */ `
@@ -80,6 +80,7 @@ export default function DayNightSky({ sun }) {
     tickClock(Math.min(dt, 0.25));
     const L = look.current = skyLook(clockHour());
     setGlowFar(L.night > 0.02);   // lamps and lit windows are kept far off only once it gets dark (worlds/sizeCull.js)
+    setShadowSun(sun?.current);   // its shadow pass skips casters whose shadow can't be in view (worlds/sizeCull.js)
     if (fog.current) {   // the fog takes the sky's colour at the horizon straight ahead
       camera.getWorldDirection(fwd); fwd.y = 0; fwd.normalize();
       const c = skyAt(L, [fwd.x, 0, fwd.z]); fog.current.color.setRGB(c[0], c[1], c[2]);

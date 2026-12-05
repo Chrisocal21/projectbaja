@@ -159,7 +159,12 @@ the frame's last render, often a 2-draw extra pass). Budgets (PROPOSAL) are the 
 - Home draws from far off (319 at the farm valley, 153 at the paddock): Walt's garage and yard are dozens of separate box meshes,
   each still a few pixels at 750 m, so the size rule rightly keeps them. The fix is the reference's parent/child swap (HLOD): past
   ~300 m, one merged stand-in for the whole place. PROPOSAL; touches the garage scene (`worlds/Home.jsx`), check with ChatGPT's Part 3.
-- The garage's 668 shadow draws (lamp shadows, six faces each?): fewer shadow-casting lamps or a shorter shadow reach.
+- Shadows out of view (done Dec 5): the lamps cast no shadows; it was the sun's shadow map, redrawn every frame with every caster
+  within 18-36 m: 940 shadow draws a frame in the garage, twice the picture itself. Now the sun's shadow pass skips a caster when its
+  shadow can't be in view (`shadowSeen` in `worlds/sizeCull.js`: the stretch of sunlight from the caster down to 40 m below you is
+  wholly outside one side of the view). Garage 940 -> 281 shadow draws in the car, 933 -> 85 on foot; screenshots with it on and off
+  differ only in moving things (windmill, train, FPS text). FPS, alternating on / off: garage on foot 41 -> 51, in the car 31 -> 35;
+  town and paddock the same. `window.__shadowTrim.on = false` switches it off for checking.
 - Your own car's ~220 draws (merge the Classic's static parts by material; the car files are ChatGPT's area, ask first).
 - Plants: 1.3M triangles at the paddock and hill climb: impostors or fewer triangles for far trees.
 - The surface slope's three graded heights per wheel.
