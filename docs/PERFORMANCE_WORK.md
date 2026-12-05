@@ -129,10 +129,16 @@ from where you will be in 5 s (at most 500 m ahead); fine tiles are built when n
 already passed is dropped. Standing still it is as before. Flying the Nov 29 route (8.4 km, 3 m up) at 45 m/s (100 mph): coarse
 ground under you 10.7% -> 0% of frames; 200 m ahead 26.7% -> 7.9%; frame times the same (43 / 42 fps, median 20.9 ms both).
 
+**S4a, the wheels' road lookup (done Dec 5):** `nearAll` (every road within 130 m of a point, each at its nearest point) ran `Math.hypot`
+on every segment that came nearer as it walked a road; now it compares squared distances and runs hypot only on each road's few
+candidates at the end, picking the first lowest in the same order, so the answers are identical (fingerprints of 80,000 points and of
+four-wheel drives through town and desert unchanged). Node bench (`scratchpad/bench/drive.mjs`, old and new alternated): a wheel's
+height in town 12.9 -> 7.2 us, its surface 52 -> 33 us (the surface takes three graded heights for the slope). A memo of the last point
+was tried and measured no better, so it was left out. In the game (same run conditions, old then new): El Centro 30.1 -> 43.6 fps,
+farm valley 26.4 -> 35.6, garage 37.6 -> 43.1, west hill climb 36.8 -> 41.8, paddock 30.3 -> 33.5, open desert 44.0 -> 47.4; `nearAll`
+in El Centro 16% -> 5.5% of the CPU.
+
 **Next (PROPOSAL, in order):**
-- Who still calls `nearAll` while you stand still in town: the car's physics (every wheel, every substep, about 14% of the CPU in
-  El Centro) and terrain tiles still building. A per-wheel cache of the road neighbours (they change only when the wheel moves metres)
-  would cut it; must give the same heights.
 - S4: a draw budget: the `?perf` readout shows draws and triangles by system, so new content can be checked against a budget.
 - Later: your own car's ~200 draws (merge the Classic's static parts by material; the car files are ChatGPT's area, ask first);
-  impostors for far trees if tree triangles show up next.
+  impostors for far trees if tree triangles show up next; the surface slope's three graded heights per wheel.
