@@ -3,12 +3,15 @@
 **Standing rule (Chris, Nov 22):** whenever ChatGPT should do or know something, Claude adds it here in the same session. Chris pastes this
 page into ChatGPT. This page holds **only what matters now**. The full history up to Nov 29 is in
 [CHATGPT_HANDOFF_ARCHIVE.md](./CHATGPT_HANDOFF_ARCHIVE.md): don't work from it unless Chris points you there.
-Last updated: Nov 30, 2026 (late evening: the Admin vehicles detour).
+Last updated: Dec 4, 2026 (finish the detour, then the new job: grabbing and building feel).
 
 ## START HERE
 1. `git pull`, then `git status`. Files changed that you did not touch belong to Claude: leave them alone.
 2. Read the top of [RESUME_HERE.md](./RESUME_HERE.md) and the "PG" and "Then the map" sections of [WORLD_PLAN.md](./WORLD_PLAN.md).
-3. Do the DETOUR first, then the jobs below **one at a time**. Show Chris renders after each one and wait for his "go".
+3. **Finish the DETOUR first.** You ran out partway on Nov 30: your unfinished work is still uncommitted in the folder (`AdminApp.jsx`,
+   `fleet.js`, `package.json`, `assets/pipeline/pilot_pickup_wheels.py`, new `testVehicles.js`, `testVehicles.test.js`, `vehicleTypes.js`,
+   `VEH_OldPickup_Drive.glb`). Pick it up from there, don't start over.
+4. Then **GRABBING AND BUILDING FEEL** (below), then the jobs below **one at a time**. Show Chris screenshots after each part and wait for his "go".
 
 ## What is going on (Nov 30, evening)
 - **The topic is the world** (Chris: "lovable, livable, recognizable"), and right now the **Proving Grounds playground**: Chris wants the
@@ -74,6 +77,77 @@ the highway, wheels on the ground and turning; one jump to the Proving Grounds i
 **Drive notes for Claude** (write here while testing):
 - Wanted: the dirt bike drivable (needs two-wheel physics).
 
+## NEXT AFTER THE DETOUR (Chris, Dec 4): grabbing and building feel
+Chris: "super responsive, triple-A studio click and place, building vehicles with responsive handling. User friendly and easy to click
+and place and build vehicles. Also fix the hitbox to select things while walking around and in the garage: it's hard to grab things,
+the cursor doesn't select what it's on top of very well."
+
+Three parts, **in this order, one commit each**, screenshots (or a short screen recording) after each, Chris says go before the next.
+"Responsive handling" here means how placing feels (instant, smooth, no lag); how cars drive stays Claude's (physics).
+
+**Hard rules for all three**
+- **The game is simulation forward** (Chris, Nov 22): no menus or pickers for vehicle work. You still carry the real part, and a part
+  that needs a tool still needs it (the hold bar). Make the existing hands-on loop feel great; don't replace it with a configurator.
+- **What fits where stays as it is:** `rules/restore.js` (`checkFit`, `checkDetach`, blockers, tools) and `game/workshop.js` `planFit`
+  decide; you change how it is aimed, shown and confirmed. Ask here before changing a rule.
+- Everything that moves each frame lives in `useFrame` / refs, never React state per frame (that is where lag comes from). The ghost and
+  highlight must follow the mouse in the same frame. Measure FPS in the garage before and after and report it.
+- Keyboard + mouse and the controller (`game/gamepad.js` is Claude's: if a button needs to change, write it here).
+- Pure logic in small `.js` files with node tests (add them to `package.json`); no new packages without Chris's OK.
+
+### Part 1: pick what the crosshair is on (do this first, everything else stands on it)
+**Why it feels bad now** (`game/Walker.jsx`, the target loop at about lines 236-325, and `game/aim.js`):
+- Most targets are ranked by how far they are from **your feet** times a hand-set `bonus`, not by what the view ray hits first. Loose
+  items use ray distance, then are compared with `aimedD * 0.5` against foot distance: two different scales mixed.
+- Hit shapes are hand-typed posts (`{ r, h }`) and boxes that don't match the models (`AIM_TARGET`, `ITEM_AIM`, the numbers inline in
+  each `consider(...)` call).
+- The car wins whenever nothing else is closer than 0.9 (`bd > 0.9`), and furniture can only be picked when nothing else is aimed at.
+- Every kind has its own reach (2.2 to 11 m).
+
+**What to build**
+- **One picker:** every candidate gets the distance along the view ray to where the ray first enters it; the smallest wins. Nothing
+  else (no foot distance, no bonuses). Through-wall blocking (`wallBlocks`) stays.
+- **Hit shapes from the real models:** each pickable thing's three.js object is tagged (e.g. `userData.pick = 'item:uid'`); its pick box
+  is its own bounding box (turned with it), worked out once when it loads, not typed by hand. A small item gets a minimum size (about
+  0.25 m) so it's still easy to hit. Raycast only against things within reach (filter by distance first; never traverse the scene each
+  frame). Keep a pure version of the ranking for the node tests.
+- **Aim assist when the ray misses:** if nothing is hit, take the candidate closest to the crosshair within a small cone (about 3
+  degrees), nearest first. Keep the current target unless another is clearly better (a little hysteresis) so it doesn't flicker.
+- **Show it:** an outline or rim glow on the one thing you'd grab, and the crosshair changes (dot to ring) when you're on something.
+  The prompt text stays as it is.
+- **One reach table** in one place (hands about 2.5 m, big things like the car, a bench or a machine about 3.5-4.5 m).
+- **Dev view:** with `?dev`, a key toggles drawing every pick box as wireframe, so Chris can see the hitboxes.
+- **Tests:** an item lying on the bench in front of you picks the item, not the bench. A tire leaning on the car picks the tire. A part
+  behind another part picks the front one. Nothing through a wall.
+- **Done when** Chris can walk into the garage and grab exactly what he points at: small items on the bench and shelves, a tire beside
+  the car, the bench, a bin, the computer, a door handle on the Bug.
+
+### Part 2: click and place parts on a vehicle
+**How it works now:** hold a part and stand by the car. Which spot it goes to depends on **where you stand** (`zoneAt` in
+`game/workshop.js` `carLocal`), not where you look. When it fits, the part leaves your hands (`Items.jsx`), its spot glows
+(`FitGhost` in `BuildModel.jsx`), and a left click bolts it on (`game/carSnap.js`), or a hold-click if it needs a tool.
+
+**What to build**
+- **Aim at the spot:** while holding a part, the free spots it fits on the vehicle you're at are candidates; the one nearest the
+  crosshair ray (with a magnet of about 0.6 m) is chosen, from any side of the car. With several equal spots (four wheels), the one you
+  look at wins; the mouse wheel cycles them.
+- **Ghost:** the real part, see-through, sitting exactly in that spot: green when it fits; red with the reason (the existing `checkFit`
+  codes and wording) and the blocking parts glowing amber (already in `FitGhost`). The part stays visible in your hands until it snaps.
+- **Confirm:** left click (or the existing hold bar when a tool is needed). The part moves from your hands into place in about 0.2 s,
+  with a click/clunk sound and a small camera nudge. Right click or Q cancels. No delay between the click and the result.
+- **Removing is the mirror:** aim at a fitted part, it pulses (already in `DetachGlow`), and the same hold gives it back to your hands.
+- Works on every vehicle you can build: the Bug, the El Cajon and the donor cars (`game.work`), and with the part in your hands or in the
+  pack (`fitCandidate`).
+- **Done when** Chris can put four wheels, a door, the hood and the engine on the Bug from wherever he stands, quickly, without
+  walking to a special spot, and always knows why something won't go on.
+
+### Part 3: build mode (B) placing
+**Now:** the ghost sits a fixed 4.5 m in front of you (`worlds/Home.jsx` about line 709, `snapWorld` / `placeWhy` in `game/home.js`).
+**What to build:** the ghost goes where the crosshair meets the floor or ground (or the face of a piece it snaps to), within reach;
+pieces snap edge to edge to their neighbours with a visible snap; R turns it 90 degrees with a short smooth turn; the red reason text
+sits by the ghost; Ctrl+Z undoes the last placement (the Build Sandbox `buildlab/App.jsx` already has undo to copy from). Rules in
+`placeWhy` stay the same. **Done when** Chris can lay a row of five wall pieces in a few seconds without fighting the ghost.
+
 ## Your jobs, in order (PROPOSAL; Chris can reorder)
 1. **Finish the Proving Grounds models (GLB).** Same rules as before: low-poly, metres, bottom-centre origin, front +z, no real brands or
    logos, one material per paintable part, inside the footprint given. Put them in `viewer/bug_viewer/public/models` (export scripts in
@@ -121,7 +195,7 @@ the highway, wheels on the ground and turning; one jump to the Proving Grounds i
 - **Frame rate:** instancing and draw distances; measure the same spot before and after and report it honestly.
 - **Git:** work on `main`, commit only your own files (`git add` your files by name, never `git add -A` or `git add .`: on Nov 30 a
   "commit and push" swept up Claude's unfinished work. "Commit everything" from Chris means everything YOU made), never `node_modules`, `.env` or raw art from `assets/`. Run `npm test` in
-  `viewer/bug_viewer` (783 pass). A new test file must be added to the list in `package.json`.
+  `viewer/bug_viewer` (794 pass with your detour tests). A new test file must be added to the list in `package.json`.
 
 ## Claude's files right now: don't edit (ask here first)
 - **The Proving Grounds and the map pieces:** `worlds/rallycross.js`, `mx.js`, `stomp.js`, `stadium.js`, `hillclimb.js`, `paddock.js`,
