@@ -3,7 +3,7 @@ import { hazards, hazardsVersion, scanHazards, currentRide } from './trailWarnin
 import React, { useEffect, useRef, useState } from 'react';
 import { loadBorder, border } from '../worlds/border.js';
 import { game, useGame } from './store.js';
-import { SITES, ROADS, propertyDrives, highways, raceCourses, trailRoutes, junctions } from '../worlds/county.js';
+import { SITES, ROADS, propertyDrives, highways, raceCourses, trailRoutes, junctions, RAIL } from '../worlds/county.js';
 import { standingVehicles } from './fleet.js';
 import { onMap } from './compass.js';
 import { playSpots, spotBest } from './playSpotsLive.js';
@@ -121,6 +121,15 @@ export default function WestCoastMap() {
         g.strokeStyle = style.fill; g.lineWidth = style.width * unit;
         for (const path of paths) g.stroke(path);
         g.setLineDash([]);
+      }
+      if (RAIL && zoom >= 3) {   // the rail line: a thin dark line with cross-ties, like a paper map
+        g.strokeStyle = '#5d6163'; g.lineWidth = 1.1 * unit;
+        for (const L of [RAIL.main, ...(zoom >= 8 ? RAIL.sidings : [])]) {
+          g.stroke(mapPath(L)); g.beginPath();
+          const every = Math.max(2, Math.ceil(8 / (4 * z1 * WIDTH / (BOX.x1 - BOX.x0))));   // a tie about every 8 screen pixels (path points are 4 m apart)
+          for (let i = every; i < L.length - 1; i += every) { const [a, b] = point(L[i - 1].x, L[i - 1].z), [c, d] = point(L[i + 1].x, L[i + 1].z), [m, n] = point(L[i].x, L[i].z), l = Math.hypot(c - a, d - b) || 1, h = 1.7 * unit; g.moveTo(m - (d - b) / l * h, n + (c - a) / l * h); g.lineTo(m + (d - b) / l * h, n - (c - a) / l * h); }
+          g.stroke();
+        }
       }
       if (trails) trailRoutes().forEach((route, i) => {
         const active = selected === `trail-${i}`;

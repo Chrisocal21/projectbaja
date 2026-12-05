@@ -7,7 +7,7 @@ import { VERDICTS, verdict } from '../worlds/trailHazards.js';
 import { hazards, currentRide } from './trailWarnings.js';
 import React, { useEffect, useRef } from 'react';
 import { game } from './store.js';
-import { SITES, ROADS, propertyDrives, highways, junctions } from '../worlds/county.js';
+import { SITES, ROADS, propertyDrives, highways, junctions, RAIL } from '../worlds/county.js';
 import { standingVehicles } from './fleet.js';
 import { LABELS } from './MapPanel.jsx';
 import { headingForMode, onMap } from './compass.js';
@@ -99,6 +99,11 @@ export default function Minimap() {
       lines.sort((a, b) => ORDER[a[1]] - ORDER[b[1]]);
       for (const [pts, k, step] of lines) road(pts, step, EDGEC[k], W[k] + 2);
       for (const [pts, k, step] of lines) { if (k === 'dirt') g.setLineDash([9, 6]); road(pts, step, COL[k], W[k]); g.setLineDash([]); }
+      if (RAIL) for (const L of [RAIL.main, ...RAIL.sidings]) if (near(L)) {   // the rail line: a dark line with cross-ties
+        road(L, 2, '#4f5457', 3); g.beginPath(); g.strokeStyle = '#4f5457'; g.lineWidth = 2.5;
+        for (let i = 4; i < L.length - 1; i += 6) { const [a, b] = toScreen(L[i - 1].x, L[i - 1].z), [c, d] = toScreen(L[i + 1].x, L[i + 1].z), [m, n] = toScreen(L[i].x, L[i].z), l = Math.hypot(c - a, d - b) || 1; g.moveTo(m - (d - b) / l * 7, n + (c - a) / l * 7); g.lineTo(m + (d - b) / l * 7, n - (c - a) / l * 7); }
+        g.stroke();
+      }
       // the route to your waypoint, along the roads (dashed straight line when no road leads there)
       const rt = routeNow(px, pz, performance.now()); left.current = rt ? rt.left : 0;
       if (rt) { g.lineJoin = g.lineCap = 'round'; if (rt.straight) g.setLineDash([16, 14]); const draw1 = (c, w) => { g.beginPath(); rt.pts.forEach((p, i) => { const [a, b] = toScreen(p.x, p.z); if (i) g.lineTo(a, b); else g.moveTo(a, b); }); g.strokeStyle = c; g.lineWidth = w; g.stroke(); }; draw1('rgba(36,79,152,0.85)', 15); draw1('#3879ea', 9); g.setLineDash([]); }
