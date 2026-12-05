@@ -1,5 +1,16 @@
 # RESUME HERE (start page; top section rewritten Nov 30, 2026)
 
+## CURRENT FOCUS (Chris, Dec 5): streaming, draw distance and frame rate
+"Hold off on G, let's focus on this and come back to everything after." Reference: [research/OPEN_WORLD_STREAMING.md](./research/OPEN_WORLD_STREAMING.md).
+Audit, measurements and progress: [PERFORMANCE_WORK.md](./PERFORMANCE_WORK.md), section "Streaming focus (Dec 5)". Measure before and after every change.
+
+**Parked until the streaming work is done (come back to these in this order unless Chris says otherwise):**
+1. World plan G (better buildings), then the rest of F: the rail line on through El Centro, train headlight at night, border fence, southern skyline check, reusable ball fields. See [WORLD_PLAN.md](./WORLD_PLAN.md).
+2. Tuning how the ten new Admin vehicles drive (physics, Claude's job).
+3. Sound: on hold (Dec 4); `worlds/soundSpots.js` only marks the spots.
+4. Noted only: a farmhouse yard may face the rail (mailbox by the track).
+5. ChatGPT is on its "grabbing and building feel" job ([CHATGPT_HANDOFF.md](./CHATGPT_HANDOFF.md)); Part 1 (pick by the surface under the crosshair) committed Dec 5, Part 2 in progress. Not Claude's files.
+
 ## CURRENT TOPIC (Nov 30): the world, and the Proving Grounds playground carried round the map
 Plan and progress: [WORLD_PLAN.md](./WORLD_PLAN.md) (section "PG", then "Then the map"). Stay on this topic. Everything below is on `main`
 and pushed. Tests: **781 pass**; build clean; the classic map loads.

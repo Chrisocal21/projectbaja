@@ -61,6 +61,8 @@ import TrailSigns from './TrailSigns.jsx';
 import FarmGroundUpdater from './FarmGroundUpdater.jsx';
 import GlbKit, { holdClipsAtEnd } from './GlbKit.jsx';
 import WaltsYard from './WaltsYard.jsx';
+import { sizeCullScene } from './sizeCull.js';
+import ChunkedInstances from './ChunkedInstances.jsx';
 
 // ---------------- terrain: 20 x 20 tiles; every tile has a coarse mesh, tiles near you get a fine one ----------------
 const TILE = 300, NT = SIZE / TILE, LO = 24, HI = 120, HI_IN = 430, HI_OUT = 640;
@@ -639,42 +641,39 @@ function HighwayJunctionSurfaces({ connections }) {
 /** ?realmap: STOP signs, street lights and dead-end signs at the real junctions (worlds/junctions.js); all instanced, one draw call per part */
 function HighwayFurniture() {
   const list = useMemo(() => junctions().furniture.filter(f => !pavedRoadAt(f.x, f.z, 1.2)), []);
-  const poles = useRef(), plates = useRef(), heads = useRef(), arms = useRef();
-  const by = useMemo(() => ({ stop: list.filter(f => f.type === 'stop'), deadend: list.filter(f => f.type === 'deadend'), light: list.filter(f => f.type === 'light') }), [list]);
-  useEffect(() => {
-    const o = new THREE.Object3D(), col = new THREE.Color(); let np = 0, nq = 0, nh = 0, na = 0;
-    const put = (mesh, i, x, y, z, ry, sx = 1, sy = 1, sz = 1) => { o.position.set(x, y, z); o.rotation.set(0, ry, 0); o.scale.set(sx, sy, sz); o.updateMatrix(); mesh.setMatrixAt(i, o.matrix); };
-    for (const f of by.stop) { const y = height(f.x, f.z); put(poles.current, np++, f.x, y + 1.3, f.z, 0, 1, 2.6, 1); put(plates.current, nq, f.x + Math.sin(f.ry) * 0.06, y + 2.5, f.z + Math.cos(f.ry) * 0.06, f.ry); plates.current.setColorAt(nq++, col.set('#b3262b')); }
-    for (const f of by.deadend) { const y = height(f.x, f.z); put(poles.current, np++, f.x, y + 1.1, f.z, 0, 1, 2.2, 1); put(plates.current, nq, f.x + Math.sin(f.ry) * 0.06, y + 2.2, f.z + Math.cos(f.ry) * 0.06, f.ry, 1.1, 1.1, 1); plates.current.setColorAt(nq++, col.set('#e0b020')); }
-    for (const f of by.light) { const y = height(f.x, f.z); put(poles.current, np++, f.x, y + 4.5, f.z, 0, 1.4, 9, 1.4); put(arms.current, na++, f.x, y + 8.9, f.z, f.ry, 1, 1, 1); put(heads.current, nh++, f.x + 0.9, y + 8.8, f.z, f.ry, 1, 1, 1); }
-    for (const m of [poles, plates, heads, arms]) { m.current.instanceMatrix.needsUpdate = true; if (m.current.instanceColor) m.current.instanceColor.needsUpdate = true; }
-  }, [by]);
-  const nStopDead = by.stop.length + by.deadend.length, nAll = nStopDead + by.light.length;
+  const by = useMemo(() => ({ plated: list.filter(f => f.type === 'stop' || f.type === 'deadend'), light: list.filter(f => f.type === 'light') }), [list]);
+  // in map squares (ChunkedInstances): they were one set each over the whole map, drawn wherever you were
+  const look = useMemo(() => {
+    const metal = new THREE.MeshStandardMaterial({ color: '#7d8083', metalness: 0.5, roughness: 0.6 });
+    return { metal, pole: new THREE.CylinderGeometry(0.04, 0.05, 1, 6), plate: new THREE.CylinderGeometry(0.45, 0.45, 0.04, 8, 1).rotateX(Math.PI / 2), plateM: new THREE.MeshStandardMaterial({ roughness: 0.5 }),
+      arm: new THREE.BoxGeometry(0.07, 0.07, 1.8), head: new THREE.BoxGeometry(0.5, 0.14, 0.26), headM: new THREE.MeshStandardMaterial({ color: '#dcd8c4', emissive: '#ffd58a', emissiveIntensity: 0.25 }) };
+  }, []);
+  useEffect(() => () => Object.values(look).forEach(o => o.dispose()), [look]);
+  const xz = f => [f.x, f.z], y = f => height(f.x, f.z);
+  const pole = (f, o) => { if (f.type === 'light') { o.position.set(f.x, y(f) + 4.5, f.z); o.scale.set(1.4, 9, 1.4); } else { const h = f.type === 'stop' ? 2.6 : 2.2; o.position.set(f.x, y(f) + h / 2, f.z); o.scale.set(1, h, 1); } };
+  const plate = (f, o, c) => { const stop = f.type === 'stop'; o.position.set(f.x + Math.sin(f.ry) * 0.06, y(f) + (stop ? 2.5 : 2.2), f.z + Math.cos(f.ry) * 0.06); o.rotation.set(0, f.ry, 0); if (!stop) o.scale.set(1.1, 1.1, 1); c.set(stop ? '#b3262b' : '#e0b020'); return true; };
+  const arm = (f, o) => { o.position.set(f.x, y(f) + 8.9, f.z); o.rotation.set(0, f.ry, 0); };
+  const head = (f, o) => { o.position.set(f.x + 0.9, y(f) + 8.8, f.z); o.rotation.set(0, f.ry, 0); };
   return <>
-    <instancedMesh ref={poles} args={[null, null, Math.max(1, nAll)]} frustumCulled={false}><cylinderGeometry args={[0.04, 0.05, 1, 6]} /><meshStandardMaterial color="#7d8083" metalness={0.5} roughness={0.6} /></instancedMesh>
-    <instancedMesh ref={plates} args={[null, null, Math.max(1, nStopDead)]} frustumCulled={false}><cylinderGeometry args={[0.45, 0.45, 0.04, 8, 1]} onUpdate={g => g.rotateX(Math.PI / 2)} /><meshStandardMaterial roughness={0.5} /></instancedMesh>
-    <instancedMesh ref={arms} args={[null, null, Math.max(1, by.light.length)]} frustumCulled={false}><boxGeometry args={[0.07, 0.07, 1.8]} /><meshStandardMaterial color="#7d8083" metalness={0.5} roughness={0.6} /></instancedMesh>
-    <instancedMesh ref={heads} args={[null, null, Math.max(1, by.light.length)]} frustumCulled={false}><boxGeometry args={[0.5, 0.14, 0.26]} /><meshStandardMaterial color="#dcd8c4" emissive="#ffd58a" emissiveIntensity={0.25} /></instancedMesh>
+    <ChunkedInstances items={list} xz={xz} place={pole} geometry={look.pole} material={look.metal} itemR={4.5} />
+    <ChunkedInstances items={by.plated} xz={xz} place={plate} geometry={look.plate} material={look.plateM} itemR={0.5} />
+    <ChunkedInstances items={by.light} xz={xz} place={arm} geometry={look.arm} material={look.metal} itemR={0.9} />
+    <ChunkedInstances items={by.light} xz={xz} place={head} geometry={look.head} material={look.headM} itemR={0.3} />
   </>;
 }
 
 // ---------------- rest areas + gas stations along the real highways (worlds/roadside.js, PROPOSAL: no collision yet) ----------------
 // parts are boxes in the place's own frame: x across, y up, z toward the road: [x, y, z, w, h, d, colour]
 function RoadsidePlaces() {
-  const mesh = useRef();
   const sites = useMemo(() => junctions().roadside.sites, []);
-  const layouts = useMemo(() => sites.map(stationLayout), [sites]);
-  const n = layouts.reduce((a, l) => a + l.parts.length, 0);
-  useEffect(() => {
-    const base = new THREE.Matrix4(), part = new THREE.Matrix4(), col = new THREE.Color(), q = new THREE.Quaternion(), e = new THREE.Euler(), one = new THREE.Vector3(1, 1, 1);
-    let k = 0;
-    for (const [si, s] of sites.entries()) {
-      const y = height(s.x, s.z); q.setFromEuler(e.set(0, s.ry, 0)); base.compose(new THREE.Vector3(s.x, y, s.z), q, one);
-      for (const [x, py, z, w, h, d, c] of layouts[si].parts) { part.compose(new THREE.Vector3(x, py + height(s.x + x*Math.cos(s.ry) + z*Math.sin(s.ry), s.z - x*Math.sin(s.ry) + z*Math.cos(s.ry)) - y, z), new THREE.Quaternion(), new THREE.Vector3(w, h, d)); mesh.current.setMatrixAt(k, base.clone().multiply(part)); mesh.current.setColorAt(k++, col.set(c)); }
-    }
-    mesh.current.instanceMatrix.needsUpdate = true; if (mesh.current.instanceColor) mesh.current.instanceColor.needsUpdate = true;
-  }, [sites, layouts]);
-  return <instancedMesh ref={mesh} args={[null, null, Math.max(1, n)]} frustumCulled={false} castShadow receiveShadow><boxGeometry args={[1, 1, 1]} /><meshStandardMaterial roughness={0.8} /></instancedMesh>;
+  const parts = useMemo(() => sites.flatMap(s => stationLayout(s).parts.map(p => ({ s, p }))), [sites]);   // every box of every place, in map squares (was one set over the whole map)
+  const look = useMemo(() => ({ g: new THREE.BoxGeometry(1, 1, 1), m: new THREE.MeshStandardMaterial({ roughness: 0.8 }) }), []);
+  useEffect(() => () => { look.g.dispose(); look.m.dispose(); }, [look]);
+  const place = ({ s, p: [x, py, z, w, h, d, c] }, o, col) => {
+    const px = s.x + x * Math.cos(s.ry) + z * Math.sin(s.ry), pz = s.z - x * Math.sin(s.ry) + z * Math.cos(s.ry);
+    o.position.set(px, py + height(px, pz), pz); o.rotation.set(0, s.ry, 0); o.scale.set(w, h, d); col.set(c); return true;
+  };
+  return <ChunkedInstances items={parts} xz={({ s }) => [s.x, s.z]} place={place} geometry={look.g} material={look.m} itemR={6} castShadow receiveShadow />;
 }
 /** the name board on every barn, junkyard and off-road store (worlds/shopSites.js names, shopLayout.js spots); drawn only within 900 m */
 function ShopSigns() {
@@ -837,7 +836,6 @@ function RoadSign({ x, z, ry, lines }) {
 
 // ---------------- scenery that you drive through: scrub bushes, joshua-ish yuccas ----------------
 function Scrub() {
-  const bush = useRef(), yucca = useRef();
   const { bushes, yuccas } = useMemo(() => {
     const r = rnd(97), b = [], y = [];
     for (let t = 0; b.length < 4200 && t < 120000; t++) {
@@ -848,15 +846,16 @@ function Scrub() {
     }
     return { bushes: b, yuccas: y };
   }, []);
-  useEffect(() => {
-    const o = new THREE.Object3D(), c = new THREE.Color();
-    bushes.forEach(([x, z, s, v, farm], i) => { o.position.set(x, height(x, z) + s * 0.3, z); o.scale.set(s, s * (0.55 + v * 0.4), s); o.rotation.set(0, v * 6, 0); o.updateMatrix(); bush.current.setMatrixAt(i, o.matrix); bush.current.setColorAt(i, c.setHSL(0.15 + v * 0.07 - farm * 0.02, 0.22 + v * 0.15, 0.27 + v * 0.1)); });
-    yuccas.forEach(([x, z, s, v], i) => { o.position.set(x, height(x, z) + 1.6 * s, z); o.scale.set(s * 1.2, s * 1.6, s * 1.2); o.rotation.set(0.1 * v, v * 6, 0.1 * (1 - v)); o.updateMatrix(); yucca.current.setMatrixAt(i, o.matrix); });
-    bush.current.instanceMatrix.needsUpdate = bush.current.instanceColor.needsUpdate = yucca.current.instanceMatrix.needsUpdate = true;
-  }, [bushes, yuccas]);
+  // in squares, so the ones out of view or too far off to see are not drawn (they were one set over the whole map: 336k triangles a frame)
+  const look = useMemo(() => ({ bushG: new THREE.IcosahedronGeometry(1, 1), bushM: new THREE.MeshStandardMaterial({ roughness: 1, flatShading: true }),
+    yuccaG: new THREE.ConeGeometry(0.7, 2, 7), yuccaM: new THREE.MeshStandardMaterial({ color: '#56663a', roughness: 1, flatShading: true }) }), []);
+  useEffect(() => () => Object.values(look).forEach(o => o.dispose()), [look]);
+  const xz = b => b;
+  const bushAt = ([x, z, s, v, farm], o, c) => { o.position.set(x, height(x, z) + s * 0.3, z); o.scale.set(s, s * (0.55 + v * 0.4), s); o.rotation.set(0, v * 6, 0); c.setHSL(0.15 + v * 0.07 - farm * 0.02, 0.22 + v * 0.15, 0.27 + v * 0.1); return true; };
+  const yuccaAt = ([x, z, s, v], o) => { o.position.set(x, height(x, z) + 1.6 * s, z); o.scale.set(s * 1.2, s * 1.6, s * 1.2); o.rotation.set(0.1 * v, v * 6, 0.1 * (1 - v)); };
   return <>
-    <instancedMesh ref={bush} args={[null, null, bushes.length]}><icosahedronGeometry args={[1, 1]} /><meshStandardMaterial roughness={1} flatShading /></instancedMesh>
-    <instancedMesh ref={yucca} args={[null, null, yuccas.length]}><coneGeometry args={[0.7, 2, 7]} /><meshStandardMaterial color="#56663a" roughness={1} flatShading /></instancedMesh>
+    <ChunkedInstances items={bushes} xz={xz} place={bushAt} geometry={look.bushG} material={look.bushM} itemR={1.3} />
+    <ChunkedInstances items={yuccas} xz={xz} place={yuccaAt} geometry={look.yuccaG} material={look.yuccaM} itemR={2} />
   </>;
 }
 
@@ -1182,7 +1181,8 @@ function FarGate({ path, children }) {
 const GRibbon = props => <FarGate path={props.path}><Ribbon {...props} /></FarGate>;
 
 export default function CountyScene() {
-  const { camera } = useThree();
+  const { camera, scene } = useThree();
+  useEffect(() => (REAL ? sizeCullScene(scene) : undefined), [scene]);   // streaming S1: small things far off are not drawn (worlds/sizeCull.js)
   // Continuous paved ribbons own crossings. Trimming them for inferred junctions
   // exposed the dirt layer wherever a junction patch did not cover the exact cut.
   const roadConnections = null;

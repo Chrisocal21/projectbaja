@@ -69,3 +69,57 @@ Measured by flying the same 8.4 km route at 32 m/s, 3 m up (Highway 9, I-8, the 
 The median frame (13.9 ms) did not move: it is set by the GPU / display, so these changes show up as fewer and smaller hitches.
 Tried and dropped: skipping unchanged scene matrices (a three.js patch). It cut matrix multiplies 63% but frame times did not change; the cost is walking ~5,800 objects, not the maths. Not worth a global patch.
 Next candidates, by the same profile: the grass clumps (`CoverField`, 1.6 m cells, about 5 ms every 4 m you move), scene object count (~5,500, a few hundred move), the minimap redraw (~1%), and shader compiles on first sight (one 13 s stall at the start of the "before" run).
+
+## Streaming focus (Dec 5): audit against the open-world reference, and S1
+Chris (Dec 5): hold off on world plan G, focus on streaming / draw distance / frame rate. Reference: [research/OPEN_WORLD_STREAMING.md](./research/OPEN_WORLD_STREAMING.md).
+
+**How to measure (Claude):** a second dev server on a detached worktree of HEAD (port 3017), so ChatGPT's edits don't reload the page;
+`scratchpad/pw/baseline.mjs` visits a warm-up spot, then the garage, El Centro, the farm valley, open desert, the west hill climb and the
+paddock, waits 20 s for the ground, then records 5 s of frames, draw calls, triangles, the time spent in `gl.render` and a 4 s CPU
+profile. Headless Chromium with the GPU on Chris's machine, 1280x720, 11 am. Compare runs with each other, not with Chris's own numbers.
+
+**What Baja already does, rule by rule:**
+
+| Rule | Baja today |
+|---|---|
+| 1. Sectors in a ring, never blocking | Yes. 300 m terrain tiles in a ring out to the fog (4.5 km by day), built in 4 ms slices (11 ms when the ground near you is missing), dropped past 5.6 km. Roads: a ribbon per piece, rebuilt near you. Scenery fields re-placed in batches as you move. |
+| 2. Detail levels + a merged far level | Terrain: fine tiles (120 segments) within 430 m, coarse (24 / 12) beyond, plus `TerrainBackdrop`, a 4.8 km stand-in sheet under everything (the "SLOD"). Roads: coarse past 380 m. Objects: mostly one level only. |
+| 3. Swap distance by size | **Was missing** (one 650 m `DETAIL_RADIUS` for signs, poles and sites, and nothing at all for Walt's, Dusty's or El Centro). **S1 adds it for everything** (below). |
+| 4. Look further ahead at speed | Not yet: the ring is centred on you. |
+| 5. Parent stays until children load | Yes for terrain (coarse tile stays until the fine one is built; backdrop under all), and for scenery (old instances stay until the new field is ready). |
+| 6. Population ring | Not needed yet (no traffic or pedestrians; birds and the train are tiny). |
+| 7. Budgets | Readouts only (`?perf`, FPS counter). No budget the game enforces. |
+| 8. Hide the edge | Yes: fog in the sky's colour, 300 m to 4.3 km by day, 40 m to 600 m at night. |
+| 9. Floating origin | Not needed: the map is about 26 km from the middle at most; three.js draws relative to the camera in double precision and physics runs in double precision. Revisit if the map grows past about 50 km. |
+
+**Baseline (before S1):** El Centro 16.7 fps, 400 draws; farm valley 23.5 fps, 1,618 draws; open desert 42.8 fps, 297 draws; west hill
+climb 33.8 fps, 457 draws; paddock 24.1 fps, 1,937 draws, 3.7M triangles. Where the draws went at the paddock (per frame, shadow pass
+included): your own car about 200 (the Classic GLB has ~200 parts), **Walt's garage interior about 330 from 2.4 km away**, Dusty's and
+the cars there about 90 from 2.6 km. Biggest meshes: the old classic-map `Scrub` (4,200 bushes over the 6 km square, one set, 336k
+triangles every frame wherever you were), road furniture (3,729 posts) and rest areas / gas stations (6,157 boxes), each one set over
+the whole map. CPU: the road lookup (`highways.js nearAll`, `pavedSurfaceAt`) is 10-30% of the frame near roads, even standing still.
+
+**S1, size-based culling (done Dec 5):** `worlds/sizeCull.js` adds one test to three.js's own culling: anything smaller than 1 pixel
+(radius) on screen is not drawn and casts no shadow (a 10 cm lens goes at about 60 m, a 1 m crate at about 620 m, an 8 m barn past the
+fog). Glowing things (lamps, signals, lit windows) and anything marked `userData.keepFar` are exempt. It works on the camera each draw
+uses, so moving things are judged where they are. `worlds/ChunkedInstances.jsx` splits a map-wide instanced set into 600 m squares,
+each judged by one copy at its nearest edge; Scrub, the road furniture and the rest areas / gas stations now use it. Real map only.
+
+| | before | after S1 |
+|---|---|---|
+| El Centro | 16.7 fps, 400 draws, 1.82M tris | 28.4 fps, 451 draws, 1.51M tris |
+| Farm valley | 23.5 fps, 1,618 draws, 2.99M tris | 28.4 fps, 955 draws, 2.47M tris |
+| Open desert | 42.8 fps, 297 draws, 2.10M tris | 38.8 fps, 289 draws, 1.70M tris |
+| West hill climb | 33.8 fps, 457 draws, 2.49M tris | 35.0 fps, 445 draws, 2.08M tris |
+| Paddock | 24.1 fps, 1,937 draws, 3.73M tris | 33.8 fps, 921 draws, 3.10M tris |
+
+`gl.render` time at the paddock 27 -> 17 ms, farm valley 24 -> 18 ms. Screenshots before and after at every spot look the same.
+(El Centro's frame is set by the CPU road lookup, so its number moves more from run to run; open desert was within run-to-run noise.)
+
+**Next (PROPOSAL, in order):**
+- S2: the road lookup. `pavedSurfaceAt` and the other short-reach lookups walk every 4 m segment within 130 m of a 100 m cell;
+  give them their own fine grid (same answers, checked on sample points like Nov 29). Find who calls `nearAll` every frame while you stand still.
+- S3: look ahead at speed: queue the terrain tiles (and the fine tile) along your direction of travel first, further ahead the faster you go.
+- S4: a draw budget: the `?perf` readout shows draws and triangles by system, so new content can be checked against a budget.
+- Later: your own car's ~200 draws (merge the Classic's static parts by material; the car files are ChatGPT's area, ask first);
+  impostors for far trees if tree triangles show up next.
