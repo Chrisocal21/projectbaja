@@ -7,7 +7,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { height, onCore, SITES } from './county.js';
 import { builtAt, onShoulder } from './cover.js';
 import { farmAt, piecesNear } from './farmLayout.js';
-import { frameToWorld, yardFrame } from './landLayout.js';
+import { frameToWorld, yardFrame, TRACK, CANAL } from './landLayout.js';
 import { cropState } from './farmCrops.js';
 import { yardItems, footprint, BUILDINGS } from './farmYards.js';
 import { clockHour } from '../game/clock.js';
@@ -83,9 +83,17 @@ function shapes() {
   const pickup = vehicle(false, '#cfcbc0'), pickupRed = vehicle(false, '#7e3a2f'), car = vehicle(true, '#8b8471');
   const mailbox = merge([box(0.1, 1.05, 0.1, 0, 0, 0, '#6c5a46'), box(0.48, 0.13, 0.26, 0.08, 1.05, 0, '#9fa29e'), paint(new THREE.CylinderGeometry(0.13, 0.13, 0.48, 10).rotateZ(Math.PI / 2).translate(0.08, 1.18, 0), '#9fa29e'),
     box(0.04, 0.16, 0.03, -0.06, 1.18, 0.15, '#b03a2e')]);
-  return { glow, pickup, pickupRed, car, mailbox, house, barn, hayshed, bins, tank, tractor, trailer, stack, culvert, shade, bale: bale1, citrus, palm };
+  // World plan E2 (PROPOSAL, Nov 30): the canals' irrigation gates. A turnout lets water from the canal into one field: a concrete
+  // headwall on the field side of the canal, a steel slide gate on its canal face, lifted by a threaded stem and a red handwheel
+  // (local +z faces the canal). A check gate stands across the canal to hold the water up: a concrete wall with a gate frame in it.
+  const conc = '#b3ab98', steel = '#6b5a48', wheelRed = '#a3392b', handwheel = (y, z) => paint(new THREE.TorusGeometry(0.22, 0.03, 6, 14).rotateX(Math.PI / 2).translate(0, y, z), wheelRed);
+  const turnout = merge([box(1.5, 0.95, 0.35, 0, -0.15, 0.15, conc), box(0.9, 0.35, 0.9, 0, -0.1, -0.6, conc), box(0.9, 0.75, 0.06, 0, -0.05, 0.36, steel),
+    ...[-0.48, 0.48].map(x => box(0.06, 1.05, 0.06, x, 0.7, 0.36, steel)), box(1.02, 0.08, 0.1, 0, 1.72, 0.36, steel), tube(0.025, 0.025, 1.1, 0, 0.7, 0.36, '#55524c', 6), handwheel(1.86, 0.36)]);
+  const check = merge([box(0.45, 0.9, CANAL + 0.8, 0, -0.25, 0, conc), box(0.12, 0.7, 1.4, 0.26, -0.05, 0, steel),
+    ...[-0.78, 0.78].map(z => box(0.08, 1.45, 0.08, 0.26, 0.6, z, steel)), box(0.1, 0.1, 1.66, 0.26, 2.0, 0, steel), tube(0.025, 0.025, 1.3, 0.26, 0.7, 0, '#55524c', 6), handwheel(2.16, 0).translate(0.26, 0, 0)]);
+  return { turnout, check, glow, pickup, pickupRed, car, mailbox, house, barn, hayshed, bins, tank, tractor, trailer, stack, culvert, shade, bale: bale1, citrus, palm };
 }
-const CAP = { glow: 60, pickup: 60, pickupRed: 60, car: 60, mailbox: 60, house: 60, barn: 60, hayshed: 90, bins: 60, tank: 60, tractor: 60, trailer: 60, stack: 120, culvert: 60, shade: 120, bale: 700, citrus: 2600, palm: 1400 };
+const CAP = { turnout: 400, check: 160, glow: 60, pickup: 60, pickupRed: 60, car: 60, mailbox: 60, house: 60, barn: 60, hayshed: 90, bins: 60, tank: 60, tractor: 60, trailer: 60, stack: 120, culvert: 60, shade: 120, bale: 700, citrus: 2600, palm: 1400 };
 
 /** open farm ground: inside the valley, clear of roads and of the game's own places */
 const open = (x, z, r = 0) => !!farmAt(x, z)?.parcel && !builtAt(x, z) && !claimAt(savedClaims(), x, z, r + 2) && !onShoulder(x, z, r) && !Object.values(SITES).some(s => Math.hypot(x - s.x, z - s.z) < s.r + SITE_CLEAR) && [[0, 0], [r, 0], [-r, 0], [0, r], [0, -r]].every(([dx, dz]) => !onCore(x + dx, z + dz));
@@ -93,7 +101,8 @@ const open = (x, z, r = 0) => !!farmAt(x, z)?.parcel && !builtAt(x, z) && !claim
 /** everything standing on one piece of farmland (the land between farm tracks), worked out once: buildings and shades never change,
  *  orchard trees neither. Yards and pens are lined up with the road they face, orchard rows with the field's own frame. */
 export function pieceScenery(pc) {
-  const out = { built: [], trees: [], colliders: [] };
+  const out = { built: [], trees: [], small: [], colliders: [] };
+  canalGates(pc, out);
   for (const p of pc.parcels) {
     if (p.type === 'yard') for (const it of yardItems(p)) {
       if (!open(it.x, it.z, it.kind === 'culvert' || it.kind === 'mailbox' ? 0 : BUILDINGS[it.kind]?.w < 6 ? 3 : 9)) continue;
@@ -118,6 +127,31 @@ export function pieceScenery(pc) {
     }
   }
   return out;
+}
+
+/** the irrigation gates along a piece's canals (E2): a turnout into each field beside the canal, and a check gate across the canal near
+ *  where it starts. Side s of a piece: 0 / 1 the u = U0 / U1 edge, 2 / 3 the v = V0 / V1 edge; the canal runs just inside the track. */
+function canalGates(pc, out) {
+  const B = pc.block;
+  for (let s = 0; s < 4; s++) {
+    if (!pc.canal[s]) continue;
+    const alongU = s >= 2, sign = s % 2 ? -1 : 1, line = [pc.U0, pc.U1, pc.V0, pc.V1][s];
+    const at = (d, a) => alongU ? frameToWorld(B, a, line + sign * d) : frameToWorld(B, line + sign * d, a);   // d m in from the track's centre line, a along it
+    const toCanal = alongU ? [sign * B.sa, -sign * B.ca] : [-sign * B.ca, -sign * B.sa], ry = Math.atan2(toCanal[0], toCanal[1]);
+    const put = (kind, x, z, cols) => { if (!open(x, z, 1)) return; out.small.push({ kind, x, z, ry, y: height(x, z) }); out.colliders.push(...cols); };
+    const [a0, a1] = alongU ? [pc.U0, pc.U1] : [pc.V0, pc.V1];
+    if (a1 - a0 > 60) {   // a check gate 18 m in from the start, with solid circles across the canal
+      const [x, z] = at(TRACK / 2 + CANAL / 2, a0 + 18), cols = [-1.5, 0, 1.5].map(k => { const [cx, cz] = at(TRACK / 2 + CANAL / 2 + k, a0 + 18); return [cx, cz, 0.6, 99]; });
+      put('check', x, z, cols);
+    }
+    for (const p of pc.parcels) {
+      if (p.type === 'yard') continue;
+      const touches = Math.abs([p.u0 - pc.u0, p.u1 - pc.u1, p.v0 - pc.v0, p.v1 - pc.v1][s]) < 3; if (!touches) continue;
+      const [b0, b1] = alongU ? [p.u0, p.u1] : [p.v0, p.v1]; if (b1 - b0 < 30) continue;
+      const [x, z] = at(TRACK / 2 + CANAL + 0.05, b0 + (b1 - b0) * 0.42);
+      put('turnout', x, z, [[x, z, 0.7, 99]]);
+    }
+  }
 }
 
 /** bales lying where a hay field was just cut: [{ kind: 'bale', x, z, ry }] near (px, pz) */
@@ -169,6 +203,7 @@ export default function FarmScenery() {
       if (!b.data) continue;
       for (const it of b.data.built) if (Math.hypot(it.x - px, it.z - pz) < FAR) add(it);
       for (const it of b.data.trees) if (Math.hypot(it.x - px, it.z - pz) < TREES_FAR) add(it);
+      for (const it of b.data.small) if (Math.hypot(it.x - px, it.z - pz) < TREES_FAR) add(it);
       if (b.dist < TREES_FAR + 300) colliders.push(...b.data.colliders);
     }
     for (const it of balesNear(px, pz, day)) add(it);
