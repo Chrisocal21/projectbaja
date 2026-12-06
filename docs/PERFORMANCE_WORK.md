@@ -274,3 +274,11 @@ the frame's last render, often a 2-draw extra pass). Budgets (PROPOSAL) are the 
   draws 234-242 -> 23-47 everywhere; fps paddock 42.0 -> 45.9, El Centro 46.8 -> 49.4, farm valley 39.3 -> 41.4 (noisy), open desert
   the same (57). No new long tasks (crossing and arriving: the same or fewer with it on). Pictures on / off: the far ground the same
   (paddock and El Centro differ only in the FPS text; farm valley and desert in swaying grass and a car that rolled). `window.__groundBlocks.on = false` switches it off.
+- Tried and not kept (Dec 5): drawing solid things grouped by shader program (`renderer.setOpaqueSort`). ~370 materials on screen
+  share ~60 programs and three's own order (material, then near to far) switched program ~210 times a frame; sorted by program it was
+  ~100 (paddock 211 -> 99, farm valley 213 -> 107, El Centro 105 -> 66, desert 85 -> 54), and three's time in `render` fell ~0.3 ms.
+  But fps on / off alternating stayed within +-1 at all five spots (the last run slightly worse), so a program switch is not what costs:
+  each draw is. Two things learned on the way: drawn by program the ground went last, after ~1M triangles of plants, and the desert
+  (where the graphics card is the limit) lost 6 fps until the ground went first again, so three's material order quietly draws the
+  ground first and any change of order must keep that; and the automatic quality drop (`Governor.jsx`) steps down after a teleport's
+  loading dip, which shifts any measurement taken across it: measuring scripts set `game.settings` shadows 'on', renderScale 1 first.
