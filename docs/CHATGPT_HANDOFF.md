@@ -68,6 +68,10 @@ plain shapes. 1,500 triangles or fewer each, body paint as its own material (`Bo
 Files `PG_RV.glb`, `PG_CamperTrailer.glb`, `PG_Van.glb`; script `assets/pipeline/build_pg_campers.py` (same pattern).
 Delivered lines, commit by name, push. Report. **STOP: wait for Chris** for anything after this.
 
+### After Step 5: nothing queued (Dec 5)
+All five steps are done. **Placing the models in the game is Claude's job, not yours** (Chris's answer, Dec 5): don't offer to
+take it over. Wait for Chris to give you the next step.
+
 ## What changed while you were away (know it, don't redo it)
 - **No build mode (Chris, Dec 5):** "I DONT WANT BUILD MODE IN THE GAME. JUST BUILDING OF THE VEHICLE NOT BUILDING HOMES. JUST EXPANSION
   WITHIN THE MENU". Claude finished the removal you started (committed with your edits, `289d692`). Gone: B, the build menu, the ghost,
