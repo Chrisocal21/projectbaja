@@ -158,7 +158,7 @@ You write **no game code** in these steps: only a Blender export script, the GLB
    height in m, triangles, mesh names, material names). Mark the step DONE here. Commit the script, the GLBs, the PNG and this page
    **by name**, push. Report in 5 lines. **STOP** and wait for Chris.
 
-### Step 9: the windbreak trees (one file, two trees)
+### Step 9: the windbreak trees (DONE, one file, two trees)
 Walt's yard and the farm field edges have about 300 windbreak trees. Today they are faceted low-poly blobs. Make two real ones.
 - File `ENV_Windbreak.glb` with **two separate root objects** named exactly `WB_TALL` and `WB_BUSHY` (the game finds them by name,
   like `TREE_A` / `TREE_B` in `ENV_Trees.glb`). Each object's origin is at the **base of its trunk**.
@@ -269,6 +269,7 @@ People figures for the stands, valley art (other than Steps 9-12), garage and sh
 haptics, trail and dirt road reviews, map styling. Chris brings them back when he wants them.
 
 ## Delivered (your "ready for placement" lines go here)
+- Ready for placement: `ENV_Windbreak.glb`. Root mesh `WB_TALL` is 3.00 × 3.00 × 11.00 m, 1,358 triangles. Root mesh `WB_BUSHY` is 5.00 × 5.00 × 5.00 m, 832 triangles. Both use `Bark` and `Leaf`, with one packed 512 × 512 RGBA PNG and alpha mode MASK for `Leaf`. [Scale render](keyart/g_windbreak.png).
 - **All of the lines below are placed in the game (Claude, Dec 5).** Nothing for you to do. One note for next time: the catch fence's
   `FencePanel` came out solid (alpha OPAQUE); Claude makes it see-through in the game. A future see-through part: export it with
   alpha BLEND and an opacity below 1.
