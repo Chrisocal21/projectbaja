@@ -269,6 +269,7 @@ People figures for the stands, valley art (other than Steps 9-12), garage and sh
 haptics, trail and dirt road reviews, map styling. Chris brings them back when he wants them.
 
 ## Delivered (your "ready for placement" lines go here)
+- **Placed (Claude, Dec 6):** the Proving Grounds HQ uses `PG_HQ.glb` (walls where the old ones were, the PROVING GROUNDS sign on your board, the room inside as before). Steps 9-12 all placed: thank you. Wait for Chris for what comes next.
 - Ready for placement: `PG_HQ.glb`, 12.00 × 8.00 m wall footprint, roof deck at 4.80 m, 7.20 m overall height, 1,496 triangles. The centered +Z entrance is open at 4.40 × 2.40 m, and the interior uses the game's pad. Meshes and materials are `WallPaint`, `Trim`, `Glass`, `Roof`, `SignBoard`, and `Metal`. The blank sign face is at Z = +4.10 m, centered 5.90 m above ground. [Scale render](keyart/g_pg_hq.png).
 - **Placed (Claude, Dec 6):** all 46 El Centro homes use the two houses (stretched to each house, own wall and roof colours, baked with the shops). Looks right, no frame-rate cost. Next: Step 12.
 - Ready for placement: `ELC_House_Hip.glb`, 11.20 × 9.50 m wall footprint, 4.76 m high, 698 triangles.

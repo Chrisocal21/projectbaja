@@ -889,6 +889,7 @@ function Storefront({ b }) {
 }
 
 // ---------------- the Proving Grounds: gantry, grandstand, HQ ----------------
+const HQ_AT = [{ x: 0, y: 0, z: -10, ry: 0, color: '#c7c2b4' }];   // in the HQ group's own frame (site PG, turned by PG.rot)
 function Proving() {
   const checker = useMemo(checkerTex, []), gantry = useMemo(() => labelTex('BAJA PROVING GROUNDS', 'START / FINISH'), []);
   const hq = useMemo(() => signTex([['PROVING GROUNDS', 58, '#fff'], ['test division · est. 1971', 30, '#ffd23f']], '#2c3234', '#fff', '#ffd23f'), []);
@@ -902,10 +903,8 @@ function Proving() {
     <mesh position={[pit.x, height(pit.x, pit.z) + 3, pit.z - 18]} castShadow receiveShadow><boxGeometry args={[150, 6, 12]} /><meshStandardMaterial color="#b9b6ad" roughness={0.9} /></mesh>
     {[0, 1, 2, 3].map(i => <mesh key={i} position={[sf.x, height(sf.x, sf.z + 27) + 0.7 + i * 1.1, sf.z + 27 + i * 2.2]} castShadow receiveShadow><boxGeometry args={[60, 1.4, 4]} /><meshStandardMaterial color={['#6e7e86', '#8c9aa1'][i % 2]} roughness={0.9} /></mesh>)}
     <group position={[PG.x, PG.y, PG.z]} rotation={[0, PG.rot, 0]}>
-      {[[0, -14, 12, 0.25], [-6, -10, 0.25, 8], [6, -10, 0.25, 8]].map(([x, z, w, d], i) => <mesh key={i} position={[x, 2.4, z]} castShadow receiveShadow><boxGeometry args={[w, 4.8, d]} /><meshStandardMaterial color="#c7c2b4" roughness={0.95} /></mesh>)}
-      {[-4.1, 4.1].map(x => <mesh key={x} position={[x, 2.4, -6]} castShadow receiveShadow><boxGeometry args={[3.8, 4.8, 0.25]} /><meshStandardMaterial color="#c7c2b4" roughness={0.95} /></mesh>)}
-      <mesh position={[0, 3.6, -6]} castShadow><boxGeometry args={[4.4, 2.4, 0.25]} /><meshStandardMaterial color="#c7c2b4" roughness={0.95} /></mesh>
-      <mesh position={[0, 4.95, -10]} castShadow><boxGeometry args={[12.8, 0.3, 8.8]} /><meshStandardMaterial color="#4a4f52" roughness={0.8} /></mesh>
+      {/* World plan G (Dec 6): ChatGPT's PG_HQ.glb, 12 x 8 m, its walls where the old boxes' were (siteData.js colliders), front +z; the sign sits on its board */}
+      <GlbKit file={PGM('HQ')} list={HQ_AT} tint={['WallPaint']} height={height} />
       <mesh position={[0, 5.9, -5.8]}><planeGeometry args={[7, 1.5]} /><meshStandardMaterial map={hq} roughness={0.7} /></mesh>
       <pointLight position={[0, 4, -10]} intensity={18} distance={12} decay={1.6} color="#e8eadc" />
     </group>
