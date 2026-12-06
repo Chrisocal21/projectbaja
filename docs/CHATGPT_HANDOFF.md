@@ -69,8 +69,8 @@ Files `PG_RV.glb`, `PG_CamperTrailer.glb`, `PG_Van.glb`; script `assets/pipeline
 Delivered lines, commit by name, push. Report. **STOP: wait for Chris** for anything after this.
 
 ### After Step 5: nothing queued (Dec 5)
-All five steps are done. **Placing the models in the game is Claude's job, not yours** (Chris's answer, Dec 5): don't offer to
-take it over. Wait for Chris to give you the next step.
+All five steps are done. **Placing the models in the game is Claude's job, not yours** (the world files are Claude's, see below):
+don't offer to take it over unless Chris asks you to. Wait for Chris to give you the next step.
 
 ## What changed while you were away (know it, don't redo it)
 - **No build mode (Chris, Dec 5):** "I DONT WANT BUILD MODE IN THE GAME. JUST BUILDING OF THE VEHICLE NOT BUILDING HOMES. JUST EXPANSION
