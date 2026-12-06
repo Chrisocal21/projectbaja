@@ -703,3 +703,135 @@
 .rt-flash { margin-top: 4px; padding: 5px 12px; background: var(--hud-bg); font: 700 14px/1.2 var(--hud-font); letter-spacing: 0.06em; text-align: center; }
 .rt-flash.bad { color: #ff8a7a; }
 .rt-flash small { display: block; font: 600 10px/1.3 var(--hud-font); letter-spacing: 0.06em; color: #aab3af; }
+
+/* Title and loading screens */
+.baja-title.title-screen,
+.baja-loading.loading {
+  display: block;
+  padding: 0;
+  overflow: hidden;
+  background: #0b0e10;
+  color: #f1ece2;
+  font-family: var(--hud-font);
+}
+.baja-loading.loading::before { content: none; }
+.baja-screen-art,
+.baja-screen-shade { position: absolute; pointer-events: none; }
+.baja-screen-art {
+  inset: -3%;
+  background: url('/images/title-walts.jpg') center / cover no-repeat;
+  animation: baja-title-drift 40s ease-in-out infinite alternate;
+}
+.baja-loading.paddock .baja-screen-art { background-image: url('/images/dlc-proving-grounds.jpg'); }
+.baja-loading.done .baja-screen-art { animation: none; }
+@keyframes baja-title-drift {
+  from { transform: scale(1.04) translateX(-1%); }
+  to { transform: scale(1.08) translateX(1%); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .baja-screen-art { animation: none; }
+}
+
+.baja-screen-shade { inset: 0; }
+.baja-title .baja-screen-shade {
+  background: linear-gradient(90deg, rgba(8,10,12,.92) 0%, rgba(8,10,12,.75) 26%, rgba(8,10,12,0) 52%),
+              linear-gradient(0deg, rgba(8,10,12,.85) 0%, rgba(8,10,12,0) 30%);
+}
+.baja-loading .baja-screen-shade {
+  background: linear-gradient(0deg, rgba(8,10,12,.95) 0%, rgba(8,10,12,.6) 22%, rgba(8,10,12,0) 45%),
+              linear-gradient(180deg, rgba(8,10,12,.5) 0%, rgba(8,10,12,0) 25%);
+}
+
+.baja-title-rail {
+  position: absolute;
+  left: 72px;
+  top: 64px;
+  bottom: 64px;
+  width: 400px;
+  display: flex;
+  flex-direction: column;
+  pointer-events: auto;
+}
+.baja-title-logo { width: 360px; max-width: 100%; filter: drop-shadow(0 8px 24px rgba(0,0,0,.6)); }
+.baja-title-tag { margin-top: 14px; font: 700 15px var(--hud-cond); letter-spacing: .2em; color: #e9d9bd; text-transform: uppercase; }
+.baja-title-menu { margin-top: auto; display: flex; flex-direction: column; gap: 6px; overflow-y: auto; }
+.baja-title-menu button {
+  all: unset;
+  cursor: pointer;
+  padding: 12px 18px;
+  font: 700 26px var(--hud-cond);
+  letter-spacing: .14em;
+  text-transform: uppercase;
+  color: #d9d2c4;
+  border-left: 3px solid transparent;
+}
+.baja-title-menu button.primary,
+.baja-title-menu button:hover { color: #fff; border-left-color: var(--hud-acc); background: linear-gradient(90deg, var(--hud-acc-soft), rgba(242,163,58,0)); }
+.baja-title-menu button:focus-visible,
+.baja-dlc-actions button:focus-visible { outline: 2px solid var(--hud-acc); outline-offset: -2px; }
+.baja-title-menu button small { display: block; margin-top: 2px; color: #b9b1a2; font: 500 13px var(--hud-font); letter-spacing: .04em; text-transform: none; }
+.baja-title-footer { position: absolute; left: 72px; bottom: 22px; right: 72px; font: 500 12px var(--hud-font); color: #9d968a; letter-spacing: .06em; }
+
+.baja-dlc {
+  position: absolute;
+  right: 64px;
+  bottom: 64px;
+  width: 420px;
+  background: rgba(12,15,17,.82);
+  border: 1px solid var(--hud-line2);
+  backdrop-filter: blur(6px);
+  pointer-events: auto;
+}
+.baja-dlc img { display: block; width: 100%; height: 190px; object-fit: cover; }
+.baja-dlc-body { padding: 14px 18px 16px; }
+.baja-dlc-kicker { font: 700 13px var(--hud-cond); letter-spacing: .22em; color: var(--hud-acc); }
+.baja-dlc h3 { margin: 2px 0 0; font: 700 34px var(--hud-cond); letter-spacing: .06em; text-transform: uppercase; }
+.baja-dlc p { margin: 4px 0 0; font: 500 14px var(--hud-font); color: #c9c1b2; }
+.baja-dlc-actions { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-top: 12px; }
+.baja-dlc-badge { font: 700 12px var(--hud-cond); letter-spacing: .2em; padding: 4px 10px; border: 1px solid #7fbf7a; color: #a8e2a2; text-transform: uppercase; }
+.baja-dlc-actions button {
+  all: unset;
+  cursor: pointer;
+  font: 700 15px var(--hud-cond);
+  letter-spacing: .14em;
+  padding: 8px 14px;
+  background: var(--hud-acc);
+  color: #1a1206;
+  text-transform: uppercase;
+}
+.baja-dlc-actions button:hover { background: #ffc06b; }
+
+.baja-loading-logo { position: absolute; right: 64px; top: 48px; width: 220px; opacity: .95; filter: drop-shadow(0 6px 18px rgba(0,0,0,.6)); }
+.baja-load-name { position: absolute; left: 72px; bottom: 132px; }
+.baja-load-kicker { font: 700 15px var(--hud-cond); letter-spacing: .24em; color: var(--hud-acc); text-transform: uppercase; }
+.baja-load-name h2 { margin: 4px 0 0; font: 700 64px/1 var(--hud-cond); letter-spacing: .05em; text-transform: uppercase; text-shadow: 0 4px 20px rgba(0,0,0,.6); }
+.baja-load-name p { margin: 8px 0 0; font: 500 16px var(--hud-font); color: #d6cdbd; }
+.baja-load-bar { position: absolute; left: 72px; right: 72px; bottom: 72px; height: 6px; background: rgba(255,255,255,.12); }
+.baja-load-bar i { display: block; height: 100%; background: var(--hud-acc); }
+.baja-load-row { position: absolute; left: 72px; right: 72px; bottom: 38px; display: flex; justify-content: space-between; gap: 18px; font: 500 14px var(--hud-font); color: #c9c1b2; }
+.baja-load-row b { color: #fff; font-weight: 600; }
+.baja-load-row span:last-child { flex-shrink: 0; }
+
+@media (max-width: 1100px), (max-height: 700px) {
+  .baja-title-rail { left: 32px; top: 32px; bottom: 42px; width: min(38vw, 400px); }
+  .baja-title-logo { width: min(100%, 310px); }
+  .baja-title-menu button { padding: 6px 12px; font-size: clamp(16px, 2.5vw, 23px); }
+  .baja-dlc { right: 32px; bottom: 42px; width: min(42vw, 420px); }
+  .baja-dlc img { height: min(24vh, 155px); }
+  .baja-title-footer { left: 32px; right: 32px; bottom: 14px; }
+}
+@media (max-width: 620px) {
+  .baja-title.title-screen { overflow-y: auto; }
+  .baja-title-rail { position: relative; inset: auto; width: auto; margin: 24px 20px 18px; }
+  .baja-title-logo { width: min(72vw, 300px); }
+  .baja-title-menu { margin-top: 18px; }
+  .baja-dlc { position: relative; inset: auto; width: auto; margin: 0 20px 16px; }
+  .baja-dlc img { height: 110px; }
+  .baja-dlc h3 { font-size: 28px; }
+  .baja-title-footer { position: relative; inset: auto; padding: 0 20px 14px; }
+  .baja-loading-logo { top: 20px; right: 20px; width: min(42vw, 220px); }
+  .baja-load-name { left: 20px; bottom: 136px; }
+  .baja-load-name h2 { font-size: clamp(32px, 8vw, 48px); }
+  .baja-load-bar { left: 20px; right: 20px; bottom: 98px; }
+  .baja-load-row { left: 20px; right: 20px; bottom: 22px; flex-direction: column; gap: 5px; }
+}

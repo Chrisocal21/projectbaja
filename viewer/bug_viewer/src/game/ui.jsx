@@ -17,27 +17,41 @@ import { game, useGame, owns, priceOf, nameOf, catalogFor, buy, setUnlockAll, ad
 
 export function TitleScreen({ onNew, onContinue, onDlc, onDev, onSettings, onWiki }) {
   useGame();
-  const [dev, setDev] = React.useState(false), [secret, setSecret] = React.useState(() => /[?&]dev(&|$|=)/.test(location.search) || /[?&]dev/.test(location.search)), has = game.owned.has('car:bug');
+  const [dev, setDev] = React.useState(false), [secret, setSecret] = React.useState(() => /[?&]dev(&|$|=)/.test(location.search));
   React.useEffect(() => { const k = e => { if (e.code === 'Backquote') setSecret(s => !s); }; window.addEventListener('keydown', k); return () => window.removeEventListener('keydown', k); }, []);
-  return <div className="title-screen">
-    <div className="title-panel">
-      <div className="title-sign-lockup">
-        <img className="title-sign" src="/images/project-baja-sign.svg" alt="Project:Baja" />
-        <img className="title-sign-buggy" src="/images/baja-buggy-cutout.png" alt="" />
-      </div>
-      <span className="eyebrow">GRANDPA LEFT YOU A GARAGE. NOW MAKE IT GO FAST.</span>
-      <div className="menu">
-        <button className="big" onClick={onNew}>▶ {has ? 'New game' : 'Start'}</button>
-        {has && game.build && <button className="big" onClick={onContinue}>Continue</button>}
-        {has && game.build && onDlc && <button onClick={onDlc}>DLC 1 · Proving Grounds: drive to the paddock</button>}
+  const has = game.owned.has('car:bug');
+  const canContinue = has && game.build;
+  return <div className="title-screen baja-title">
+    <div className="baja-screen-art" />
+    <div className="baja-screen-shade" />
+    <div className="baja-title-rail">
+      <img className="baja-title-logo" src="/images/project-baja-logo.png" alt="Project: Baja" />
+      <div className="baja-title-tag">Grandpa left you a garage. Now make it go fast.</div>
+      <nav className="baja-title-menu" aria-label="Main menu">
+        {canContinue && <button className="primary" onClick={onContinue}>
+          Continue<small>Walt's Garage · ${game.cash.toLocaleString('en-US')}</small>
+        </button>}
+        <button className={!canContinue ? 'primary' : undefined} onClick={onNew}>{has ? 'New game' : 'Start'}</button>
         <button onClick={onSettings}>Settings</button>
         <button onClick={onWiki}>Game index</button>
         {secret && <button onClick={() => setDev(d => !d)}>{dev ? 'Hide' : 'Show'} developer tools</button>}
         {secret && dev && <><button onClick={() => onDev('drive', 'county')}>Baja County (free drive)</button><button onClick={() => onDev('drive', 'border')}>Real border map (dev, WIP)</button><button onClick={() => onDev('drive', 'test')}>Test Center (drive)</button><button onClick={() => onDev('drive', 'open')}>Open Desert race</button><button onClick={() => onDev('pro', 'test')}>Pro physics pad</button><button onClick={() => onDev('garage')}>Parts viewer / customizer</button>
           <label className="check"><input type="checkbox" checked={game.unlockAll} onChange={e => setUnlockAll(e.target.checked)} /> Unlock every part (testing)</label></>}
-      </div>
+      </nav>
     </div>
-    <div className="title-foot">WASD walk · Mouse look · E interact · Esc menu</div>
+    <aside className="baja-dlc">
+      <img src="/images/dlc-proving-grounds.jpg" alt="" />
+      <div className="baja-dlc-body">
+        <div className="baja-dlc-kicker">DLC 1</div>
+        <h3>Proving Grounds</h3>
+        <p>Rallycross, the MX compound, the stadium short course, hill climbs and rally stages. Paddock, pits and camping.</p>
+        <div className="baja-dlc-actions">
+          <span className="baja-dlc-badge">Installed</span>
+          {canContinue && onDlc && <button onClick={onDlc}>Drive to the paddock ▸</button>}
+        </div>
+      </div>
+    </aside>
+    <div className="baja-title-footer">WASD walk · Mouse look · E interact · Esc menu</div>
   </div>;
 }
 

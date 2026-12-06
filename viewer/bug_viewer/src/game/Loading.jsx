@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { useProgress } from '@react-three/drei';
+import { game } from './store.js';
 
 const TIPS = [
   'Grandpa kept everything. Look under the tarps.',
@@ -42,15 +43,22 @@ export default function LoadingScreen() {
     }, 100);
     return () => { clearInterval(id); cancelAnimationFrame(raf); };
   }, []);
-  return <div className={`loading title-bg${show ? '' : ' done'}`}>
-    <div className="loading-card">
-      <div className="title-sign-lockup loading-sign">
-        <img className="title-sign" src="/images/project-baja-sign.svg" alt="Project Baja — Walt's Garage" />
-        <img className="title-sign-buggy" src="/images/baja-buggy-cutout.png" alt="" />
-      </div>
-      <div className="loading-bar"><div style={{ width: `${Math.max(4, Math.round(progress))}%` }} /></div>
-      <div className="loading-sub">{active ? `Loading Baja County… ${loaded}/${total}` : 'Setting up the garage…'}</div>
-      <div className="loading-tip">{tip}</div>
+  const paddock = game.loadingPlace === 'pg';
+  return <div className={`loading baja-loading${paddock ? ' paddock' : ''}${show ? '' : ' done'}`}>
+    <div className="baja-screen-art" />
+    <div className="baja-screen-shade" />
+    <img className="baja-loading-logo" src="/images/project-baja-logo.png" alt="Project: Baja" />
+    <div className="baja-load-name">
+      <div className="baja-load-kicker">{paddock ? 'DLC 1' : 'Baja County'}</div>
+      <h2>{paddock ? 'Proving Grounds' : "Walt's Garage"}</h2>
+      {paddock && <p>The paddock</p>}
+    </div>
+    <div className="baja-load-bar" role="progressbar" aria-label="Loading Baja County" aria-valuenow={progress}>
+      <i style={{ width: `${progress}%` }} />
+    </div>
+    <div className="baja-load-row">
+      <span><b>Tip:</b> {tip}</span>
+      <span role="status">{active ? `Loading Baja County… ${loaded}/${total}` : 'Setting up the garage…'}</span>
     </div>
   </div>;
 }
