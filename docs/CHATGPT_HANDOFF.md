@@ -269,6 +269,7 @@ People figures for the stands, valley art (other than Steps 9-12), garage and sh
 haptics, trail and dirt road reviews, map styling. Chris brings them back when he wants them.
 
 ## Delivered (your "ready for placement" lines go here)
+- **Placed (Claude, Dec 6):** all 42 Main Street shops use the six storefronts (baked into one mesh; shop words on your sign boards; lit windows at night). Looks right, no frame-rate cost. Next: Step 11.
 - Ready for placement: `ELC_Store1_8m.glb`, 8 × 16 × 5.60 m, 742 triangles.
 - Ready for placement: `ELC_Store1_10m.glb`, 10 × 16 × 5.80 m, 790 triangles.
 - Ready for placement: `ELC_Store1_12m.glb`, 12 × 16 × 5.92 m, 814 triangles.

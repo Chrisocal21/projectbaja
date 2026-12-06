@@ -12,6 +12,15 @@ import { TRUNKS } from './biomes/trunks.js';
 import { clockHour } from '../game/clock.js';
 import { dayPhase } from './clock.js';
 
+// World plan G (Dec 6): Main Street's shops are ChatGPT's storefront models (ELC_Store{1,2}_{8,10,12}m.glb: 16 m deep, front face at +8),
+// the nearest width stretched to the lot, the depth to the lot's; wall, trim and awning coloured per shop. The town never moves, so all
+// 42 are baked into one mesh (colours in the vertices; as separate instanced models they cost ~3 fps on Main Street), and the lit
+// shops' windows into the night-glow mesh as before. ?oldtown draws the old boxes.
+const OLD_TOWN = typeof location !== 'undefined' && new URLSearchParams(location.search).has('oldtown');
+const AWNINGS = ['#7c3b30', '#2f5a4c', '#33506e', '#8a6c3c', '#5c4060', '#6f7a3e'];   // PROPOSAL colours
+const STORE_TINT = { WallPaint: 'color', Trim: 'trim', Awning: 'awnColor' };
+const STORE_FILES = ['1_8', '1_10', '1_12', '2_8', '2_10', '2_12'].map(k => `/models/ELC_Store${k}m.glb`);
+
 function paint(g, color) {
   const out = g.index ? g.toNonIndexed() : g;
   const c = new THREE.Color(color), n = out.attributes.position.count, col = new Float32Array(n * 3);
@@ -82,12 +91,17 @@ function walkSlab(w) {
 const lit = l => ((Math.abs(Math.round(l.x * 7 + l.z * 13)) % 10) / 10) < (l.kind === 'store' ? 0.65 : 0.5);
 
 function buildTown(P) {
-  const solid = [], glass = [], signs = [], chain = [], extra = [];
+  const solid = [], glass = [], signs = [], chain = [], extra = [], stores = [];
   for (const w of P.walks) solid.push(walkSlab(w));
   const words = [...new Set(P.lots.filter(l => l.kind === 'store').map(l => l.word)), 'SCHOOL'];
   for (const l of P.lots) {
     const y = Math.min(...[[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([a, b]) => { const [x, z] = lotToWorld(l, a * l.w / 2, b * l.d / 2); return height(x, z); })) - 0.05;
-    if (l.kind === 'store') {
+    if (l.kind === 'store' && !OLD_TOWN) {
+      const mw = l.w < 9 ? 8 : l.w < 11 ? 10 : 12, sz = l.d / 16, f = l.d / 2;
+      stores.push({ file: `/models/ELC_Store${l.two ? 2 : 1}_${mw}m.glb`, x: l.x, y, z: l.z, ry: l.ry, sx: l.w / mw, sz, color: l.color, trim: l.trim,
+        awnColor: AWNINGS[Math.abs(Math.round(l.x * 3 + l.z)) % AWNINGS.length], awning: l.awning, lit: lit(l) });
+      signs.push(place(signQuad(Math.min(l.w * 0.8, 9), 0.7, 0, 3.35, f + 0.1 * sz + 0.02, words.indexOf(l.word) % SIGN_ROWS), l.x, y, l.z, l.ry));   // on the model's sign board (3.3-4.1 m)
+    } else if (l.kind === 'store') {
       const { w, d, h } = l, f = d / 2, parts = [box(w, h + 0.4, d, 0, -0.4, 0, l.color), box(w, l.parapet, 0.3, 0, h, f - 0.15, l.color),
         box(w + 0.1, 0.22, 0.45, 0, h + l.parapet - 0.22, f - 0.1, l.trim), box(w, 0.5, 0.06, 0, 0, f + 0.02, '#5d5248')];
       const win = [quad(w * 0.62, 2.1, -w * 0.12, 0.55, f + 0.04, '#5f7682')];
@@ -185,7 +199,8 @@ function buildTown(P) {
   solid.push(strip(paint(new THREE.ConeGeometry(T.r + 0.3, 2.4, 24).translate(T.x, ty + top + 6 + 1.2, T.z), '#c9ccc6')), strip(paint(new THREE.SphereGeometry(T.r, 24, 8, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2).translate(T.x, ty + top, T.z), '#c9ccc6')));
   const tank = new THREE.CylinderGeometry(T.r, T.r, 6, 40, 1, true, -Math.PI).translate(T.x, ty + top + 3, T.z);
   const merge = list => (list.length ? mergeGeometries(list.map(g => (g.index ? g.toNonIndexed() : g))) : null);
-  return { solid: merge(solid), glass: merge(glass), signs: merge(signs.map(g => g.toNonIndexed())), chain: merge(chain), tank, words, extra };
+  const byFile = {}; for (const s of stores) (byFile[s.file] ||= []).push(s);
+  return { solid: merge(solid), glass: merge(glass), signs: merge(signs.map(g => g.toNonIndexed())), chain: merge(chain), tank, words, extra, stores: byFile };
 }
 
 // ---------------- parked cars: the game's two low-polygon models, one instanced mesh each (worlds/elCentro.js townCars) ----------------
@@ -225,6 +240,36 @@ function ParkedCars({ cars }) {
   return <Suspense fallback={null}>{Object.entries(by).map(([k, list]) => list.length > 0 && <ParkedModel key={k} model={k} cars={list} />)}</Suspense>;
 }
 
+/** the storefront models of every shop, baked into one solid mesh and one night-glow mesh (the lit shops' windows) */
+function StoreModels({ stores }) {
+  const files = useGLTF(STORE_FILES), glowMat = useRef(), tick = useRef(0);
+  const geo = useMemo(() => {
+    const solid = [], glass = [], m = new THREE.Matrix4(), q = new THREE.Quaternion(), Y = new THREE.Vector3(0, 1, 0);
+    STORE_FILES.forEach((file, fi) => {
+      const root = files[fi].scene, meshes = []; root.updateMatrixWorld(true); root.traverse(o => { if (o.isMesh) meshes.push(o); });
+      for (const s of stores[file] || []) {
+        m.compose(new THREE.Vector3(s.x, s.y, s.z), q.setFromAxisAngle(Y, s.ry), new THREE.Vector3(s.sx, 1, s.sz));
+        for (const o of meshes) {
+          const name = o.material.name; if (name === 'Awning' && !s.awning) continue;
+          const g = o.geometry.clone().applyMatrix4(o.matrixWorld).applyMatrix4(m);
+          for (const k of Object.keys(g.attributes)) if (k !== 'position' && k !== 'normal') g.deleteAttribute(k);
+          (name === 'Glass' && s.lit ? glass : solid).push(paint(g, STORE_TINT[name] ? s[STORE_TINT[name]] : '#' + o.material.color.getHexString()));
+        }
+      }
+    });
+    return { solid: solid.length ? mergeGeometries(solid) : null, glass: glass.length ? mergeGeometries(glass) : null };
+  }, [files, stores]);
+  useEffect(() => () => { geo.solid?.dispose(); geo.glass?.dispose(); }, [geo]);
+  useFrame((_, dt) => {   // the lit shops' windows glow after dark, as the old town's did
+    tick.current += dt; if (tick.current < 1) return; tick.current = 0;
+    if (glowMat.current) glowMat.current.emissiveIntensity = 0.75 * Math.max(0, Math.min(1, 1 - dayPhase(clockHour()) * 1.6));
+  });
+  return <>
+    {geo.solid && <mesh geometry={geo.solid} castShadow receiveShadow><meshStandardMaterial vertexColors roughness={0.88} /></mesh>}
+    {geo.glass && <mesh geometry={geo.glass}><meshStandardMaterial ref={glowMat} vertexColors roughness={0.35} emissive="#f2b866" emissiveIntensity={0} /></mesh>}
+  </>;
+}
+
 export default function ElCentro() {
   const P = useMemo(() => townPlan(EC_SPINE), []);
   const T = useMemo(() => buildTown(P), [P]);
@@ -243,6 +288,7 @@ export default function ElCentro() {
     {T.glass && <mesh geometry={T.glass}><meshStandardMaterial ref={glassMat} vertexColors roughness={0.35} emissive="#f2b866" emissiveIntensity={0} /></mesh>}
     {T.signs && <mesh geometry={T.signs}><meshStandardMaterial map={tex.signs} roughness={0.7} /></mesh>}
     {T.chain && <mesh geometry={T.chain}><meshStandardMaterial color="#9aa0a2" transparent opacity={0.28} depthWrite={false} side={THREE.DoubleSide} metalness={0.4} roughness={0.6} /></mesh>}
+    {!OLD_TOWN && <Suspense fallback={null}><StoreModels stores={T.stores} /></Suspense>}
     <ParkedCars cars={P.cars} />
     <mesh geometry={T.tank} castShadow><meshStandardMaterial map={tex.name} roughness={0.6} metalness={0.2} side={THREE.DoubleSide} /></mesh>
   </group>;
