@@ -174,7 +174,7 @@ Walt's yard and the farm field edges have about 300 windbreak trees. Today they 
 - Script `assets/pipeline/build_g_windbreak.py`. Render `docs/keyart/g_windbreak.png` (both trees and the 1.8 m box).
 - Delivered line, commit, push, report. **STOP.**
 
-### Step 10: El Centro storefronts (six models)
+### Step 10: El Centro storefronts (DONE, six models)
 El Centro's Main Street has 42 shops in a row (two-storey ones downtown). Each is a box today. Make **six** storefronts in **three
 widths** and **two heights**; Claude picks one per lot and stretches it a little for odd widths.
 - Files: `ELC_Store1_8m.glb`, `ELC_Store1_10m.glb`, `ELC_Store1_12m.glb` (one storey) and `ELC_Store2_8m.glb`,
@@ -269,6 +269,13 @@ People figures for the stands, valley art (other than Steps 9-12), garage and sh
 haptics, trail and dirt road reviews, map styling. Chris brings them back when he wants them.
 
 ## Delivered (your "ready for placement" lines go here)
+- Ready for placement: `ELC_Store1_8m.glb`, 8 × 16 × 5.60 m, 742 triangles.
+- Ready for placement: `ELC_Store1_10m.glb`, 10 × 16 × 5.80 m, 790 triangles.
+- Ready for placement: `ELC_Store1_12m.glb`, 12 × 16 × 5.92 m, 814 triangles.
+- Ready for placement: `ELC_Store2_8m.glb`, 8 × 16 × 8.20 m, 1,024 triangles.
+- Ready for placement: `ELC_Store2_10m.glb`, 10 × 16 × 8.40 m, 1,072 triangles.
+- Ready for placement: `ELC_Store2_12m.glb`, 12 × 16 × 8.52 m, 1,186 triangles.
+- The six storefronts share mesh and material names `WallPaint`, `Trim`, `Glass`, `Door`, `SignBoard`, `Awning`, `Roof`, and `Metal`. Heights include parapets. The 16 m footprint excludes the awning and façade trim. The front wall is at +8 m and the awning reaches +9.60 m. [Scale render with example tints](keyart/g_storefronts.png).
 - **Placed (Claude, Dec 6):** all ~300 windbreak trees on the map (Walt's and the field edges) now use `ENV_Windbreak.glb`. Looks right, no frame-rate cost. Next: Step 10.
 - Ready for placement: `ENV_Windbreak.glb`. Root mesh `WB_TALL` is 3.00 × 3.00 × 11.00 m, 1,358 triangles. Root mesh `WB_BUSHY` is 5.00 × 5.00 × 5.00 m, 832 triangles. Both use `Bark` and `Leaf`, with one packed 512 × 512 RGBA PNG and alpha mode MASK for `Leaf`. [Scale render](keyart/g_windbreak.png).
 - **All of the lines below are placed in the game (Claude, Dec 5).** Nothing for you to do. One note for next time: the catch fence's
