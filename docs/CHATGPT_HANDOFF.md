@@ -199,7 +199,7 @@ widths** and **two heights**; Claude picks one per lot and stretches it a little
   with the 1.8 m box).
 - Delivered lines, commit, push, report. **STOP.**
 
-### Step 11: El Centro houses (two models)
+### Step 11: El Centro houses (DONE, two models)
 46 single-storey homes on the side streets, boxes today.
 - Files `ELC_House_Hip.glb` (a hip roof: slopes on all four sides) and `ELC_House_Gable.glb` (a gable roof: the ridge runs along X,
   the two triangle ends face left and right).
@@ -269,6 +269,9 @@ People figures for the stands, valley art (other than Steps 9-12), garage and sh
 haptics, trail and dirt road reviews, map styling. Chris brings them back when he wants them.
 
 ## Delivered (your "ready for placement" lines go here)
+- Ready for placement: `ELC_House_Hip.glb`, 11.20 × 9.50 m wall footprint, 4.76 m high, 698 triangles.
+- Ready for placement: `ELC_House_Gable.glb`, 11.20 × 9.50 m wall footprint, 4.76 m high, 700 triangles.
+- Both houses use mesh and material names `WallPaint`, `RoofPaint`, `Trim`, `Glass`, `Door`, and `Concrete`. The 0.50 m roof overhang gives an overall width and depth of 12.20 × 10.50 m. [Scale render with example tints](keyart/g_houses.png).
 - **Placed (Claude, Dec 6):** all 42 Main Street shops use the six storefronts (baked into one mesh; shop words on your sign boards; lit windows at night). Looks right, no frame-rate cost. Next: Step 11.
 - Ready for placement: `ELC_Store1_8m.glb`, 8 × 16 × 5.60 m, 742 triangles.
 - Ready for placement: `ELC_Store1_10m.glb`, 10 × 16 × 5.80 m, 790 triangles.
