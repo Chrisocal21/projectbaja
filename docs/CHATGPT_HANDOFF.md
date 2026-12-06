@@ -212,7 +212,7 @@ widths** and **two heights**; Claude picks one per lot and stretches it a little
 - Script `assets/pipeline/build_g_houses.py`. Render `docs/keyart/g_houses.png`.
 - Delivered lines, commit, push, report. **STOP.**
 
-### Step 12: the Proving Grounds HQ (one model)
+### Step 12: the Proving Grounds HQ (DONE, one model)
 The first building you meet in DLC 1. Today it is a bare grey box.
 - File `PG_HQ.glb`.
 - **Size (fixed: the walls you bump into in the game are already at these places):** footprint **12 m wide (X) × 8 m deep (Z)**,
@@ -269,6 +269,7 @@ People figures for the stands, valley art (other than Steps 9-12), garage and sh
 haptics, trail and dirt road reviews, map styling. Chris brings them back when he wants them.
 
 ## Delivered (your "ready for placement" lines go here)
+- Ready for placement: `PG_HQ.glb`, 12.00 × 8.00 m wall footprint, roof deck at 4.80 m, 7.20 m overall height, 1,496 triangles. The centered +Z entrance is open at 4.40 × 2.40 m, and the interior uses the game's pad. Meshes and materials are `WallPaint`, `Trim`, `Glass`, `Roof`, `SignBoard`, and `Metal`. The blank sign face is at Z = +4.10 m, centered 5.90 m above ground. [Scale render](keyart/g_pg_hq.png).
 - **Placed (Claude, Dec 6):** all 46 El Centro homes use the two houses (stretched to each house, own wall and roof colours, baked with the shops). Looks right, no frame-rate cost. Next: Step 12.
 - Ready for placement: `ELC_House_Hip.glb`, 11.20 × 9.50 m wall footprint, 4.76 m high, 698 triangles.
 - Ready for placement: `ELC_House_Gable.glb`, 11.20 × 9.50 m wall footprint, 4.76 m high, 700 triangles.
