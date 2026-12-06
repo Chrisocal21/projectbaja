@@ -1,13 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { layout, newTrain, stepTrain, ends, leadS, crossingActive, RUN } from './train.js';
+import { layout, newTrain, stepTrain, ends, leadS, lampEnd, crossingActive, RUN } from './train.js';
 
 const LINE = 3200, { length: LEN, cars } = layout();
 
 const run = (st, secs, blocked = () => Infinity, dt = 0.05) => { const seen = [st]; for (let t = 0; t < secs; t += dt) { st = stepTrain(st, dt, LINE, LEN, blocked(st)); seen.push(st); } return seen; };
 
 test('the consist: locomotives at both ends, cars end to end', () => {
-  assert.equal(cars[0].kind, 'loco'); assert.equal(cars[cars.length - 1].kind, 'loco'); assert.ok(cars[cars.length - 1].flip);
+  assert.equal(cars[0].kind, 'loco'); assert.equal(cars[cars.length - 1].kind, 'loco'); assert.ok(cars[0].flip); assert.ok(cars.slice(1).every(c => !c.flip));   // both diesels face outward
   for (let i = 1; i < cars.length; i++) assert.ok(cars[i].at - cars[i - 1].at > (cars[i].len + cars[i - 1].len) / 2);
   assert.ok(LEN > 200 && LEN < 300, String(LEN));
 });
@@ -40,4 +40,9 @@ test('crossing gates come down ahead of the train and go up behind it', () => {
   assert.ok(crossingActive(st, LEN, 1000 + LEN + 200)); assert.ok(!crossingActive(st, LEN, 1000 + LEN + 400));
   assert.ok(crossingActive(st, LEN, 1100)); assert.ok(!crossingActive(st, LEN, 500));
   assert.ok(!crossingActive({ phase: 'yard', s: 22, v: 0, wait: 10 }, LEN, 600));
+});
+
+test('the headlight is on the diesel that leads, or will lead next while standing', () => {
+  assert.equal(lampEnd({ phase: 'yard' }), 'head'); assert.equal(lampEnd({ phase: 'north' }), 'head');
+  assert.equal(lampEnd({ phase: 'far' }), 'tail'); assert.equal(lampEnd({ phase: 'south' }), 'tail');
 });

@@ -8,10 +8,11 @@ export const CAR_LEN = { loco: 21, boxcar: 15.5, hopper: 18, tank: 17 };
 export const GAP = 1.3;                                   // m coupler to coupler
 export const RUN = { vmax: 16, accel: 0.22, brake: 0.35, emergency: 1.1, yardWait: 240, endWait: 150, tailYard: 22, headEnd: 14 };   // m/s (about 36 mph), m/s², s, m
 
-/** the cars' centres, measured from the tail: [{ kind, at, len }] and the train's whole length */
+/** the cars' centres, measured from the tail: [{ kind, at, len, flip }] and the train's whole length. A car's front (a diesel's cab and
+ * headlight) faces the head end unless flipped: the tail diesel is flipped, so both diesels face outward */
 export function layout(consist = CONSIST) {
   const out = []; let at = 0;
-  consist.forEach((kind, i) => { const len = CAR_LEN[kind]; out.push({ kind, at: at + len / 2, len, flip: i === consist.length - 1 }); at += len + GAP; });
+  consist.forEach((kind, i) => { const len = CAR_LEN[kind]; out.push({ kind, at: at + len / 2, len, flip: i === 0 && kind === 'loco' }); at += len + GAP; });
   return { cars: out, length: at - GAP };
 }
 
@@ -45,6 +46,8 @@ export function stepTrain(st, dt, lineLen, trainLen, blocked = Infinity) {
 
 /** the arc length of the leading end (the end that goes first) */
 export const leadS = (st, trainLen) => (st.phase === 'south' ? st.s : st.s + trainLen);
+/** which diesel's headlight is on: the one leading, or standing at an end, the one that will lead next ('head' = the north end) */
+export const lampEnd = st => (st.phase === 'far' || st.phase === 'south' ? 'tail' : 'head');
 /** which way it is going: +1 north, -1 south, 0 standing */
 export const heading = st => (st.phase === 'north' ? 1 : st.phase === 'south' ? -1 : 0);
 
