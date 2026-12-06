@@ -264,3 +264,13 @@ the frame's last render, often a 2-draw extra pass). Budgets (PROPOSAL) are the 
   never takes a part another one (or your car) has on layer 31. Built game, alternating, all of them: home-group draws from the farm
   valley 373 -> 157 and 35.3 -> 40.2 fps; from the paddock 171 -> 96 and 39.8 -> 42.8; El Centro and the open desert the same (nothing
   of these in view). Pictures at ~260 m on / off: Al's lot, the gas station and the warehouse the same.
+- Where the frame goes after the stand-ins (profiled Dec 5, built game): the main thread still 96-99% busy; three's draws are now the
+  biggest part (27-37%, plus 10-12% setting each draw's uniforms); the matrix walk dropped out of the top. The most draws of any one
+  thing: the ground, ~210-240 a frame everywhere (each 300 m coarse terrain tile is its own mesh: 570-900 of them in the ring).
+- The ground far off in blocks (done Dec 5): `worlds/groundBlocks.js`, run at the end of `StreamTerrain`. Past ~1.2 km (merges at
+  1.3 km, comes apart under 1.1 km; PROPOSAL) each 4 x 4 block of coarse tiles that would be drawn is one mesh, built from the tiles'
+  own geometry with the same material (no new shader); the tiles stay in place on layer 31 so the streaming carries on as before, and a
+  block is rebuilt (one a frame) when the set of its drawn tiles changes. Near tiles are left as tiles. Built game, alternating: ground
+  draws 234-242 -> 23-47 everywhere; fps paddock 42.0 -> 45.9, El Centro 46.8 -> 49.4, farm valley 39.3 -> 41.4 (noisy), open desert
+  the same (57). No new long tasks (crossing and arriving: the same or fewer with it on). Pictures on / off: the far ground the same
+  (paddock and El Centro differ only in the FPS text; farm valley and desert in swaying grass and a car that rolled). `window.__groundBlocks.on = false` switches it off.

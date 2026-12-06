@@ -63,6 +63,7 @@ import GlbKit, { holdClipsAtEnd } from './GlbKit.jsx';
 import WaltsYard from './WaltsYard.jsx';
 import { sizeCullScene } from './sizeCull.js';
 import { skipHiddenScene } from './skipHidden.js';
+import { createGroundBlocks } from './groundBlocks.js';
 import FarStandIn from './FarStandIn.jsx';
 import ChunkedInstances from './ChunkedInstances.jsx';
 
@@ -217,7 +218,8 @@ function StreamTerrain() {
   const group = useRef(), { camera } = useThree(), tiles = useRef(new Map()), jobs = useRef([]), vel = useRef({ x: 0, z: 0, px: null, pz: null });
   useEffect(() => { if (typeof window !== 'undefined') window.__terrain = { tiles: tiles.current, TILE, HALF, vel: vel.current }; }, []);   // test hook
   const mat = useMemo(() => terrainMaterial({ size: HM_SIZE, half: HM_SIZE / 2 }), []);
-  useEffect(() => () => { tiles.current.forEach(t => { t.lo?.geometry.dispose(); t.hi?.geometry.dispose(); }); tiles.current.clear(); jobs.current = []; }, []);
+  const blocks = useMemo(() => createGroundBlocks(), []);   // far coarse tiles drawn 4 x 4 to a mesh (worlds/groundBlocks.js)
+  useEffect(() => () => { blocks.dispose(); tiles.current.forEach(t => { t.lo?.geometry.dispose(); t.hi?.geometry.dispose(); }); tiles.current.clear(); jobs.current = []; }, []);
   useFrame((_, dt) => {
     const started = perfStart();
     const p = game.onFoot ? camera.position : game.pos, g = group.current, map = tiles.current, q = jobs.current;
@@ -246,7 +248,7 @@ function StreamTerrain() {
       if (!t) { t = { ix, iz, lo: null, hi: null, loJob: true, hiJob: false }; map.set(k, t); const tt = t; q.push({ gen: tileGen(ix, iz, d < 1500 ? LO : LO_REAL), done: geo => order(tt, geo, k, false), t: tt, k, cx: tx, cz: tz, near: d < 700 }); queued++; }
       if (!t.hi && !t.hiJob && !hiQueued && d < R_HI) { t.hiJob = true; hiQueued = true; const tt = t; q.push({ hi: true, gen: tileGen(ix, iz, HI), done: geo => order(tt, geo, k, true), t: tt, k, cx: tx, cz: tz }); queued++; }
     }
-    if (queued) { perfEnd('terrain stream frame', started); return; }
+    if (queued) { blocks(g, map, p, TILE, HALF); perfEnd('terrain stream frame', started); return; }
     for (const [k, t] of map) {
       const [tx, tz] = ctr(t.ix, t.iz), d = Math.max(0, Math.hypot(tx - p.x, tz - p.z) - TILE * 0.7);
       if (t.hi && reach(tx, tz) > HI_OUT) { g.remove(t.hi); t.hi.geometry.dispose(); t.hi = null; if (t.lo) t.lo.visible = true; }
@@ -254,6 +256,7 @@ function StreamTerrain() {
       if (t.lo) t.lo.visible = d <= viewRadius && !t.hi;
       if (t.hi) t.hi.visible = d <= viewRadius;
     }
+    blocks(g, map, p, TILE, HALF);
     perfEnd('terrain stream frame', started);
   });
   return <group ref={group} />;
