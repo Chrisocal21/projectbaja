@@ -62,7 +62,7 @@ Same rules and script as Step 3, also many copies, **very cheap**:
   posts `Posts`). 200 triangles or fewer. `PG_CatchFence_4m.glb`.
 - Delivered lines on this page, commit by name, push. Report. **STOP.**
 
-### Step 5: model the RV, the camper trailer and the van
+### Step 5: model the RV, the camper trailer and the van (DONE)
 For the camping field. Footprints: RV 2.6 m x 9 m, camper trailer 2.6 m x 6 m, van about 2 m x 5.2 m (PROPOSAL). No real makes:
 plain shapes. 1,500 triangles or fewer each, body paint as its own material (`BodyPaint`) so Claude can tint copies.
 Files `PG_RV.glb`, `PG_CamperTrailer.glb`, `PG_Van.glb`; script `assets/pipeline/build_pg_campers.py` (same pattern).
@@ -107,6 +107,10 @@ People figures for the stands, valley and El Centro art, garage and shop polish,
 haptics, trail and dirt road reviews, map styling. Chris brings them back when he wants them.
 
 ## Delivered (your "ready for placement" lines go here)
+- Ready for placement: `PG_RV.glb`, 2.60 m wide × 9.00 m long × 3.42 m high, 834 triangles.
+- Ready for placement: `PG_CamperTrailer.glb`, 2.60 m wide × 6.00 m long × 2.82 m high, 772 triangles.
+- Ready for placement: `PG_Van.glb`, 2.00 m wide × 5.20 m long × 2.26 m high, 842 triangles.
+- Camping vehicle meshes: `BodyPaint` (tintable), `CoachStripe`, `Hardware`, `Rubber`, `TailLights`, `WheelHubs`, and `WindowGlass`. The RV and van also have `Headlamps`.
 - Ready for placement: `PG_TireStack.glb`, 1.00 m wide × 0.99 m deep × 0.75 m high, 240 triangles, mesh `Tires`.
 - Ready for placement: `PG_KRail_3m.glb`, 3.00 m wide × 0.60 m deep × 0.81 m high, 28 triangles, mesh `Barrier`.
 - Ready for placement: `PG_CatchFence_4m.glb`, 4.00 m wide × 0.10 m deep × 2.65 m high, 84 triangles, meshes `Posts` and `FencePanel`. The panel is double-sided.
