@@ -1,4 +1,5 @@
-// A model file (GLB) drawn many times: each mesh in the file becomes one instanced mesh (one draw call per part, however many copies).
+// A model file (GLB) drawn many times: each mesh in the file becomes one instanced mesh (one draw call per part, however many copies);
+// parts that differ only in colour are merged first (worlds/kitMerge.js).
 // Used for the Proving Grounds models (ChatGPT's PG_*.glb: pit garages, haulers, pop-up tents, grandstands, race control, lights).
 // list: [{ x, z, ry, y?, sx?, color? }] (y defaults to the ground; sx stretches along the model's own x; color tints the `tint` materials).
 // prep(root, clips): pose the model before it is baked (hold an animation's last frame, mirror a part). glow: material names that light
@@ -9,6 +10,7 @@ import { useGLTF } from '@react-three/drei';
 import * as THREE from 'three';
 import { dayPhase } from './clock.js';
 import { clockHour } from '../game/clock.js';
+import { mergeKitParts } from './kitMerge.js';
 
 const flipWinding = g => {   // a mirrored part: turn its triangles round so they still face out
   if (!g.index) g.setIndex([...Array(g.getAttribute('position').count).keys()]);
@@ -41,7 +43,7 @@ function Kit({ file, list, tint = [], prep, glow = [], height }) {
       if (lit) { mat.emissive = new THREE.Color('#fff1d0'); mat.emissiveIntensity = 0; }
       out.push({ geo: g, mat, tinted, lit, glass: mat.transparent });
     });
-    return out;
+    return typeof window !== 'undefined' && window.__kitMergeOff ? out : mergeKitParts(out);   // parts that differ only in colour drawn as one (worlds/kitMerge.js)
   }, [gltf]);
   const refs = useRef([]);
   useEffect(() => {

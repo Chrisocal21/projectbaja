@@ -92,7 +92,7 @@ don't offer to take it over unless Chris asks you to. Wait for Chris to give you
 - **Physics, all of it:** `rigid.js`, `suspension.js`, `drivetrain.js`, `vehiclePhysics.js`, `handling*.js`, `bogDown.js`, `wear.js`,
   `wheelGround.js`, `wheelSpin.js`, `DriveWorld.jsx`, `game/gamepad.js`, `vehicle/`.
 - **Frame rate:** `worlds/sizeCull.js`, `worlds/skipHidden.js`, `game/carBake.js`, `game/shaderWarmup.js`, `game/obstacleGrid.js`,
-  `worlds/ChunkedInstances.jsx`, the terrain streaming in `worlds/County.jsx`, `worlds/farStandIn.js` / `FarStandIn.jsx`, `worlds/groundBlocks.js` (far terrain tiles drawn in blocks).
+  `worlds/ChunkedInstances.jsx`, the terrain streaming in `worlds/County.jsx`, `worlds/farStandIn.js` / `FarStandIn.jsx`, `worlds/groundBlocks.js` (far terrain tiles drawn in blocks), `worlds/kitMerge.js` (GLB parts that differ only in colour drawn as one).
 - **The world:** the Proving Grounds and map pieces (`worlds/rallycross.js`, `mx.js`, `stomp.js`, `stadium.js`, `hillclimb.js`,
   `paddock.js`, `raceTiming.js`, `rallyStage.js`, `playSpots.js`, `game/raceHud.js`), the sky (`skyLook.js`, `DayNightSky.jsx`), model
   placement (`worlds/kit.js`, `GlbKit.jsx`), Walt's yard, birds, rail and train, roads and land (`highways.js`, `roadNetwork.js`,

@@ -292,3 +292,13 @@ the frame's last render, often a 2-draw extra pass). Budgets (PROPOSAL) are the 
     triangles in the open desert). Upper bound, the whole grass field hidden: desert 55.8 -> ~62 fps, paddock / farm valley /
     garage no change (they are held up by the main thread, not the card). A thinner far version would buy perhaps half of the desert's
     6 fps, at the spot that is already the fastest, for visibly thinner grass: not done.
+- The racing pieces at the paddock (Dec 5). Listed every racing draw with its copies' distances: nearly all of them were the paddock's
+  own models within 130 m (haulers, tents, light poles, the stand, race control), each GLB part one instanced mesh, so one draw per
+  material per model (the hauler ~19, the pit garage row 20), twice for the sun's shadow. The PG_*.glb models have no textures and
+  their materials differ only in colour, metalness and roughness, so `GlbKit` now merges the parts that share all but the colour into
+  one mesh with the colour in the vertices (`worlds/kitMerge.js`; lamps, see-through glass and textured parts stay apart, tinted
+  parts merge only with tinted). Paddock racing draws 129 (+61 shadow) -> 89 (+25 shadow), the whole frame 737 -> 662 draws; fps
+  33.3 / 35.3 off, 35.9 / 36.4 on, garage control 34.7 / 36.6 off, 35.8 / 33.5 on (page loads differ by ~2 fps, so call it +1 to
+  +2). Picture: outside the HUD off-vs-on differs by 35-114 pixels, the same as two loads of one build (76-83). Off switch for
+  checking: `window.__kitMergeOff = true` before the page loads. What's left of racing at the paddock: `PropKit` boxes (cars,
+  pickups, RVs, fires: one draw per box part, stretched per copy so not merged this way) and ~30 single boxes 290-470 m off.
