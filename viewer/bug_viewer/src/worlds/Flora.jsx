@@ -13,7 +13,7 @@ const SHADE_NEAR = 330, GRASS_R = 75, GRASS_MOVE = 6;
 const GRASS_MODELS = ['GRASS_DEAD_1', 'GRASS_DEAD_2', 'BUSH_GRASS_1', 'BUSH_GRASS_2', 'BUSH_GRASS_3'];
 
 /** the meshes that make up one named model in a GLB (a multi-material node is a group of meshes) */
-function partsOf(scene, name, bright = 1) {
+export function partsOf(scene, name, bright = 1) {
   const node = scene.getObjectByName(name); if (!node) return [];
   const out = []; node.updateWorldMatrix(true, true);
   const inv = new THREE.Matrix4().copy(node.matrixWorld).invert();
@@ -36,7 +36,7 @@ function writeInstance(mesh, i, part, x, z, s, ry, tint, y) {   // y: the ground
  *  Split into ~500 m chunks, each its own InstancedMesh with its own bounding sphere: one mesh for the whole map was never culled, so every tree
  *  (6,600 triangles each) was drawn, and drawn again into the shadow map, wherever you looked. */
 const CHUNK = 500;
-function Instances({ parts, items, shadows }) {
+export function Instances({ parts, items, shadows }) {
   const group = useRef();
   const chunks = useMemo(() => { const by = new Map(); for (const it of items) { const k = Math.floor(it[0] / CHUNK) + ',' + Math.floor(it[1] / CHUNK); if (!by.has(k)) by.set(k, []); by.get(k).push(it); } return [...by.values()]; }, [items]);
   // itemR: how big one copy is (the part's sphere at the largest scale in the square), so the size cull drops the square once one tree at its

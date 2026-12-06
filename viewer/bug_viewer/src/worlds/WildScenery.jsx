@@ -9,6 +9,18 @@ import { game } from '../game/store.js';
 import { height, wildTrees, wildCreeks, wildDecks } from './county.js';
 import { valleyTrees } from './cover.js';
 import { TRUNKS } from './biomes/trunks.js';
+import { useGLTF } from '@react-three/drei';
+import { partsOf, Instances } from './Flora.jsx';
+
+// World plan G (Dec 6): the windbreak trees are ChatGPT's ENV_Windbreak.glb (WB_TALL 11 m, WB_BUSHY 5 m at scale 1).
+// The scale keeps each kind about as tall as the old low-poly one (PROPOSAL). ?oldwb draws the old ones, for comparing.
+const WB_FILE = '/models/ENV_Windbreak.glb', WB_KIND = { 2: ['WB_BUSHY', 1.0], 3: ['WB_TALL', 0.85] };
+function WindbreakModels({ list }) {
+  const scene = useGLTF(WB_FILE).scene;
+  const sets = useMemo(() => Object.entries(WB_KIND).map(([type, [name, k]]) => ({ name, parts: partsOf(scene, name), items: list().filter(t => t[4] === +type).map(([x, z, s, ry]) => [x, z, s * k, ry]) })).filter(s => s.items.length), [scene, list]);
+  return <>{sets.map(s => <Instances key={s.name} parts={s.parts} items={s.items} shadows />)}</>;
+}
+const OLD_WB = typeof location !== 'undefined' && new URLSearchParams(location.search).has('oldwb');
 
 // The creeks, rivers and forests of the off-road features (offroadFeatures.js / wildFeatures.js): a water surface per creek and low-poly trees in chunks.
 // Both are drawn only near you (the water only where the fine terrain shows the trench).
@@ -139,7 +151,8 @@ export function ValleyTrees() {
   useEffect(() => { TRUNKS.set('valley-windbreaks', list().map(([x, z, s]) => [x, z, 0.32 * s, 99])); return () => TRUNKS.remove('valley-windbreaks'); }, [list]);
   // Walt's three shade trees (type 1) are drawn by Flora.jsx with the real tree model (World plan G); their trunks stay in the grid above
   const drawn = useMemo(() => { const t = list().filter(q => !(q.walts && q[4] === 1)); return () => t; }, [list]);
-  return <Trees key={claims} list={drawn} />;
+  if (OLD_WB) return <Trees key={claims} list={drawn} />;
+  return <React.Suspense fallback={null}><WindbreakModels key={claims} list={drawn} /></React.Suspense>;
 }
 
 export default function WildScenery() { return <><Water /><Trees /><Bridges /></>; }

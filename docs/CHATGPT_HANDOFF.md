@@ -269,6 +269,7 @@ People figures for the stands, valley art (other than Steps 9-12), garage and sh
 haptics, trail and dirt road reviews, map styling. Chris brings them back when he wants them.
 
 ## Delivered (your "ready for placement" lines go here)
+- **Placed (Claude, Dec 6):** all ~300 windbreak trees on the map (Walt's and the field edges) now use `ENV_Windbreak.glb`. Looks right, no frame-rate cost. Next: Step 10.
 - Ready for placement: `ENV_Windbreak.glb`. Root mesh `WB_TALL` is 3.00 × 3.00 × 11.00 m, 1,358 triangles. Root mesh `WB_BUSHY` is 5.00 × 5.00 × 5.00 m, 832 triangles. Both use `Bark` and `Leaf`, with one packed 512 × 512 RGBA PNG and alpha mode MASK for `Leaf`. [Scale render](keyart/g_windbreak.png).
 - **All of the lines below are placed in the game (Claude, Dec 5).** Nothing for you to do. One note for next time: the catch fence's
   `FencePanel` came out solid (alpha OPAQUE); Claude makes it see-through in the game. A future see-through part: export it with
