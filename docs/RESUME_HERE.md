@@ -1,6 +1,7 @@
 # RESUME HERE (start page; top section rewritten Nov 30, 2026)
 
 ## DONE (Dec 6): the streaming focus (Chris, Dec 5): streaming, draw distance and frame rate
+**Now (Dec 6): World plan G, better buildings and trees** (WORLD_PLAN.md G). ChatGPT is on handoff Steps 9-12 (models); Claude places each as it lands.
 **Closed Dec 6:** every test spot 46-56 fps (was 17-43), draws down 2-4x; table at the end of PERFORMANCE_WORK.md "Streaming focus". Next: the parked list below, in order.
 "Hold off on G, let's focus on this and come back to everything after." Reference: [research/OPEN_WORLD_STREAMING.md](./research/OPEN_WORLD_STREAMING.md).
 Audit, measurements and progress: [PERFORMANCE_WORK.md](./PERFORMANCE_WORK.md), section "Streaming focus (Dec 5)". Measure before and after every change.

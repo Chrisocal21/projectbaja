@@ -1,7 +1,7 @@
 # CHATGPT HANDOFF (the live page: short on purpose)
 
 Chris pastes this page into ChatGPT. Claude keeps it current (standing rule, Nov 22). Older pages: [CHATGPT_HANDOFF_ARCHIVE.md](./CHATGPT_HANDOFF_ARCHIVE.md)
-(don't open it unless Chris points you there). Last updated: Dec 5, 2026, night.
+(don't open it unless Chris points you there). Last updated: Dec 6, 2026.
 
 ## READ THIS FIRST: you are on a smaller plan now
 Chris moved you to a cheaper model to save usage: the last sessions burned through it. Work like this:
@@ -124,36 +124,113 @@ both files alone. Look at `title-walts.jpg` and `dlc-proving-grounds.jpg` too: t
 Claude ran the whole flow (title with and without a save, Start, Drive to the paddock, both loading screens, arrival at the gate): all good.
 Answer to your question: leave out "day 14" and "dev build · Dec 5". They were placeholders in the mockup; the game has no day counter.
 Claude added one CSS line (style.css: the faded loading screen is now also visibility:hidden). Garage FPS measured the same with it drawn or hidden, so your 22.1 → 18.7 was noise.
-First copy `docs/keyart/logo_option_bc_white_hood.png` (Chris's pick) to `viewer/bug_viewer/public/images/project-baja-logo.png` (commit it with this step). Use it in place of
-the old sign everywhere below, and drop the `baja-buggy-cutout.png` image from both screens (keep the files themselves).
-Your files: `viewer/bug_viewer/src/game/ui.jsx` (the `TitleScreen` function only), `viewer/bug_viewer/src/game/Loading.jsx`, and
-the title and loading rules in `viewer/bug_viewer/src/hud.css` (find them: `git grep -n "title-|loading" -- viewer/bug_viewer/src/hud.css`).
-**Don't touch `main.jsx`** (Claude already wired the DLC button: `TitleScreen` gets an `onDlc` prop), and in `Loading.jsx` **keep the
-`useProgress` line and the whole `useEffect`** that decides when the cover lifts (that timing is Claude's frame-rate work): change only
-what it draws.
-1. **TitleScreen**, as in `mock_title_layout.jpg`:
-   - Background `/images/title-walts.jpg`, covering the screen, drifting slowly (the mock's `drift` animation, 40 s), with the mock's
-     left and bottom shading on top.
-   - The left rail (the mock's `.rail`): the logo (`/images/project-baja-logo.png`, 360 px wide), the tagline under it, and the menu
-     at the bottom of the rail. Order: **Continue** (only when there is a save, as now; small line under it: `Walt's Garage · $` and
-     `game.cash` with thousands commas), **New game** (or **Start** when there is no save, as now), **Settings**, **Game index**. The
-     developer buttons stay exactly as they are now (they only show with `?dev` / the ` key).
-   - The DLC card at the bottom right (the mock's `.dlc`): picture `/images/dlc-proving-grounds.jpg`, then "DLC 1", "PROVING
-     GROUNDS", the line "Rallycross, the MX compound, the stadium short course, hill climbs and rally stages. Paddock, pits and
-     camping.", an **INSTALLED** badge, and the button **DRIVE TO THE PADDOCK ▸** that calls `onDlc`. Show the button only when there
-     is a save (same test as Continue); without a save the card shows the badge only.
-   - Remove the plain "DLC 1 · Proving Grounds: drive to the paddock" button Claude left in the menu (the card replaces it).
-   - The footer line at the bottom left: `WASD walk · Mouse look · E interact · Esc menu`.
-2. **Loading.jsx**, as in `mock_loading_dlc.jpg`: read `game.loadingPlace` (import `game` from `./store.js`).
-   - `'pg'`: background `/images/dlc-proving-grounds.jpg`, small line "DLC 1", big "PROVING GROUNDS", under it "The paddock".
-   - anything else: background `/images/title-walts.jpg`, small line "BAJA COUNTY", big "WALT'S GARAGE".
-   - The small logo top right (220 px), the full-width bar near the bottom (its width is the existing `progress`), the tip bottom
-     left (the existing `TIPS`, unchanged) and the existing "Loading Baja County… loaded/total" text bottom right.
-3. Check: `npm test` (848 pass now), `npm run build`. Run the game (`npm run dev`) and take four screenshots: the title with no
-   save (private window), the title with a save, the loading screen after Continue, and after DRIVE TO THE PADDOCK. They should look
-   like the two mocks. Garage FPS before and after (it must not change). Commit your three code files and the logo by name, push. Report. **STOP.**
+
+## WORLD PLAN G: better building and tree models (Chris, Dec 6): Steps 9, 10, 11 and 12
+
+**What this is.** The whole map's buildings are still made of plain boxes in code. Chris wants real models, starting with what you
+see most. **You make the models; Claude places them in the game** (same as the Proving Grounds models you did in Steps 3-5).
+You write **no game code** in these steps: only a Blender export script, the GLB files, a render picture, and this page.
+
+**Look at these pictures first (open them, nothing else):**
+- `docs/keyart/g_walts_trees_now.png`: Walt's place today. The tall faceted green "lollipop" trees behind the garage are what Step 9
+  replaces.
+- `docs/keyart/g_main_street_now.png`: El Centro's Main Street today (Steps 10 and 11 replace these buildings).
+- `docs/keyart/g_houses_now.png`: an El Centro house today (Step 11).
+- `docs/keyart/g_pg_hq_now.png`: the Proving Grounds HQ today (Step 12).
+- `viewer/bug_viewer/public/images/title-walts.jpg`: your own painting. **Match its look**: the tall narrow trees behind the garage
+  are the windbreak of Step 9.
+
+**Rules for every model in Steps 9-12 (same as Steps 3-5):**
+1. Units are **metres**. **+Y is up.** The model's **front faces +Z**. The **origin is the bottom centre** of the footprint (on the
+   ground), unless a step says otherwise.
+2. **Exact sizes matter**: Claude places them on lots and footprints that are already in the game. Use the numbers given.
+3. **Material names exactly as listed** in the step. Materials are plain colours (no textures), except the tree leaves in Step 9.
+   Claude recolours `WallPaint`, `Trim`, `RoofPaint` and `Awning` per copy, so make those **white or very light grey**.
+4. **No text, no logos, no brands, no business names** on any model. Where a sign goes, make a blank board called `SignBoard`
+   (Claude puts the words on it).
+5. Stay **under the triangle limit** given. Real depth (window frames set in, a door set back, a cornice, a parapet) is what makes
+   it look better than the boxes; keep each detail simple.
+6. Script: copy the pattern of `assets/pipeline/build_pg_popup.py` (open only that one). One script per step, named in the step.
+   Save the GLBs in `viewer/bug_viewer/public/models`.
+7. **Render one picture** of the step's models in Blender, side by side, with a **1.8 m tall box** next to them for scale, light grey
+   background, three-quarter view from the front. Save it as the PNG named in the step, in `docs/keyart/`.
+8. When done: add one "Ready for placement" line per GLB under **Delivered** at the bottom of this page (file, width × length ×
+   height in m, triangles, mesh names, material names). Mark the step DONE here. Commit the script, the GLBs, the PNG and this page
+   **by name**, push. Report in 5 lines. **STOP** and wait for Chris.
+
+### Step 9: the windbreak trees (one file, two trees)
+Walt's yard and the farm field edges have about 300 windbreak trees. Today they are faceted low-poly blobs. Make two real ones.
+- File `ENV_Windbreak.glb` with **two separate root objects** named exactly `WB_TALL` and `WB_BUSHY` (the game finds them by name,
+  like `TREE_A` / `TREE_B` in `ENV_Trees.glb`). Each object's origin is at the **base of its trunk**.
+- **`WB_TALL`**: a tall, narrow column tree like the ones behind Walt's garage in `title-walts.jpg` (a Lombardy-poplar shape):
+  **11 m tall**, the leafy crown about **3 m wide**, starting about 1.5 m above the ground, tapering to a point at the top.
+- **`WB_BUSHY`**: a ragged desert windbreak bush-tree (salt-cedar style): **5 m tall, 5 m wide**, leaves nearly to the ground,
+  several thin trunks from the base.
+- **Leaves:** make **one leaf-cluster picture**: 512 × 512 PNG, green leaves on a **transparent background**. Use it on flat leaf
+  cards (small crossed planes) clustered along the branches. **Not** solid blobs or spheres (that is the faceted look we are
+  replacing). Material `Leaf`: the PNG as its colour texture, alpha mode **MASK** (alpha clip). Pack the PNG into the GLB.
+- Trunk and branches: material `Bark` (plain brown-grey colour is fine).
+- **1,500 triangles or fewer per tree.**
+- Script `assets/pipeline/build_g_windbreak.py`. Render `docs/keyart/g_windbreak.png` (both trees and the 1.8 m box).
+- Delivered line, commit, push, report. **STOP.**
+
+### Step 10: El Centro storefronts (six models)
+El Centro's Main Street has 42 shops in a row (two-storey ones downtown). Each is a box today. Make **six** storefronts in **three
+widths** and **two heights**; Claude picks one per lot and stretches it a little for odd widths.
+- Files: `ELC_Store1_8m.glb`, `ELC_Store1_10m.glb`, `ELC_Store1_12m.glb` (one storey) and `ELC_Store2_8m.glb`,
+  `ELC_Store2_10m.glb`, `ELC_Store2_12m.glb` (two storeys).
+- **Size:** width (X) exactly **8, 10 or 12 m**; depth (Z) **16 m**; the **front wall's outside face at Z = +8**. One storey: walls
+  **5.0 m** high; two storeys: **7.6 m**. A **parapet** (the wall carried up past the flat roof) on the front, up to 1 m higher
+  than the walls, can be stepped or flat.
+- **Front (+Z face):** big shop windows (glass from 0.5 m to 3.0 m high) with a low wall below them; a door **set back 1 m** into
+  the front (glass door, 1.0 m wide, 2.2 m high); pillars at both ends; a simple cornice at the top. Two-storey: a row of upper
+  windows (about one every 3 m).
+- **Sign board:** one blank board across the front, **3.3 m to 4.1 m high**, as wide as the front minus 1 m, sticking out 0.1 m.
+  Mesh and material `SignBoard` (dark).
+- **Awning:** a separate mesh named `Awning` (material `Awning`), fixed to the wall at 3.0 m and reaching **1.6 m** out over the
+  sidewalk, sloping down a little. It must be its own mesh: Claude hides it on shops without one.
+- **Sides:** plain walls, **no windows** (downtown the shops stand wall to wall).
+- **Back (−Z face):** a plain back door, one small high window, a downspout.
+- **Roof:** flat, at the wall height, with one small rooftop air-conditioner box.
+- **Materials, exactly:** `WallPaint`, `Trim` (pillars, cornice, window frames), `Glass` (dark blue-grey), `Door`, `SignBoard`,
+  `Awning`, `Roof` (grey), `Metal` (AC box, downspout).
+- **1,200 triangles or fewer each.**
+- Script `assets/pipeline/build_g_storefronts.py`. Render `docs/keyart/g_storefronts.png` (all six in a row, fronts toward the camera,
+  with the 1.8 m box).
+- Delivered lines, commit, push, report. **STOP.**
+
+### Step 11: El Centro houses (two models)
+46 single-storey homes on the side streets, boxes today.
+- Files `ELC_House_Hip.glb` (a hip roof: slopes on all four sides) and `ELC_House_Gable.glb` (a gable roof: the ridge runs along X,
+  the two triangle ends face left and right).
+- **Size:** footprint **11.2 m wide (X) × 9.5 m deep (Z)**; walls **2.9 m** high; front wall's outside face at **Z = +4.75**. Roof
+  overhang **0.5 m** all round, a low pitch (about 20 degrees).
+- **Front:** a door left of centre, two windows, a small concrete step at the door. **Back:** a door and a window. **Each side:** one
+  window. Windows and doors set in a little (5-10 cm) with a frame.
+- **Materials, exactly:** `WallPaint`, `RoofPaint`, `Trim`, `Glass`, `Door`, `Concrete` (the step).
+- **800 triangles or fewer each.** (The carport, fence, lawn and driveway stay Claude's: don't model them.)
+- Script `assets/pipeline/build_g_houses.py`. Render `docs/keyart/g_houses.png`.
+- Delivered lines, commit, push, report. **STOP.**
+
+### Step 12: the Proving Grounds HQ (one model)
+The first building you meet in DLC 1. Today it is a bare grey box.
+- File `PG_HQ.glb`.
+- **Size (fixed: the walls you bump into in the game are already at these places):** footprint **12 m wide (X) × 8 m deep (Z)**,
+  walls **0.25 m** thick **exactly on the footprint's edges**, **4.8 m** high. Origin at the bottom centre of the footprint.
+- **Front (+Z face):** an **open doorway 4.4 m wide × 2.4 m high**, centred, with **nothing in it** (you walk in). A band of
+  windows along the front and both sides from 2.6 m to 4.2 m high (glass, no openings).
+- **Inside:** hollow, no floor (the game's concrete pad is the floor). Nothing inside.
+- **Roof:** flat at 4.8 m with a parapet; on top, a small **glass race-control room** (about 4 m × 3 m, 2.4 m high, glass all round,
+  a flat roof) set toward the front, and a railing round the roof edge.
+- **Sign:** a blank `SignBoard`, **7.0 m wide × 1.5 m high**, centred on the front, its centre **5.9 m** up (on the parapet above the
+  doorway), facing +Z, 0.1 m in front of the front wall. Claude puts the "PROVING GROUNDS" sign on it.
+- **Materials, exactly:** `WallPaint`, `Trim`, `Glass`, `Roof`, `SignBoard`, `Metal` (railing).
+- **2,500 triangles or fewer.**
+- Script `assets/pipeline/build_g_hq.py`. Render `docs/keyart/g_pg_hq.png`.
+- Delivered line, commit, push, report. **STOP.**
 
 ## What changed while you were away (know it, don't redo it)
+- **Walt's three front shade trees (Claude, Dec 6)** now use your `ENV_Trees.glb` model. Only the windbreak (Step 9) is left there.
 - **No build mode (Chris, Dec 5):** "I DONT WANT BUILD MODE IN THE GAME. JUST BUILDING OF THE VEHICLE NOT BUILDING HOMES. JUST EXPANSION
   WITHIN THE MENU". Claude finished the removal you started (committed with your edits, `289d692`). Gone: B, the build menu, the ghost,
   moving furniture (V), taking down (X). Shop equipment (tire machine, welder, bender, charger, washer, tool chest, shelves) is now
@@ -188,7 +265,7 @@ what it draws.
   - Something you add vanishes when far away and shouldn't: set `userData.keepFar = true` on it.
 
 ## Not now (parked: don't start these)
-People figures for the stands, valley and El Centro art, garage and shop polish, crafting benches, customer visits, sounds, controller
+People figures for the stands, valley art (other than Steps 9-12), garage and shop polish, crafting benches, customer visits, sounds, controller
 haptics, trail and dirt road reviews, map styling. Chris brings them back when he wants them.
 
 ## Delivered (your "ready for placement" lines go here)
