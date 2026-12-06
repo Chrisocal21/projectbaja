@@ -62,6 +62,7 @@ import FarmGroundUpdater from './FarmGroundUpdater.jsx';
 import GlbKit, { holdClipsAtEnd } from './GlbKit.jsx';
 import WaltsYard from './WaltsYard.jsx';
 import { sizeCullScene } from './sizeCull.js';
+import { skipHiddenScene } from './skipHidden.js';
 import ChunkedInstances from './ChunkedInstances.jsx';
 
 // ---------------- terrain: 20 x 20 tiles; every tile has a coarse mesh, tiles near you get a fine one ----------------
@@ -1192,6 +1193,7 @@ const GRibbon = props => <FarGate path={props.path}><Ribbon {...props} /></FarGa
 export default function CountyScene() {
   const { camera, scene } = useThree();
   useEffect(() => (REAL ? sizeCullScene(scene) : undefined), [scene]);   // streaming S1: small things far off are not drawn (worlds/sizeCull.js)
+  useEffect(() => (REAL ? skipHiddenScene(scene) : undefined), [scene]);   // the per-frame matrix walk stops at hidden branches (worlds/skipHidden.js)
   // Continuous paved ribbons own crossings. Trimming them for inferred junctions
   // exposed the dirt layer wherever a junction patch did not cover the exact cut.
   const roadConnections = null;

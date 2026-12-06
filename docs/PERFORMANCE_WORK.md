@@ -236,8 +236,12 @@ the frame's last render, often a 2-draw extra pass). Budgets (PROPOSAL) are the 
   checks ~6-7%. The scene holds ~7,150 objects at the garage, and **3,480 of them sit inside hidden branches** (items 1,440 of
   1,466, plants 1,078, racing 397, home 264): the view check and the shadow pass stop at a hidden object, but `updateMatrixWorld`
   walks all of them every frame. Ruled out: the office photo's own render (0.1-0.2 ms a frame, 13 objects).
-- PROPOSAL (a change to how three updates positions, so flagged before building): skip hidden branches in `updateMatrixWorld` and
-  bring a branch fully up to date the frame it is shown again. Tried in the page, alternating four times each: `updateMatrixWorld`
-  3.7 -> 2.2 ms a frame everywhere; fps garage ~38 -> ~43, paddock ~36 -> ~38, desert ~54 -> ~56.5. The catch: anything that reads
-  a hidden object's world position straight from `matrixWorld` (rather than `getWorldPosition`, which updates it first) would
-  read where it was when it was hidden; three's raycaster also tests hidden objects. Each such reader would need checking first.
+- Hidden branches (done Dec 5, Chris: "do what needs to be done"): `worlds/skipHidden.js` makes the per-frame matrix walk (the one
+  the renderer starts with `scene.updateMatrixWorld()` before each draw, for the county scene only) stop at a hidden object, and
+  bring that branch fully up to date the frame it is shown again, before anything is drawn. Explicit calls (`updateMatrixWorld(true)`,
+  `updateWorldMatrix`, `getWorldPosition`) work as before. Checked first: the merge code (MergedStatic, GlbKit, Flora, Desert,
+  RealScenery, County, ElCentro, BuildModel, the El Cajon) updates before it reads; PickGroup only collects visible meshes; the cargo
+  raycasts never reach a hidden mesh; the size cull only judges objects being drawn. Built game, alternating four times each: the walk
+  3.9 -> 2.1 ms a frame; fps garage 45.3 -> 47.3, paddock 39.7 -> 42.1, desert 55.4 -> 57.4 (an earlier run 52.0 -> 57.4).
+  Screenshots on / off: garage and paddock differ only in the FPS text, the desert only in swaying grass; every draw count the same.
+  `window.__skipHidden.on = false` walks hidden branches again.

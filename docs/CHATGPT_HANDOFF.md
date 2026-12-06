@@ -236,7 +236,7 @@ sits by the ghost; Ctrl+Z undoes the last placement (the Build Sandbox `buildlab
 - **The rail line and train:** `worlds/railLine.js`, `Rail.jsx`, `train.js`, `Train.jsx` (code shapes: diesel, boxcar, covered hopper, tank car, crossbucks, signals; real models welcome later), the `RAIL` part of `county.js`.
 - **Roads and land:** `worlds/highways.js`, `roadNetwork.js`, `landLayout.js`, `farmLayout.js`, `farm*` files (except the shape
   functions above), `elCentro.js`, `roadLines.js`, `landClaims*`.
-- **Streaming / frame rate (Dec 5):** `worlds/sizeCull.js` (things too small to see are not drawn), `worlds/ChunkedInstances.jsx`
+- **Streaming / frame rate (Dec 5):** `worlds/sizeCull.js` (things too small to see are not drawn), `worlds/skipHidden.js` (hidden branches skip the matrix walk), `game/carBake.js`, `worlds/ChunkedInstances.jsx`
   (map-wide instanced sets split into squares), the terrain streaming in `worlds/County.jsx` (`StreamTerrain`). If something you add
   vanishes at a distance it shouldn't, mark its object `userData.keepFar = true`, or tell Claude here.
   Also `game/obstacleGrid.js` (Dec 5: the car's push-out loop checks only the obstacles near it) and `game/shaderWarmup.js` (Dec 5:
@@ -252,6 +252,10 @@ sits by the ghost; Ctrl+Z undoes the last placement (the Build Sandbox `buildlab
   (spins, swings, blinks) is left out on its own once it is seen to; and `weather.js` now records which car a material's wear pattern
   is glued to (`userData.wearRoot`), so keep that line if you change `applyWeathering`. `window.__carBake.on = false` switches it off
   for checking. Test in the `test` list.
+- Hidden objects (Claude, Dec 5, `worlds/skipHidden.js`): in the county scene the per-frame matrix update skips hidden branches, so
+  a hidden object's `.matrixWorld` read straight off is where it was when it was hidden. To measure something that may be hidden, ask
+  first (`obj.getWorldPosition(v)`, `obj.updateWorldMatrix(true, true)`, or `obj.updateMatrixWorld(true)`), and raycast only visible
+  meshes. Shown again, it is right before it is drawn. `window.__skipHidden.on = false` switches it off for checking.
   Also (Dec 5) the suspension in `suspension.js` is drawn as copies (four instanced meshes); its named pieces are hidden place
   holders (their materials are the copies' materials). Move or add pieces through `createSuspensionVisual` /
   `updateSuspensionVisual`: a piece shown or moved from outside them doesn't show.
