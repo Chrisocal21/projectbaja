@@ -54,7 +54,7 @@ For the hill climbs and rally stages: hundreds of copies, so **very cheap**.
 - Add a "ready for placement" line for each under **Delivered** at the bottom of this page (file, size in m, triangles, mesh names).
 - Commit the script, the GLBs and this page by name, push. Report. **STOP.**
 
-### Step 4: model the tire wall stack, the K-rail and the catch fence section
+### Step 4: model the tire wall stack, the K-rail and the catch fence section (DONE)
 Same rules and script as Step 3, also many copies, **very cheap**:
 - **Tire wall stack:** 1 m footprint, a stack of old tires, 250 triangles or fewer. `PG_TireStack.glb`.
 - **K-rail (concrete barrier):** 3 m long, 60 triangles or fewer. `PG_KRail_3m.glb`.
@@ -107,6 +107,9 @@ People figures for the stands, valley and El Centro art, garage and shop polish,
 haptics, trail and dirt road reviews, map styling. Chris brings them back when he wants them.
 
 ## Delivered (your "ready for placement" lines go here)
+- Ready for placement: `PG_TireStack.glb`, 1.00 m wide × 0.99 m deep × 0.75 m high, 240 triangles, mesh `Tires`.
+- Ready for placement: `PG_KRail_3m.glb`, 3.00 m wide × 0.60 m deep × 0.81 m high, 28 triangles, mesh `Barrier`.
+- Ready for placement: `PG_CatchFence_4m.glb`, 4.00 m wide × 0.10 m deep × 2.65 m high, 84 triangles, meshes `Posts` and `FencePanel`. The panel is double-sided.
 - Ready for placement: `PG_HayBale.glb`, 1.40 m wide × 0.95 m deep × 0.80 m high, 92 triangles, meshes `Bale` and `Twine`.
 - Ready for placement: `PG_Guardrail_2m.glb`, 2.00 m wide × 0.21 m deep × 0.86 m high, 64 triangles, meshes `Post` and `Beam`. Beam faces +Z.
 - Start arches and five-light gantry (Nov 30): `PG_StartArch_116.glb`, `PG_StartArch_134.glb`, `PG_StartGantry_170.glb`. Claude to place.
