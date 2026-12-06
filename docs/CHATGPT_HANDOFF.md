@@ -25,13 +25,14 @@ Chris moved you to a cheaper model to save usage: the last sessions burned throu
 3. Anything else changed that you didn't touch is Claude's: leave it. Leave `git stash` alone too.
 4. Go to the first step that isn't marked DONE.
 
-### Step 1: ask Chris about Part 2 (then STOP)
+### Step 1: ask Chris about Part 2 (DONE)
 Part 2 (click and place parts on a vehicle) is committed (`be39541`). Ask Chris exactly this, then wait:
 > "Does putting parts on the Bug work in play now (wheels, a door, the hood, the engine)? If not, which part, and what happened?"
 - He says it works: mark Step 1 and Step 2 DONE on this page (one line each), commit this page, go to Step 3.
 - He names a problem: Step 2.
 
-### Step 2: fix only the Part 2 problem Chris named
+### Step 2: fix only the Part 2 problem Chris named (DONE)
+Chris gave the go-ahead to proceed without naming a placement issue.
 - Your files for it: `game/aimedFit.js`, `game/fitVisual.js`, `game/socketRay.js`, `game/carSnap.js`, and the fit lines in
   `game/Walker.jsx`, `main.jsx`, `BuildModel.jsx` (find them with `git grep -n "aimedFit\|fitVisual\|socketRay\|SnapIn\|SnapPair"`).
 - What fits where is **not** yours to change: `rules/restore.js` and `planFit` in `game/workshop.js` decide. Physics files are Claude's.
@@ -41,7 +42,7 @@ Part 2 (click and place parts on a vehicle) is committed (`be39541`). Ask Chris 
 - Run the game once (`npm run dev`, open `/?dev`, "Show developer tools", "Baja County (free drive)") and take one screenshot of the
   fixed thing. Commit your files by name (see Git below), push. Report. **STOP.**
 
-### Step 3: model the hay bale and the guardrail section
+### Step 3: model the hay bale and the guardrail section (DONE)
 For the hill climbs and rally stages: hundreds of copies, so **very cheap**.
 - **Hay bale:** footprint 1.4 m x 0.95 m, about 0.8 m tall (PROPOSAL). Target 100 triangles or fewer. File `PG_HayBale.glb`.
 - **Guardrail section:** 2 m long: one post and the steel W-beam, **post and beam as separate meshes** (`Post`, `Beam`). Target
@@ -106,4 +107,6 @@ People figures for the stands, valley and El Centro art, garage and shop polish,
 haptics, trail and dirt road reviews, map styling. Chris brings them back when he wants them.
 
 ## Delivered (your "ready for placement" lines go here)
+- Ready for placement: `PG_HayBale.glb`, 1.40 m wide × 0.95 m deep × 0.80 m high, 92 triangles, meshes `Bale` and `Twine`.
+- Ready for placement: `PG_Guardrail_2m.glb`, 2.00 m wide × 0.21 m deep × 0.86 m high, 64 triangles, meshes `Post` and `Beam`. Beam faces +Z.
 - Start arches and five-light gantry (Nov 30): `PG_StartArch_116.glb`, `PG_StartArch_134.glb`, `PG_StartGantry_170.glb`. Claude to place.
