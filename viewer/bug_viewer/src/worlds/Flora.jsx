@@ -25,6 +25,8 @@ function partsOf(scene, name, bright = 1) {
   return out;
 }
 const tmpO = new THREE.Object3D(), tmpM = new THREE.Matrix4(), tmpC = new THREE.Color();
+/** the radius of one part placed by its own matrix, at scale 1 (m) */
+const partRadius = p => { if (!p.geometry.boundingSphere) p.geometry.computeBoundingSphere(); return p.geometry.boundingSphere.radius * p.local.getMaxScaleOnAxis(); };
 function writeInstance(mesh, i, part, x, z, s, ry, tint, y) {   // y: the ground height if already known (the grass remembers it)
   tmpO.position.set(x, (y ?? height(x, z)) - 0.05 * s, z); tmpO.rotation.set(0, ry, 0); tmpO.scale.setScalar(s); tmpO.updateMatrix();
   mesh.setMatrixAt(i, tmpM.multiplyMatrices(tmpO.matrix, part.local)); mesh.setColorAt(i, tmpC.set(tint || '#ffffff'));
@@ -37,7 +39,9 @@ const CHUNK = 500;
 function Instances({ parts, items, shadows }) {
   const group = useRef();
   const chunks = useMemo(() => { const by = new Map(); for (const it of items) { const k = Math.floor(it[0] / CHUNK) + ',' + Math.floor(it[1] / CHUNK); if (!by.has(k)) by.set(k, []); by.get(k).push(it); } return [...by.values()]; }, [items]);
-  const meshes = useMemo(() => chunks.flatMap(list => parts.map((p, k) => { const m = new THREE.InstancedMesh(p.geometry, p.material, list.length); m.castShadow = shadows; m.receiveShadow = true; m.userData = { list, k }; return m; })), [parts, chunks, shadows]);
+  // itemR: how big one copy is (the part's sphere at the largest scale in the square), so the size cull drops the square once one tree at its
+  // nearest edge would be under a pixel; without it the square was judged as one ~350 m thing and drawn to the fog (worlds/sizeCull.js)
+  const meshes = useMemo(() => chunks.flatMap(list => parts.map((p, k) => { const m = new THREE.InstancedMesh(p.geometry, p.material, list.length); m.castShadow = shadows; m.receiveShadow = true; m.userData = { list, k, itemR: partRadius(p) * Math.max(...list.map(it => it[2])) }; return m; })), [parts, chunks, shadows]);
   useEffect(() => {
     meshes.forEach(mesh => { const { list, k } = mesh.userData; list.forEach(([x, z, s, ry, tint], i) => writeInstance(mesh, i, parts[k], x, z, s, ry, tint)); mesh.instanceMatrix.needsUpdate = true; if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true; mesh.computeBoundingSphere(); });
     const g = group.current; meshes.forEach(m => g.add(m));

@@ -282,3 +282,13 @@ the frame's last render, often a 2-draw extra pass). Budgets (PROPOSAL) are the 
   (where the graphics card is the limit) lost 6 fps until the ground went first again, so three's material order quietly draws the
   ground first and any change of order must keep that; and the automatic quality drop (`Governor.jsx`) steps down after a teleport's
   loading dip, which shifts any measurement taken across it: measuring scripts set `game.settings` shadows 'on', renderScale 1 first.
+- The plants (Dec 5). Measured first, every plant draw with its copies' distances. Two findings:
+  - Far trees: `Flora.jsx` `Instances` (500 m squares of trees, ~10,500 triangles a tree) never said how big one tree is, so the size
+    cull judged each square as one ~350 m thing and drew it to the fog (from the paddock, squares 3.5-3.9 km off). Each square now
+    carries `userData.itemR` (the part's radius at the square's largest scale), the rule every other scattered set already uses: gone
+    once one tree at the square's nearest edge is under a pixel. Paddock plant triangles 1,463k -> 1,067k, farm valley 1,025k ->
+    961k; fps within the noise (+0 to +1); pictures on / off the same (paddock: no pixel changed).
+  - The rest is the grass round you (`GrassField` 75 m, `CoverField` 48 m: clumps of 200-345 blades, 500-2,000 triangles; ~1.1M
+    triangles in the open desert). Upper bound, the whole grass field hidden: desert 55.8 -> ~62 fps, paddock / farm valley /
+    garage no change (they are held up by the main thread, not the card). A thinner far version would buy perhaps half of the desert's
+    6 fps, at the spot that is already the fastest, for visibly thinner grass: not done.
