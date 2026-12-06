@@ -302,3 +302,18 @@ the frame's last render, often a 2-draw extra pass). Budgets (PROPOSAL) are the 
   +2). Picture: outside the HUD off-vs-on differs by 35-114 pixels, the same as two loads of one build (76-83). Off switch for
   checking: `window.__kitMergeOff = true` before the page loads. What's left of racing at the paddock: `PropKit` boxes (cars,
   pickups, RVs, fires: one draw per box part, stretched per copy so not merged this way) and ~30 single boxes 290-470 m off.
+
+**Streaming focus closed (Dec 6).** The same six spots and script as the baseline (dev server, headless Chromium with the GPU, 1280x720,
+11 am, quality pinned: shadows on, full resolution), on `main` at 25e1a8c:
+
+| spot | baseline (Dec 5 morning) | now |
+|---|---|---|
+| garage | not in the first run | 47.6 fps, 330 draws |
+| El Centro | 16.7 fps, 400 draws | 50.2 fps, 253 draws |
+| farm valley | 23.5 fps, 1,618 draws | 45.9 fps, 466 draws |
+| open desert | 42.8 fps, 297 draws | 55.7 fps, 160 draws |
+| west hill climb | 33.8 fps, 457 draws | 46.8 fps, 253 draws |
+| paddock | 24.1 fps, 1,937 draws | 45.6 fps, 439 draws |
+
+Left, all small and parked: the walker's "what would E do" look (~4% of the CPU on foot; it follows the aim, so it can't be skipped
+while you stand still), the windows' double draws, the trailer lamp's one hitch, the paddock's `PropKit` boxes.
