@@ -2,7 +2,21 @@
 // buttons become key presses (and mouse buttons for hold-click), the left stick walks (on foot) or steers (driving, analog),
 // the triggers are throttle/brake in the car and the hold-click buttons on foot, the right stick looks.
 // Click the game once with the mouse first (the browser only allows mouse-look after a click).
-import { game } from './store.js';
+import { game, say } from './store.js';
+
+// Which controller to read. Taking simply the first one listed broke on other computers: a virtual or phantom device
+// (driver software, a wheel or headset that reports itself as a gamepad) can sit at index 0 and never move.
+// So: the controller you last pressed something on wins, a standard-layout one (Xbox / PlayStation style) is preferred,
+// and the first listed is only the fallback.
+let lastPadIndex = -1;
+const pressed = p => p.buttons.some(b => b.pressed || b.value > 0.5) || p.axes.some(a => Math.abs(a) > 0.5);
+export function activePad() {
+  const all = [...(navigator.getGamepads?.() || [])].filter(x => x && x.connected);
+  if (!all.length) return null;
+  const live = all.find(pressed);
+  if (live) lastPadIndex = live.index;
+  return all.find(x => x.index === lastPadIndex) || all.find(x => x.mapping === 'standard') || all[0];
+}
 
 export const pad = { on: false, steer: 0, throttle: 0, lookX: 0, lookY: 0 };
 const DEAD = 0.18, dz = v => { const a = Math.abs(v); return a < DEAD ? 0 : Math.sign(v) * (a - DEAD) / (1 - DEAD); };
@@ -31,9 +45,10 @@ export function startGamepad() {
   if (started || typeof window === 'undefined') return; started = true;
   const tick = () => {
     requestAnimationFrame(tick);
-    const p = (navigator.getGamepads?.() || []).find(x => x && x.connected);
+    const p = activePad();
     motor = p?.vibrationActuator?.playEffect ? p.vibrationActuator : null;
     if (!p) { if (pad.on) { pad.on = false; pad.steer = pad.throttle = pad.lookX = pad.lookY = 0; for (const c of Object.keys(down)) if (down[c]) { if (c[0] === 'm') mouse(+c[1], false); else set(c, false); } } return; }
+    if (!pad.on) say(`Controller connected: ${(p.id || 'gamepad').replace(/\s*\(.*$/, '').slice(0, 40)}`);
     pad.on = true;
     const b = i => !!p.buttons[i]?.pressed, ax = i => p.axes[i] || 0, tv = i => p.buttons[i]?.value || 0;
     const foot = game.onFoot, lx = dz(ax(0)), ly = dz(ax(1));

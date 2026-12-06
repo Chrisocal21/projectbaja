@@ -1,3 +1,4 @@
+import { activePad } from '../game/gamepad.js';
 // Keyboard + gamepad -> { throttle, brake, steer (left +), handbrake }, with the smoothing that makes keyboard feel okay.
 const dead = (v, d = 0.12) => (Math.abs(v) < d ? 0 : Math.sign(v) * (Math.abs(v) - d) / (1 - d));
 const towards = (cur, target, up, down, dt) => cur + Math.max(-down * dt, Math.min(up * dt, target - cur));
@@ -12,7 +13,7 @@ export function createInput() {
   const sm = { throttle: 0, brake: 0, steer: 0 };
 
   out.read = dt => {
-    const pad = (navigator.getGamepads?.() || []).find(p => p && p.connected);
+    const pad = activePad();
     // keyboard targets
     let tThr = keys.KeyW || keys.ArrowUp ? 1 : 0, tBrk = keys.KeyS || keys.ArrowDown ? 1 : 0;
     let tSteer = (keys.KeyA || keys.ArrowLeft ? 1 : 0) - (keys.KeyD || keys.ArrowRight ? 1 : 0), hand = keys.Space ? 1 : 0;
