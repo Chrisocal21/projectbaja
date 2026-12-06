@@ -119,7 +119,11 @@ both files alone. Look at `title-walts.jpg` and `dlc-proving-grounds.jpg` too: t
   the three prompts out for Chris to paste into an image chat (attach `title-walts.jpg` as the style reference) and STOP.
 - Commit the three files by name, push. Report with the three pictures. **STOP: Chris picks one** (or asks for changes) before Step 8.
 
-### Step 8: build the title and loading screens (one session, after Chris picks the logo)
+### Step 8: build the title and loading screens: DONE (cb24faf, checked by Claude Dec 6)
+
+Claude ran the whole flow (title with and without a save, Start, Drive to the paddock, both loading screens, arrival at the gate): all good.
+Answer to your question: leave out "day 14" and "dev build · Dec 5". They were placeholders in the mockup; the game has no day counter.
+Claude added one CSS line (style.css: the faded loading screen is now also visibility:hidden). Garage FPS measured the same with it drawn or hidden, so your 22.1 → 18.7 was noise.
 First copy `docs/keyart/logo_option_bc_white_hood.png` (Chris's pick) to `viewer/bug_viewer/public/images/project-baja-logo.png` (commit it with this step). Use it in place of
 the old sign everywhere below, and drop the `baja-buggy-cutout.png` image from both screens (keep the files themselves).
 Your files: `viewer/bug_viewer/src/game/ui.jsx` (the `TitleScreen` function only), `viewer/bug_viewer/src/game/Loading.jsx`, and
