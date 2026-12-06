@@ -21,6 +21,7 @@ import { signTex } from '../lot/CarLot.jsx';
 import ElCentro from './ElCentro.jsx';
 import { GAS_BRANDS } from './brands.js';
 import { stationLayout } from './stationLayout.js';
+import { bakeModels } from './bakeModels.js';
 import { ARENA } from './stadium.js';
 import { hayBales } from './hillclimb.js';
 import { MAP_STOMPS } from './stomp.js';
@@ -689,6 +690,24 @@ function RoadsidePlaces() {
   };
   return <ChunkedInstances items={parts} xz={({ s }) => [s.x, s.z]} place={place} geometry={look.g} material={look.m} itemR={6} castShadow receiveShadow />;
 }
+/** the rest stops' restroom, shade shelter and picnic tables (ChatGPT's RS_*.glb; stationLayout.js restLayout models), baked into one
+ *  mesh per 600 m map square (worlds/bakeModels.js): one draw per square, and the size cull drops the far ones. As instanced sets they
+ *  cost ~8 draws a rest stop and ~1.5 fps there. */
+const REST_FILES = ['RS_Restroom', 'RS_Ramada', 'RS_PicnicTable'];
+function RestStopModels() {
+  const gltfs = useGLTF(REST_FILES.map(f => `/models/${f}.glb`));
+  const meshes = useMemo(() => {
+    const scenes = Object.fromEntries(REST_FILES.map((f, i) => [f, gltfs[i].scene])), squares = {};
+    for (const s of junctions().roadside.sites || []) for (const [file, x, z] of stationLayout(s).models || []) {
+      const px = s.x + x * Math.cos(s.ry) + z * Math.sin(s.ry), pz = s.z - x * Math.sin(s.ry) + z * Math.cos(s.ry);
+      (squares[Math.floor(px / 600) + ',' + Math.floor(pz / 600)] ||= []).push({ file, x: px, y: height(px, pz), z: pz, ry: s.ry });
+    }
+    return Object.values(squares).map(list => bakeModels(scenes, list)).filter(Boolean);
+  }, [gltfs]);
+  const mat = useMemo(() => new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85 }), []);
+  useEffect(() => () => { meshes.forEach(g => g.dispose()); mat.dispose(); }, [meshes, mat]);
+  return <>{meshes.map((g, i) => <mesh key={i} geometry={g} material={mat} castShadow receiveShadow />)}</>;
+}
 /** the name board on every barn, junkyard and off-road store (worlds/shopSites.js names, shopLayout.js spots); drawn only within 900 m */
 function ShopSigns() {
   const list = useMemo(() => (junctions().roadside.sites || []).filter(isShop).map(s => ({ s, l: stationLayout(s), tex: null })), []), { camera } = useThree(), refs = useRef([]), tick = useRef(0);
@@ -1206,7 +1225,7 @@ export default function CountyScene() {
     </group>
     <group userData={{ budget: 'roadside' }}>
     {REAL && <HighwayFurniture />}
-    {REAL && <RoadsidePlaces />}
+    {REAL && <RoadsidePlaces />}{REAL && <React.Suspense fallback={null}><RestStopModels /></React.Suspense>}
     {REAL && <GasBrandSigns />}
     {REAL && <ShopSigns />}
     {REAL && <StreetLights />}

@@ -303,6 +303,7 @@ People figures for the stands, valley art (other than Steps 9-12), garage and sh
 haptics, trail and dirt road reviews, map styling. Chris brings them back when he wants them.
 
 ## Delivered (your "ready for placement" lines go here)
+- **Placed (Claude, Dec 6):** every highway rest stop uses the restroom, the shade shelter and the picnic tables (one table moved under the shelter). Looks right, no frame-rate cost. Steps 13-14 done: thank you. Wait for Chris for what comes next.
 - Ready for placement: `RS_Restroom.glb`, 7.00 × 4.00 m wall footprint, 7.60 × 5.20 × 3.40 m overall including the screens, 1,192 triangles. Meshes and materials are `WallPaint`, `Roof`, `Door`, `SignBoard`, `Trim`, and `Metal`.
 - Ready for placement: `RS_Ramada.glb`, 8.00 × 5.00 × 3.60 m, 420 triangles. Meshes and materials are `Wood` and `Roof`. The +Z roof edge is the low side.
 - Ready for placement: `RS_PicnicTable.glb`, 2.20 × 1.60 × 0.75 m, 264 triangles. Meshes and materials are `Wood` and `Metal`. The table length runs along X. [Scale render of all three assets](keyart/g_rest_stop.png).

@@ -77,14 +77,14 @@ export function stationLayout(site) {
   return { parts, spots, brand: v.brand, v };
 }
 
+// World plan G (Dec 6): the restroom, the shade shelter and the three picnic tables are ChatGPT's models (`models`: [file, x, z] in the
+// place's frame, facing the road like the boxes they replaced, one table moved under the shelter (PROPOSAL); County.jsx RestStopModels draws them). The rest stay boxes.
+const REST_MODELS = [['RS_Restroom', 0, -14], ['RS_Ramada', -6, 2], ['RS_PicnicTable', 5, -2], ['RS_PicnicTable', -6, 2], ['RS_PicnicTable', 10, 1]];
 function restLayout() {
-  const parts = [[0, 1.6, -14, 7, 3.2, 4, '#c9bfa6'], [0, 3.35, -14, 7.6, 0.3, 4.6, '#7d7a70'], [-1.6, 1.1, -11.9, 1.1, 2.2, 0.1, '#3f5560'], [1.6, 1.1, -11.9, 1.1, 2.2, 0.1, '#3f5560'], [0, 2.7, -11.9, 3.6, 0.5, 0.08, '#1d4f91'],   // the restroom block with two doors and a sign
-    [-6, 3.4, 2, 8, 0.3, 5, '#8a5a3a'], [8, 0.5, -9, 0.9, 1.0, 0.9, '#2f4a3a'], [10, 0.5, -9, 0.9, 1.0, 0.9, '#2f4a3a'], [-12, 1.0, 10, 0.25, 2.0, 0.25, '#aaa'], [-12, 2.1, 10, 1.6, 0.9, 0.12, '#f4f1e2'],   // shade roof, trash bins, a map board
-    [-9.4, 1.6, 0.2, 0.3, 3.2, 0.3, '#6b4a30'], [-2.6, 1.6, 0.2, 0.3, 3.2, 0.3, '#6b4a30'], [-9.4, 1.6, 3.8, 0.3, 3.2, 0.3, '#6b4a30'], [-2.6, 1.6, 3.8, 0.3, 3.2, 0.3, '#6b4a30'],
-    [5, 0.5, -2, 2.2, 0.9, 1.4, '#7a5530'], [5, 0.5, 4, 2.2, 0.9, 1.4, '#7a5530'], [10, 0.5, 1, 2.2, 0.9, 1.4, '#7a5530'],
+  const parts = [[8, 0.5, -9, 0.9, 1.0, 0.9, '#2f4a3a'], [10, 0.5, -9, 0.9, 1.0, 0.9, '#2f4a3a'], [-12, 1.0, 10, 0.25, 2.0, 0.25, '#aaa'], [-12, 2.1, 10, 1.6, 0.9, 0.12, '#f4f1e2'],   // shade roof, trash bins, a map board
     [0, 2, 19, 0.2, 4, 0.2, '#888'], [0, 4.2, 19, 3.2, 1.8, 0.15, '#1d4f91'],
     // a hose post (wash) and a tool and air stand (basic fixes)
     [-13, 0.6, -6, 0.5, 1.2, 0.5, '#2f7fb5'], [-13, 1.3, -6, 1.2, 0.2, 0.2, '#c8372d'],
     [13, 0.7, -6, 0.9, 1.4, 0.6, '#d9a21b'], [13, 1.5, -6, 0.5, 0.4, 0.5, '#2b3338']];
-  return { parts, spots: { pump: [], wash: [-13, -4], fix: [13, -4] }, brand: -1, v: null };
+  return { parts, models: REST_MODELS, spots: { pump: [], wash: [-13, -4], fix: [13, -4] }, brand: -1, v: null };
 }
