@@ -114,7 +114,9 @@ function CoverField() {
 export default function Flora() {
   const trees = useGLTF(TREE_FILE).scene, plants = useGLTF(PLANT_FILE).scene, { camera } = useThree();
   const blockGroups = useRef([]);
-  const treeSets = useMemo(() => ['TREE_A', 'TREE_B'].map(k => ({ parts: partsOf(trees, k), items: TREES.filter(t => t[2] === k).map(([x, z, , s, ry]) => [x, z, s, ry]) })), [trees]);
+  // plus Walt's front shade trees (worlds/waltsYard.js type 1; trunks are in the valley windbreak list), alternating A / B; 1.4: the model is smaller at scale 1 (PROPOSAL)
+  const yardShade = useMemo(() => valleyTrees().filter(t => t.walts && t[4] === 1).map(([x, z, s, ry], i) => [x, z, i % 2 ? 'TREE_B' : 'TREE_A', s * 1.4, ry]), []);
+  const treeSets = useMemo(() => ['TREE_A', 'TREE_B'].map(k => ({ parts: partsOf(trees, k), items: [...TREES, ...yardShade].filter(t => t[2] === k).map(([x, z, , s, ry]) => [x, z, s, ry]) })), [trees, yardShade]);
   const blocks = useMemo(() => {
     const out = Array.from({ length: NB * NB }, (_, b) => ({ b, cx: -NB * BLOCK / 2 + (Math.floor(b / NB) + 0.5) * BLOCK, cz: -NB * BLOCK / 2 + ((b % NB) + 0.5) * BLOCK, sets: [] }));
     for (const [k, list] of Object.entries(PLANTS)) {

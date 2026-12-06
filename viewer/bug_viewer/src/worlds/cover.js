@@ -112,5 +112,5 @@ let WB = null, YD = null;
 const PROP = { x0: G.x - 30, x1: G.x + 30, z0: G.z - 23, z1: G.z + 39 };
 /** World plan D: Walt's yard's fence, gates, windbreak and shade trees (worlds/waltsYard.js), worked out once; null off the real map */
 export const waltsYard = () => (YD ??= VALLEY ? yardDressing(YARD, PROP, roadIndex().lines.filter(l => l.pts.some(q => yardOut(q.x, q.z) < 30)), clearForYardTree) : null);
-/** windbreak trees along field edges and round Walt's yard: [[x, z, scale, ry, type, y], ...] (worked out once) */
-export const valleyTrees = () => (WB ??= VALLEY ? [...windbreaks(land(), clearForTree), ...waltsYard().trees.map(t => [...t])].map(t => (t.push(height(t[0], t[1])), t)) : []);
+/** windbreak trees along field edges and round Walt's yard: [[x, z, scale, ry, type, y], ...] (worked out once); Walt's own carry `walts: true` */
+export const valleyTrees = () => (WB ??= VALLEY ? [...windbreaks(land(), clearForTree), ...waltsYard().trees.map(t => Object.assign([...t], { walts: true }))].map(t => (t.push(height(t[0], t[1])), t)) : []);

@@ -137,7 +137,9 @@ export function ValleyTrees() {
   useFrame(() => { if (claimsVersion() !== claims) setClaims(claimsVersion()); });
   const list = useMemo(() => { const trees = valleyTrees().filter(([x, z]) => !claimAt(savedClaims(), x, z, 2)); return () => trees; }, [claims]);
   useEffect(() => { TRUNKS.set('valley-windbreaks', list().map(([x, z, s]) => [x, z, 0.32 * s, 99])); return () => TRUNKS.remove('valley-windbreaks'); }, [list]);
-  return <Trees key={claims} list={list} />;
+  // Walt's three shade trees (type 1) are drawn by Flora.jsx with the real tree model (World plan G); their trunks stay in the grid above
+  const drawn = useMemo(() => { const t = list().filter(q => !(q.walts && q[4] === 1)); return () => t; }, [list]);
+  return <Trees key={claims} list={drawn} />;
 }
 
 export default function WildScenery() { return <><Water /><Trees /><Bridges /></>; }
