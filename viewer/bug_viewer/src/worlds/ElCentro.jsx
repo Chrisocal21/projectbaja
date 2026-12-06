@@ -143,7 +143,10 @@ function buildTown(P) {
   }
   for (const t of P.trees) {
     const gy = height(t.x, t.z) - 0.1, s = t.s;
-    if (t.kind === 'palm') {   // a tall, thin fan palm with a skirt of dead fronds
+    if (t.kind === 'palm' && !OLD_TOWN) {   // ChatGPT's fan palm (ENV_Palm.glb, 11 m at scale 1, as tall as the old one)
+      shade.push([t.x, t.z, 'PALM_FAN', s, (t.x * 3.1 + t.z) % 6.28]);
+      extra.push([t.x, t.z, 0.35, 99]);
+    } else if (t.kind === 'palm') {   // a tall, thin fan palm with a skirt of dead fronds
       solid.push(tube(0.2 * s, 0.32 * s, 11 * s, t.x, gy, t.z, '#8a7560', 6), tube(0.62 * s, 0.42 * s, 1.6 * s, t.x, gy + 9.6 * s, t.z, '#7d6648', 7));
       for (let i = 0; i < 9; i++) { const a = i / 9 * Math.PI * 2 + t.x; solid.push(strip(paint(new THREE.BoxGeometry(2.4 * s, 0.05, 1.1 * s).translate(1.2 * s, 0, 0).rotateZ(-0.25 - (i % 3) * 0.18).rotateY(a).translate(t.x, gy + 11.1 * s, t.z), i % 2 ? '#56743a' : '#4b6633'))); }
       extra.push([t.x, t.z, 0.35, 99]);
@@ -249,10 +252,11 @@ function ParkedCars({ cars }) {
   return <Suspense fallback={null}>{Object.entries(by).map(([k, list]) => list.length > 0 && <ParkedModel key={k} model={k} cars={list} />)}</Suspense>;
 }
 
-/** the front-yard shade trees: the same tree models as the rest of the map (Flora.jsx), items [x, z, 'TREE_A' | 'TREE_B', scale, ry] */
+/** the front-yard shade trees (the same tree models as the rest of the map, Flora.jsx) and the fan palms (ENV_Palm.glb);
+ *  items [x, z, 'TREE_A' | 'TREE_B' | 'PALM_FAN', scale, ry] */
 function ShadeTrees({ items }) {
-  const scene = useGLTF('/models/ENV_Trees.glb').scene;
-  const sets = useMemo(() => ['TREE_A', 'TREE_B'].map(k => ({ k, parts: partsOf(scene, k), items: items.filter(t => t[2] === k).map(([x, z, , s, ry]) => [x, z, s, ry]) })).filter(s => s.items.length), [scene, items]);
+  const scene = useGLTF('/models/ENV_Trees.glb').scene, palm = useGLTF('/models/ENV_Palm.glb').scene;
+  const sets = useMemo(() => ['TREE_A', 'TREE_B', 'PALM_FAN'].map(k => ({ k, parts: partsOf(k === 'PALM_FAN' ? palm : scene, k), items: items.filter(t => t[2] === k).map(([x, z, , s, ry]) => [x, z, s, ry]) })).filter(s => s.items.length), [scene, palm, items]);
   return <>{sets.map(s => <Instances key={s.k} parts={s.parts} items={s.items} shadows />)}</>;
 }
 

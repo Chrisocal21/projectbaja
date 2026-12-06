@@ -303,6 +303,7 @@ People figures for the stands, valley art (other than Steps 9-12), garage and sh
 haptics, trail and dirt road reviews, map styling. Chris brings them back when he wants them.
 
 ## Delivered (your "ready for placement" lines go here)
+- **Placed (Claude, Dec 6):** El Centro's fan palms (Main Street and the yards) use `ENV_Palm.glb`. Looks right, no frame-rate cost. Next: Step 14.
 - Ready for placement: `ENV_Palm.glb`, 5.00 × 5.00 × 11.00 m, 1,136 triangles. The `PALM_FAN` root mesh has `Bark`, `Frond`, and `DeadFrond` materials. Both frond materials use packed 512 × 512 RGBA PNGs with alpha mode MASK. [Scale render](keyart/g_palm.png).
 - **Placed (Claude, Dec 6):** the Proving Grounds HQ uses `PG_HQ.glb` (walls where the old ones were, the PROVING GROUNDS sign on your board, the room inside as before). Steps 9-12 all placed: thank you. Next: Step 13.
 - Ready for placement: `PG_HQ.glb`, 12.00 × 8.00 m wall footprint, roof deck at 4.80 m, 7.20 m overall height, 1,496 triangles. The centered +Z entrance is open at 4.40 × 2.40 m, and the interior uses the game's pad. Meshes and materials are `WallPaint`, `Trim`, `Glass`, `Roof`, `SignBoard`, and `Metal`. The blank sign face is at Z = +4.10 m, centered 5.90 m above ground. [Scale render](keyart/g_pg_hq.png).
