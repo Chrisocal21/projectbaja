@@ -226,11 +226,15 @@ function Vehicle({ children, hud, dims, race, sun }) {
   const sprayAcc = useRef([0, 0, 0, 0]);
   const rutFx = useMemo(() => createRuts(), []), rutLast = useRef([null, null, null, null]);
   useEffect(() => () => rutFx.dispose(), [rutFx]);
+  const spawnTaken = useRef(false);
   if (!s.current) {
     s.current = spawnState();
     const at = game.keepPose && (game.spawnAt || game.pose);   // a vehicle swap carries its own spawn spot: the car you just left is still writing game.pose every frame until it unmounts
-    if (at) { Object.assign(s.current, { x: at.x, z: at.z, h: at.h, y: world.height(at.x, at.z) + 0.5 }); game.keepPose = false; game.spawnAt = null; }
+    if (at) { Object.assign(s.current, { x: at.x, z: at.z, h: at.h, y: world.height(at.x, at.z) + 0.5 }); spawnTaken.current = true; }
   }
+  // the spot is used up only once the car is really on screen: a first render thrown away while a model was still loading used to
+  // clear it, and the render after that put the car back in Walt's bay (a save resumed away from the garage lost its car)
+  useEffect(() => { if (spawnTaken.current) { game.keepPose = false; game.spawnAt = null; } }, []);
   useEffect(() => {   // number keys teleport between test-center areas
     const tp = e => { if (!game.dev || game.paused || (game.showClaims && game.flyMode && (e.code === 'Comma' || e.code === 'Period'))) return; const w = world.spawns.find(p => e.code === 'Digit' + p.key || e.code === p.code); if (!w) return; Object.assign(s.current, spawnState(), { x: w.x, z: w.z, h: w.h, y: world.height(w.x, w.z) + 0.5 }); camPos.current.set(w.x - Math.sin(w.h) * 10, 4, w.z - Math.cos(w.h) * 10); };
     window.addEventListener('keydown', tp); return () => window.removeEventListener('keydown', tp);

@@ -15,7 +15,7 @@ import { isFitted, missingToDrive } from '../rules/restore.js';
 import { SaveTools } from './update.jsx';
 import { game, useGame, owns, priceOf, nameOf, catalogFor, buy, setUnlockAll, addCash, resetProgress, say, save } from './store.js';
 
-export function TitleScreen({ onNew, onContinue, onDev, onSettings, onWiki }) {
+export function TitleScreen({ onNew, onContinue, onDlc, onDev, onSettings, onWiki }) {
   useGame();
   const [dev, setDev] = React.useState(false), [secret, setSecret] = React.useState(() => /[?&]dev(&|$|=)/.test(location.search) || /[?&]dev/.test(location.search)), has = game.owned.has('car:bug');
   React.useEffect(() => { const k = e => { if (e.code === 'Backquote') setSecret(s => !s); }; window.addEventListener('keydown', k); return () => window.removeEventListener('keydown', k); }, []);
@@ -29,6 +29,7 @@ export function TitleScreen({ onNew, onContinue, onDev, onSettings, onWiki }) {
       <div className="menu">
         <button className="big" onClick={onNew}>▶ {has ? 'New game' : 'Start'}</button>
         {has && game.build && <button className="big" onClick={onContinue}>Continue</button>}
+        {has && game.build && onDlc && <button onClick={onDlc}>DLC 1 · Proving Grounds: drive to the paddock</button>}
         <button onClick={onSettings}>Settings</button>
         <button onClick={onWiki}>Game index</button>
         {secret && <button onClick={() => setDev(d => !d)}>{dev ? 'Hide' : 'Show'} developer tools</button>}

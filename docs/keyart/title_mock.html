@@ -1,0 +1,78 @@
+<!doctype html><html><head><meta charset="utf-8"/>
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700&family=Barlow+Condensed:wght@600;700&display=swap" rel="stylesheet"/>
+<style>
+:root { --acc: #f2a33a; --acc-soft: rgba(242,163,58,.16); --line: rgba(255,255,255,.18); --font: 'Barlow', 'Segoe UI', sans-serif; --cond: 'Barlow Condensed', 'Arial Narrow', sans-serif; }
+* { box-sizing: border-box; margin: 0; }
+html, body { width: 100%; height: 100%; overflow: hidden; background: #0b0e10; color: #f1ece2; font-family: var(--font); }
+.bg { position: absolute; inset: -3%; background-size: cover; background-position: center; animation: drift 40s ease-in-out infinite alternate; }
+@keyframes drift { from { transform: scale(1.04) translateX(-1%); } to { transform: scale(1.08) translateX(1%); } }
+.shade-left { position: absolute; inset: 0; background: linear-gradient(90deg, rgba(8,10,12,.92) 0%, rgba(8,10,12,.75) 26%, rgba(8,10,12,0) 52%), linear-gradient(0deg, rgba(8,10,12,.85) 0%, rgba(8,10,12,0) 30%); }
+.shade-bottom { position: absolute; inset: 0; background: linear-gradient(0deg, rgba(8,10,12,.95) 0%, rgba(8,10,12,.6) 22%, rgba(8,10,12,0) 45%), linear-gradient(180deg, rgba(8,10,12,.5) 0%, rgba(8,10,12,0) 25%); }
+
+/* A / B: the left rail */
+.rail { position: absolute; left: 72px; top: 64px; bottom: 64px; width: 400px; display: flex; flex-direction: column; }
+.rail .sign { width: 360px; filter: drop-shadow(0 8px 24px rgba(0,0,0,.6)); }
+.tag { margin-top: 14px; font: 700 15px var(--cond); letter-spacing: .2em; color: #e9d9bd; text-transform: uppercase; }
+.menu { margin-top: auto; display: flex; flex-direction: column; gap: 6px; }
+.menu button { all: unset; cursor: pointer; padding: 12px 18px; font: 700 26px var(--cond); letter-spacing: .14em; text-transform: uppercase; color: #d9d2c4; border-left: 3px solid transparent; }
+.menu button.on { color: #fff; border-left-color: var(--acc); background: linear-gradient(90deg, var(--acc-soft), rgba(242,163,58,0)); }
+.menu button small { display: block; font: 500 13px var(--font); letter-spacing: .04em; text-transform: none; color: #b9b1a2; margin-top: 2px; }
+.foot { position: absolute; left: 72px; bottom: 22px; right: 72px; display: flex; justify-content: space-between; font: 500 12px var(--font); color: #9d968a; letter-spacing: .06em; }
+
+/* the expansion card */
+.dlc { position: absolute; right: 64px; bottom: 64px; width: 420px; background: rgba(12,15,17,.82); border: 1px solid var(--line); backdrop-filter: blur(6px); }
+.dlc img { display: block; width: 100%; height: 190px; object-fit: cover; }
+.dlc .body { padding: 14px 18px 16px; }
+.dlc .kick { font: 700 13px var(--cond); letter-spacing: .22em; color: var(--acc); }
+.dlc h3 { font: 700 34px var(--cond); letter-spacing: .06em; margin-top: 2px; }
+.dlc p { font: 500 14px var(--font); color: #c9c1b2; margin-top: 4px; }
+.dlc .row { display: flex; justify-content: space-between; align-items: center; margin-top: 12px; }
+.badge { font: 700 12px var(--cond); letter-spacing: .2em; padding: 4px 10px; border: 1px solid #7fbf7a; color: #a8e2a2; }
+.go { font: 700 15px var(--cond); letter-spacing: .14em; padding: 8px 14px; background: var(--acc); color: #1a1206; }
+
+/* C: the bottom bar */
+.top-sign { position: absolute; left: 50%; top: 48px; transform: translateX(-50%); width: 440px; filter: drop-shadow(0 8px 24px rgba(0,0,0,.6)); }
+.bar { position: absolute; left: 0; right: 0; bottom: 58px; display: flex; justify-content: center; gap: 4px; }
+.bar button { all: unset; cursor: pointer; padding: 14px 30px; font: 700 24px var(--cond); letter-spacing: .16em; text-transform: uppercase; color: #d9d2c4; border-bottom: 3px solid transparent; }
+.bar button.on { color: #fff; border-bottom-color: var(--acc); }
+.strip { position: absolute; right: 48px; top: 48px; display: flex; gap: 14px; align-items: center; padding: 10px 14px 10px 10px; background: rgba(12,15,17,.8); border: 1px solid var(--line); }
+.strip img { width: 150px; height: 84px; object-fit: cover; }
+.strip .kick { font: 700 12px var(--cond); letter-spacing: .22em; color: var(--acc); }
+.strip h4 { font: 700 26px var(--cond); letter-spacing: .06em; }
+.strip span { font: 500 13px var(--font); color: #c9c1b2; }
+.c-foot { position: absolute; left: 0; right: 0; bottom: 20px; text-align: center; font: 500 12px var(--font); color: #9d968a; letter-spacing: .06em; }
+
+/* D: the loading screen */
+.load-name { position: absolute; left: 72px; bottom: 132px; }
+.load-name .kick { font: 700 15px var(--cond); letter-spacing: .24em; color: var(--acc); }
+.load-name h2 { font: 700 64px var(--cond); letter-spacing: .05em; line-height: 1; margin-top: 4px; text-shadow: 0 4px 20px rgba(0,0,0,.6); }
+.load-name p { font: 500 16px var(--font); color: #d6cdbd; margin-top: 8px; }
+.load-bar { position: absolute; left: 72px; right: 72px; bottom: 72px; height: 6px; background: rgba(255,255,255,.12); }
+.load-bar i { display: block; height: 100%; width: 62%; background: var(--acc); }
+.load-row { position: absolute; left: 72px; right: 72px; bottom: 38px; display: flex; justify-content: space-between; font: 500 14px var(--font); color: #c9c1b2; }
+.load-row b { color: #fff; font-weight: 600; }
+.mini-sign { position: absolute; right: 64px; top: 48px; width: 220px; opacity: .95; filter: drop-shadow(0 6px 18px rgba(0,0,0,.6)); }
+</style></head><body><div id="v"></div>
+<script>
+const v = location.hash.slice(1) || 'a';
+const dlc = `<div class="dlc"><img src="pgart_paddock.png"/><div class="body"><div class="kick">DLC 1</div><h3>PROVING GROUNDS</h3>
+  <p>Rallycross, the MX compound, the stadium short course, hill climbs and rally stages. Paddock, pits and camping.</p>
+  <div class="row"><span class="badge">INSTALLED</span><span class="go">DRIVE TO THE PADDOCK ▸</span></div></div></div>`;
+const rail = bg => `<div class="bg" style="background-image:url(${bg})"></div><div class="shade-left"></div>
+  <div class="rail"><img class="sign" src="project-baja-sign.svg"/><div class="tag">Grandpa left you a garage. Now make it go fast.</div>
+  <div class="menu"><button class="on">Continue<small>Walt's Garage · $12,480</small></button><button>New game</button><button>Settings</button><button>Game index</button></div></div>
+  ${dlc}<div class="foot"><span>WASD walk · Mouse look · E interact · Esc menu</span></div>`;
+const V = {
+  a: rail('title-hero.png'),
+  b: rail('walts2_g.png'),
+  c: `<div class="bg" style="background-image:url(title-hero.png)"></div><div class="shade-bottom"></div><img class="top-sign" src="project-baja-sign.svg"/>
+    <div class="strip"><img src="pgart_paddock.png"/><div><div class="kick">DLC 1 · INSTALLED</div><h4>PROVING GROUNDS</h4><span>Rallycross · MX · Stadium · Hill climbs</span></div></div>
+    <div class="bar"><button class="on">Continue</button><button>New game</button><button>Settings</button><button>Game index</button></div>
+    <div class="c-foot">WASD walk · Mouse look · E interact · Esc menu</div>`,
+  d: `<div class="bg" style="background-image:url(pgart_paddock.png)"></div><div class="shade-bottom"></div><img class="mini-sign" src="project-baja-sign.svg"/>
+    <div class="load-name"><div class="kick">DLC 1</div><h2>PROVING GROUNDS</h2><p>The paddock</p></div>
+    <div class="load-bar"><i></i></div>
+    <div class="load-row"><span><b>Tip:</b> the stadium clock starts when you cross the start line, not when you arrive.</span><span>Loading Baja County… 38/61</span></div>`,
+};
+document.getElementById('v').innerHTML = V[v];
+</script></body></html>

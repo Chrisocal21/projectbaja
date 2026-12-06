@@ -1,7 +1,7 @@
 # CHATGPT HANDOFF (the live page: short on purpose)
 
 Chris pastes this page into ChatGPT. Claude keeps it current (standing rule, Nov 22). Older pages: [CHATGPT_HANDOFF_ARCHIVE.md](./CHATGPT_HANDOFF_ARCHIVE.md)
-(don't open it unless Chris points you there). Last updated: Dec 5, 2026, evening.
+(don't open it unless Chris points you there). Last updated: Dec 5, 2026, night.
 
 ## READ THIS FIRST: you are on a smaller plan now
 Chris moved you to a cheaper model to save usage: the last sessions burned through it. Work like this:
@@ -68,9 +68,62 @@ plain shapes. 1,500 triangles or fewer each, body paint as its own material (`Bo
 Files `PG_RV.glb`, `PG_CamperTrailer.glb`, `PG_Van.glb`; script `assets/pipeline/build_pg_campers.py` (same pattern).
 Delivered lines, commit by name, push. Report. **STOP: wait for Chris** for anything after this.
 
-### After Step 5: nothing queued (Dec 5)
-All five steps are done. **Placing the models in the game is Claude's job, not yours** (the world files are Claude's, see below):
-don't offer to take it over unless Chris asks you to. Wait for Chris to give you the next step.
+### The new start screen (Chris, Dec 5): Steps 6 and 7
+Chris wants the title screen to feel like a game's load-in screen, showing Walt's **fully upgraded** with the vehicles, and the
+Proving Grounds presented as the game's **first DLC** ("DLC 1"). It is a look only: everything stays unlocked and on the map.
+Everything you need is in `docs/keyart/`:
+- `mock_title_layout.jpg`: the title screen to build (Chris picked this layout). `title_mock.html`: the same mockup as a web page:
+  **copy its sizes, colours and fonts exactly** (the `.rail`, `.menu`, `.dlc`, `.foot` and `.load-*` rules).
+- `mock_loading_dlc.jpg`: the loading screen when you are going to the Proving Grounds.
+- `ref_walts_upgraded_high.jpg`, `ref_walts_upgraded_front.jpg`: the game's own render of Walt's with every upgrade bought.
+- `ref_pg_paddock.jpg`, `ref_pg_stadium.jpg`: the game's own renders of the Proving Grounds.
+
+### Step 6: the two paintings (one session)
+Two new pictures in the **same painted style** as `viewer/bug_viewer/public/images/title-hero.png` (golden hour, warm painterly
+realism). If you can't make images in this session, write the two prompts below out for Chris to paste into an image chat (with the
+reference pictures attached) and STOP.
+1. **`title-walts.jpg`: Walt's Garage fully upgraded.** Lay it out as in the two `ref_walts_upgraded_*` renders: the old corrugated
+   garage with the WALT'S GARAGE sign and its bay doors open in the middle; the big newer steel shop building behind it; the office
+   wing on the left with its small awning; the windmill and the water tower on the right; the camper trailer at the right edge; a
+   stack of tires; the paved lot in front with painted parking lines and lamp posts; the row of tall poplars behind; green fields and
+   brown mountains far off. Vehicles out front: the light-blue Bug from `title-hero.png`, now **whole and clean**; the #7 buggy from
+   `title-hero.png`; a plain pickup. You may keep the mechanic figure from `title-hero.png`; add no other people.
+2. **`dlc-proving-grounds.jpg`: the Proving Grounds paddock.** As in the `ref_pg_*` renders: rows of white team haulers with their
+   coloured awnings out, pop-up tents in mixed colours, the pit garage row, grandstands, tall light towers, the stadium's dirt course
+   with red-and-white concrete barriers beyond, desert hills; dust in the low sun.
+- **Both:** 16:9, at least 1920 x 1080. **Title picture:** keep the left third darker and calm (the menu sits there) and the top-left
+  corner quiet (the logo). **DLC picture:** keep the bottom third darker (its name and the loading bar sit there). **No text** except
+  the WALT'S GARAGE sign; **no real brands, makes, logos, numbers or team names** on anything (the #7 on the buggy is fine).
+- Save both as JPEG (quality about 85, under 1.5 MB each) in `viewer/bug_viewer/public/images/`. Commit the two files by name,
+  push. Report with both pictures. **STOP** (Chris looks at them before Step 7).
+
+### Step 7: build the title and loading screens (one session, after Chris OKs the pictures)
+Your files: `viewer/bug_viewer/src/game/ui.jsx` (the `TitleScreen` function only), `viewer/bug_viewer/src/game/Loading.jsx`, and
+the title and loading rules in `viewer/bug_viewer/src/hud.css` (find them: `git grep -n "title-|loading" -- viewer/bug_viewer/src/hud.css`).
+**Don't touch `main.jsx`** (Claude already wired the DLC button: `TitleScreen` gets an `onDlc` prop), and in `Loading.jsx` **keep the
+`useProgress` line and the whole `useEffect`** that decides when the cover lifts (that timing is Claude's frame-rate work): change only
+what it draws.
+1. **TitleScreen**, as in `mock_title_layout.jpg`:
+   - Background `/images/title-walts.jpg`, covering the screen, drifting slowly (the mock's `drift` animation, 40 s), with the mock's
+     left and bottom shading on top.
+   - The left rail (the mock's `.rail`): the sign (`/images/project-baja-sign.svg`, 360 px wide), the tagline under it, and the menu
+     at the bottom of the rail. Order: **Continue** (only when there is a save, as now; small line under it: `Walt's Garage · $` and
+     `game.cash` with thousands commas), **New game** (or **Start** when there is no save, as now), **Settings**, **Game index**. The
+     developer buttons stay exactly as they are now (they only show with `?dev` / the ` key).
+   - The DLC card at the bottom right (the mock's `.dlc`): picture `/images/dlc-proving-grounds.jpg`, then "DLC 1", "PROVING
+     GROUNDS", the line "Rallycross, the MX compound, the stadium short course, hill climbs and rally stages. Paddock, pits and
+     camping.", an **INSTALLED** badge, and the button **DRIVE TO THE PADDOCK ▸** that calls `onDlc`. Show the button only when there
+     is a save (same test as Continue); without a save the card shows the badge only.
+   - Remove the plain "DLC 1 · Proving Grounds: drive to the paddock" button Claude left in the menu (the card replaces it).
+   - The footer line at the bottom left: `WASD walk · Mouse look · E interact · Esc menu`.
+2. **Loading.jsx**, as in `mock_loading_dlc.jpg`: read `game.loadingPlace` (import `game` from `./store.js`).
+   - `'pg'`: background `/images/dlc-proving-grounds.jpg`, small line "DLC 1", big "PROVING GROUNDS", under it "The paddock".
+   - anything else: background `/images/title-walts.jpg`, small line "BAJA COUNTY", big "WALT'S GARAGE".
+   - The small sign top right (220 px), the full-width bar near the bottom (its width is the existing `progress`), the tip bottom
+     left (the existing `TIPS`, unchanged) and the existing "Loading Baja County… loaded/total" text bottom right.
+3. Check: `npm test` (848 pass now), `npm run build`. Run the game (`npm run dev`) and take four screenshots: the title with no
+   save (private window), the title with a save, the loading screen after Continue, and after DRIVE TO THE PADDOCK. They should look
+   like the two mocks. Garage FPS before and after (it must not change). Commit your three files by name, push. Report. **STOP.**
 
 ## What changed while you were away (know it, don't redo it)
 - **No build mode (Chris, Dec 5):** "I DONT WANT BUILD MODE IN THE GAME. JUST BUILDING OF THE VEHICLE NOT BUILDING HOMES. JUST EXPANSION

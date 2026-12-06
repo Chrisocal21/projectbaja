@@ -19,7 +19,7 @@ import { pegInteract } from './game/pegboard.js';
 import { ensureBugBay, scrapTire, clearJunk, flipBreaker, toggleOpen, ensureStarterFixtures, ensureEquipmentStages, ensureShopTires, ensureWallItemsOnWalls, ensureLetterItem, ensureJunkItems, migrateGrid, uncoverRaceCar, takeHeap, fabricate, upgradeTrailer, sleep, crankBug } from './game/home.js';
 import { doJob, jobById } from './game/jobs.js';
 import { unstuck } from './game/unstuck.js';
-import { spawns as COUNTY_SPAWNS } from './worlds/county.js';
+import { spawns as COUNTY_SPAWNS, PDC } from './worlds/county.js';
 import {
   slots, bodies, wheelSets, parts, presets, PALETTE, SIZE, LIFT,
   defaultBuild, normalize, setBody, setWheels, setRim, rims, setPart, applyPreset, resolve,
@@ -144,13 +144,18 @@ function App() {
   const resume = () => { setPanel(null); try { document.querySelector('canvas')?.requestPointerLock()?.catch?.(() => {}); } catch {} };
   const toggleFs = () => { try { if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen(); } catch {} };
   const startPlay = (kind, w) => { if (w === 'county') game.active = 'bug'; Object.assign(game, { dev: true, onFoot: false, flyMode: false, start: w === 'county' ? 'garage' : 'plaza', walkStart: null, walkPose: null, pose: null, target: null, fueled: false }); game.keepPose = false; game.prompt = ''; setPlay({ kind, world: w }); setMode('play'); setPanel(null); try { document.documentElement.requestFullscreen?.().catch?.(() => {}); } catch {} };
-  const startStory = cont => {
+  // where: start there instead of where the save left you (the title's DLC 1 card: the Proving Grounds paddock gate); your car comes
+  // along if it can drive, otherwise it stays at Walt's and you arrive on foot
+  const startStory = (cont, where = null) => {
     // new game: grandma's Bug sits in grandpa's garage, half apart — the flat rear-right wheel off, the driver's seat out (battery's in; she just hasn't run since '09)
     game.dev = false;   // a story session writes the save (dev sessions never do)
     if (!cont) { newGame(); seedWorld(); setBuildRaw(normalize(apartBuild({ ...defaultBuild(), stripped: ['wheelRR'], hidden: ['seatDriver'] }))); spawnApartParts(); }   // the Bug starts taken apart, every part on the garage floor (game/teardown.js) else if (game.build) setBuildRaw(normalize(game.build));
     migrateGrid(); ensureBugBay(); ensureStarterFixtures(); ensureEquipmentStages(); ensureShopTires(); ensureWallItemsOnWalls(); ensureLetterItem(); ensureJunkItems(); ensureProjects(); ensureRoadsideWrecks(); ensureRoadsideLoot(); ensureMatFinds(); ensureShelfWheels();   // Walt's wall shelving: movable props, seeded once per save
     game.jobs = (game.jobs || []).filter(w => jobById[w.id]);   // drop customers from jobs that no longer exist
-    const saved = cont ? game.fleet[game.active]?.pose : null, at = saved || GARAGE_DRIVE, gh = at.h, rs = cont && saved ? game.resume : null;   // rs: resume exactly (on foot at the saved spot, or in the car)
+    const carOk = !!where && !!game.fleet?.[game.active] && (game.active !== 'bug' || isDriveable(DEF, game.build || {}));
+    if (carOk) game.fleet[game.active] = { ...game.fleet[game.active], pose: { ...where } };
+    const saved = cont ? game.fleet[game.active]?.pose : null, at = where || saved || GARAGE_DRIVE, gh = at.h, rs = cont && saved && !where ? game.resume : null;   // rs: resume exactly (on foot at the saved spot, or in the car)
+    game.loadingPlace = where ? 'pg' : 'walts';   // which art and name the loading screen shows (game/Loading.jsx)
     const besideCar = { x: at.x + Math.cos(gh) * 2.6, z: at.z - Math.sin(gh) * 2.6, yaw: gh + Math.PI };
     game.live = true; game.resume = null; flushSaveNotices();
     Object.assign(game, { dev: false, onFoot: true, open: new Set(), start: 'garage', walkStart: rs?.onFoot ? { ...rs.walkPose } : cont ? besideCar : WALK_START, walkPose: null, pose: saved ? { ...saved } : null, keepPose: !!saved, prompt: '', target: null, buildMode: null });   // fueled is kept from the save
@@ -416,7 +421,7 @@ function App() {
     </aside>;
 
   const stageEl = <Stage build={build} drive={drive} pro={pro} world={world} hud={hud} wireframe={wireframe} autoRotate={spin} showGrid={grid && mode !== 'title'} resetKey={resetKey} onSelect={setSelected} />;
-  if (mode === 'title') return <div className="full title-bg">{panel === 'settings' && <SettingsPanel onClose={() => setPanel(null)} />}{panel === 'wiki' && <WikiPanel onClose={() => setPanel(null)} />}<TitleScreen onSettings={() => setPanel('settings')} onWiki={() => setPanel('wiki')} onNew={() => { if (confirmNewGame()) startStory(false); }} onContinue={() => startStory(true)} onDev={(k, w) => (k === 'garage' ? setMode('garage') : startPlay(k, w))} /></div>;
+  if (mode === 'title') return <div className="full title-bg">{panel === 'settings' && <SettingsPanel onClose={() => setPanel(null)} />}{panel === 'wiki' && <WikiPanel onClose={() => setPanel(null)} />}<TitleScreen onSettings={() => setPanel('settings')} onWiki={() => setPanel('wiki')} onNew={() => { if (confirmNewGame()) startStory(false); }} onContinue={() => startStory(true)} onDlc={() => startStory(true, PDC.spawn)} onDev={(k, w) => (k === 'garage' ? setMode('garage') : startPlay(k, w))} /></div>;
   if (mode === 'play') return <div className="full">
     {stageEl}
     <LoadingScreen />

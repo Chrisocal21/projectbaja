@@ -50,6 +50,13 @@ and pushed. Tests: **781 pass**; build clean; the classic map loads.
   model's panel is solid), the rallycross tire walls (painted top tire kept on every fourth), and the camping field's RVs, camper
   trailers and vans (team colour on the RV / trailer stripe, the van painted all over). Same places as the boxes they replace.
   Cost: racing draws at the camping field 79 -> 95, stadium 39 -> 41, a hill climb 44 -> 48; fps within the load-to-load noise.
+- **The Proving Grounds as "DLC 1" (Chris, Dec 5):** the title screen becomes a load-in screen (layout: `docs/keyart/mock_title_layout.jpg`)
+  over a painting of Walt's fully upgraded, with a DLC 1 card for the Proving Grounds; its button starts your save at the paddock
+  gate (`startStory(true, PDC.spawn)` in `main.jsx`; your car comes along if it can drive). A look only: everything stays unlocked.
+  The paintings and the screens are ChatGPT's Steps 6 and 7 (`docs/CHATGPT_HANDOFF.md`); until then a plain button does the same.
+- **Fixed (Dec 5): a resumed save lost its car.** A save resumed away from Walt's had its car put back in the garage bay a few seconds
+  in: the car's start spot was used up by a first render that was thrown away while a model loaded (`DriveWorld.jsx`, now cleared
+  only once the car is on screen).
 - **Play-test (Chris):** drive each PG course for a timed lap (the clock starts at the start line; the panel is top centre); the
   hill climb's pace notes; jump the stomping grounds' kickers; find a stomping ground from its road sign; fly (P) to a map hill climb
   and run it (the northwest one took a stock Classic 3:59); run a rally stage (Admin teleport list: "Southwest Stage"); open the
