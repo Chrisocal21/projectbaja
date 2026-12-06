@@ -53,7 +53,8 @@ and pushed. Tests: **781 pass**; build clean; the classic map loads.
 - **The Proving Grounds as "DLC 1" (Chris, Dec 5):** the title screen becomes a load-in screen (layout: `docs/keyart/mock_title_layout.jpg`)
   over a painting of Walt's fully upgraded, with a DLC 1 card for the Proving Grounds; its button starts your save at the paddock
   gate (`startStory(true, PDC.spawn)` in `main.jsx`; your car comes along if it can drive). A look only: everything stays unlocked.
-  The paintings and the screens are ChatGPT's Steps 6 and 7 (`docs/CHATGPT_HANDOFF.md`); until then a plain button does the same.
+  The paintings (done, `f11a48a`), a new logo (three options, Chris picks) and the screens are ChatGPT's Steps 6-8
+  (`docs/CHATGPT_HANDOFF.md`); until then a plain button does the same.
 - **Fixed (Dec 5): a resumed save lost its car.** A save resumed away from Walt's had its car put back in the garage bay a few seconds
   in: the car's start spot was used up by a first render that was thrown away while a model loaded (`DriveWorld.jsx`, now cleared
   only once the car is on screen).

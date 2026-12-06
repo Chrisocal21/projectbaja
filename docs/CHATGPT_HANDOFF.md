@@ -68,7 +68,7 @@ plain shapes. 1,500 triangles or fewer each, body paint as its own material (`Bo
 Files `PG_RV.glb`, `PG_CamperTrailer.glb`, `PG_Van.glb`; script `assets/pipeline/build_pg_campers.py` (same pattern).
 Delivered lines, commit by name, push. Report. **STOP: wait for Chris** for anything after this.
 
-### The new start screen (Chris, Dec 5): Steps 6 and 7
+### The new start screen (Chris, Dec 5): Steps 6, 7 and 8
 Chris wants the title screen to feel like a game's load-in screen, showing Walt's **fully upgraded** with the vehicles, and the
 Proving Grounds presented as the game's **first DLC** ("DLC 1"). It is a look only: everything stays unlocked and on the map.
 Everything you need is in `docs/keyart/`:
@@ -78,7 +78,8 @@ Everything you need is in `docs/keyart/`:
 - `ref_walts_upgraded_high.jpg`, `ref_walts_upgraded_front.jpg`: the game's own render of Walt's with every upgrade bought.
 - `ref_pg_paddock.jpg`, `ref_pg_stadium.jpg`: the game's own renders of the Proving Grounds.
 
-### Step 6: the two paintings (one session)
+### Step 6: the two paintings (DONE)
+Delivered in `f11a48a`; Claude checked both against the game: they match. Nothing more to do here.
 Two new pictures in the **same painted style** as `viewer/bug_viewer/public/images/title-hero.png` (golden hour, warm painterly
 realism). If you can't make images in this session, write the two prompts below out for Chris to paste into an image chat (with the
 reference pictures attached) and STOP.
@@ -97,7 +98,28 @@ reference pictures attached) and STOP.
 - Save both as JPEG (quality about 85, under 1.5 MB each) in `viewer/bug_viewer/public/images/`. Commit the two files by name,
   push. Report with both pictures. **STOP** (Chris looks at them before Step 7).
 
-### Step 7: build the title and loading screens (one session, after Chris OKs the pictures)
+### Step 7: a new logo, three options (one session; images only, no code)
+Chris wants the title logo redone so it belongs to the game's world. Today's logo is `viewer/bug_viewer/public/images/project-baja-sign.svg`
+(a flat badge in system fonts, with `baja-buggy-cutout.png` stuck on top): look at it so you know what you're replacing, then leave
+both files alone. Look at `title-walts.jpg` and `dlc-proving-grounds.jpg` too: the new logo sits on top of them.
+- **The words, exactly:** `PROJECT:` (smaller, above) and `BAJA` (big). No other words, no tagline, no year, no "DLC".
+- **Make three different takes** (all in the paintings' palette: sunset orange, rust red, cream, charcoal; the game's orange is `#f2a33a`):
+  - **A, the shop sign:** a weathered, hand-lettered metal sign that could hang at Walt's, the same family as the WALT'S GARAGE sign
+    in `title-walts.jpg` (cream panel, red-orange letters, rust at the edges, bolt holes).
+  - **B, the race plate:** an off-road race number-plate or door decal: bold slanted letters, a dusty plate, a little speed in it.
+  - **C, the badge, done properly:** today's idea (desert, mesas, low sun, the buggy) redrawn as a painted badge in the paintings' style,
+    the buggy part of the art (not stuck on).
+- **It must read small:** it sits at 360 px wide on the title screen and 220 px wide on the loading screen, over a dark shaded corner.
+  Big, bold letters with a strong edge; no thin lines or tiny details that turn to mush at 220 px.
+- **File:** PNG with a **transparent background** (no box, no baked-in drop shadow; the game adds the shadow), about 1600 px wide,
+  between 2:1 and 2.4:1 wide-to-tall. **No real brands, makes, logos or race-series marks**; nothing spelled except PROJECT: BAJA.
+- Save as `docs/keyart/logo_option_a.png`, `logo_option_b.png`, `logo_option_c.png`. If you can't make images in this session, write
+  the three prompts out for Chris to paste into an image chat (attach `title-walts.jpg` as the style reference) and STOP.
+- Commit the three files by name, push. Report with the three pictures. **STOP: Chris picks one** (or asks for changes) before Step 8.
+
+### Step 8: build the title and loading screens (one session, after Chris picks the logo)
+First copy the logo Chris picked to `viewer/bug_viewer/public/images/project-baja-logo.png` (commit it with this step). Use it in place of
+the old sign everywhere below, and drop the `baja-buggy-cutout.png` image from both screens (keep the files themselves).
 Your files: `viewer/bug_viewer/src/game/ui.jsx` (the `TitleScreen` function only), `viewer/bug_viewer/src/game/Loading.jsx`, and
 the title and loading rules in `viewer/bug_viewer/src/hud.css` (find them: `git grep -n "title-|loading" -- viewer/bug_viewer/src/hud.css`).
 **Don't touch `main.jsx`** (Claude already wired the DLC button: `TitleScreen` gets an `onDlc` prop), and in `Loading.jsx` **keep the
@@ -106,7 +128,7 @@ what it draws.
 1. **TitleScreen**, as in `mock_title_layout.jpg`:
    - Background `/images/title-walts.jpg`, covering the screen, drifting slowly (the mock's `drift` animation, 40 s), with the mock's
      left and bottom shading on top.
-   - The left rail (the mock's `.rail`): the sign (`/images/project-baja-sign.svg`, 360 px wide), the tagline under it, and the menu
+   - The left rail (the mock's `.rail`): the logo (`/images/project-baja-logo.png`, 360 px wide), the tagline under it, and the menu
      at the bottom of the rail. Order: **Continue** (only when there is a save, as now; small line under it: `Walt's Garage · $` and
      `game.cash` with thousands commas), **New game** (or **Start** when there is no save, as now), **Settings**, **Game index**. The
      developer buttons stay exactly as they are now (they only show with `?dev` / the ` key).
@@ -119,11 +141,11 @@ what it draws.
 2. **Loading.jsx**, as in `mock_loading_dlc.jpg`: read `game.loadingPlace` (import `game` from `./store.js`).
    - `'pg'`: background `/images/dlc-proving-grounds.jpg`, small line "DLC 1", big "PROVING GROUNDS", under it "The paddock".
    - anything else: background `/images/title-walts.jpg`, small line "BAJA COUNTY", big "WALT'S GARAGE".
-   - The small sign top right (220 px), the full-width bar near the bottom (its width is the existing `progress`), the tip bottom
+   - The small logo top right (220 px), the full-width bar near the bottom (its width is the existing `progress`), the tip bottom
      left (the existing `TIPS`, unchanged) and the existing "Loading Baja County… loaded/total" text bottom right.
 3. Check: `npm test` (848 pass now), `npm run build`. Run the game (`npm run dev`) and take four screenshots: the title with no
    save (private window), the title with a save, the loading screen after Continue, and after DRIVE TO THE PADDOCK. They should look
-   like the two mocks. Garage FPS before and after (it must not change). Commit your three files by name, push. Report. **STOP.**
+   like the two mocks. Garage FPS before and after (it must not change). Commit your three code files and the logo by name, push. Report. **STOP.**
 
 ## What changed while you were away (know it, don't redo it)
 - **No build mode (Chris, Dec 5):** "I DONT WANT BUILD MODE IN THE GAME. JUST BUILDING OF THE VEHICLE NOT BUILDING HOMES. JUST EXPANSION
