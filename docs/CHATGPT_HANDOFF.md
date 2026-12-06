@@ -98,7 +98,9 @@ reference pictures attached) and STOP.
 - Save both as JPEG (quality about 85, under 1.5 MB each) in `viewer/bug_viewer/public/images/`. Commit the two files by name,
   push. Report with both pictures. **STOP** (Chris looks at them before Step 7).
 
-### Step 7: a new logo, three options (one session; images only, no code)
+### Step 7: a new logo, three options (DONE)
+**Chris's pick: `docs/keyart/logo_option_bc_white_hood.png`** (the badge with the white-hood Baja Bug, `73d1469`). Claude checked it on the
+title and loading mockups: it reads at 360 px and at 220 px, and its background is see-through.
 Chris wants the title logo redone so it belongs to the game's world. Today's logo is `viewer/bug_viewer/public/images/project-baja-sign.svg`
 (a flat badge in system fonts, with `baja-buggy-cutout.png` stuck on top): look at it so you know what you're replacing, then leave
 both files alone. Look at `title-walts.jpg` and `dlc-proving-grounds.jpg` too: the new logo sits on top of them.
@@ -118,7 +120,7 @@ both files alone. Look at `title-walts.jpg` and `dlc-proving-grounds.jpg` too: t
 - Commit the three files by name, push. Report with the three pictures. **STOP: Chris picks one** (or asks for changes) before Step 8.
 
 ### Step 8: build the title and loading screens (one session, after Chris picks the logo)
-First copy the logo Chris picked to `viewer/bug_viewer/public/images/project-baja-logo.png` (commit it with this step). Use it in place of
+First copy `docs/keyart/logo_option_bc_white_hood.png` (Chris's pick) to `viewer/bug_viewer/public/images/project-baja-logo.png` (commit it with this step). Use it in place of
 the old sign everywhere below, and drop the `baja-buggy-cutout.png` image from both screens (keep the files themselves).
 Your files: `viewer/bug_viewer/src/game/ui.jsx` (the `TitleScreen` function only), `viewer/bug_viewer/src/game/Loading.jsx`, and
 the title and loading rules in `viewer/bug_viewer/src/hud.css` (find them: `git grep -n "title-|loading" -- viewer/bug_viewer/src/hud.css`).
