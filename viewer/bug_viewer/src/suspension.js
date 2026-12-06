@@ -218,6 +218,7 @@ export function createSuspensionVisual(mounts, lift = 0, coilovers = true) {
     return new THREE.Vector3(Math.cos(a) * coilR, t, Math.sin(a) * coilR);
   });
   const springGeo = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(points), 144, coilovers ? 0.0135 : 0.009, 6);
+  const eyeGeo = new THREE.TorusGeometry(0.035, 0.012, 6, 12);
   const makeTube = material => { const mesh = new THREE.Mesh(tube, material); root.add(mesh); return mesh; };
   const wheels = mounts.map(mount => {
     const anchors = suspensionAnchors(mount, lift);
@@ -228,7 +229,7 @@ export function createSuspensionVisual(mounts, lift = 0, coilovers = true) {
     const shock = new THREE.Group(); root.add(shock);
     const body = new THREE.Mesh(tube, dark), rod = new THREE.Mesh(tube, chrome);
     const spring = new THREE.Mesh(springGeo, red); spring.visible = coilovers;
-    const lowerEye = new THREE.Mesh(new THREE.TorusGeometry(0.035, 0.012, 6, 12), dark);
+    const lowerEye = new THREE.Mesh(eyeGeo, dark);
     const upperEye = lowerEye.clone();
     shock.add(body, rod, spring, lowerEye, upperEye);
     for (const [name, mesh] of Object.entries({ ShockBody: body, ShockRod: rod, Spring: spring, LowerEye: lowerEye, UpperEye: upperEye })) {
@@ -254,8 +255,43 @@ export function createSuspensionVisual(mounts, lift = 0, coilovers = true) {
     new THREE.Vector3(0.26, rear.center[1] - 0.1 + lift, rear.center[2] + 0.46), 0.035);
   root.userData.suspension = { wheels };
   root.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+  drawAsCopies(root);
   updateSuspensionVisual(root, mounts.map(m => ({ name: m.name, hub: new THREE.Vector3(...m.center) })));
   return root;
+}
+
+// The 43 pieces are only four kinds (dark tube, chrome rod, spring, eye), so each kind is drawn as copies of one mesh: 4 draws instead
+// of 43, and as many fewer in the sun's shadow. The named pieces stay where they are, hidden, as the places the copies are drawn at
+// (and what a click on the suspension finds). docs/PERFORMANCE_WORK.md
+function drawAsCopies(root) {
+  const kinds = new Map();
+  root.traverse(o => {
+    if (!o.isMesh) return;
+    const shown = o.visible; o.visible = false;
+    if (!shown) return;
+    const k = o.geometry.uuid + '|' + o.material.uuid;
+    let kind = kinds.get(k); if (!kind) kinds.set(k, (kind = { geometry: o.geometry, material: o.material, parts: [] }));
+    kind.parts.push(o);
+  });
+  root.userData.copies = [...kinds.values()].map(({ geometry, material, parts }) => {
+    const mesh = new THREE.InstancedMesh(geometry, material, parts.length);
+    mesh.name = 'SuspensionCopies'; mesh.castShadow = true; mesh.receiveShadow = true;
+    mesh.frustumCulled = false;   // the copies move with the wheels; the car is always near the camera anyway
+    mesh.raycast = () => {};
+    root.add(mesh);
+    return { mesh, parts };
+  });
+}
+const PLACE = new THREE.Matrix4();
+function placeCopies(root) {
+  for (const { mesh, parts } of root.userData.copies || []) {
+    parts.forEach((o, i) => {
+      o.updateMatrix(); PLACE.copy(o.matrix);
+      for (let q = o.parent; q && q !== root; q = q.parent) { q.updateMatrix(); PLACE.premultiply(q.matrix); }
+      mesh.setMatrixAt(i, PLACE);
+    });
+    mesh.instanceMatrix.needsUpdate = true;
+  }
 }
 
 export function updateSuspensionVisual(root, hubs) {
@@ -275,11 +311,12 @@ export function updateSuspensionVisual(root, hubs) {
     connect(w.knuckle, hub.clone().add(new THREE.Vector3(-inboard, -0.1, 0)),
       hub.clone().add(new THREE.Vector3(-inboard, 0.05, 0)), 0.038 * w.thick);
   }
+  placeCopies(root);
 }
 
 export function disposeSuspensionVisual(root) {
   const geometries = new Set(), materials = new Set();
-  root.traverse(o => { if (o.isMesh) { geometries.add(o.geometry); materials.add(o.material); } });
+  root.traverse(o => { if (o.isMesh) { geometries.add(o.geometry); materials.add(o.material); } if (o.isInstancedMesh) o.dispose(); });
   geometries.forEach(g => g.dispose()); materials.forEach(m => m.dispose());
 }
 

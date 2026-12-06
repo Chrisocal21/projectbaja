@@ -191,8 +191,13 @@ the frame's last render, often a 2-draw extra pass). Budgets (PROPOSAL) are the 
   (terrain streaming) but never lower (garage 31 -> 36, paddock 32 -> 41, desert 42 -> 43). Screenshots off / on (chase and cab by
   day, night, the garage road): no pixel of the car differs; the only differences are grass and terrain shimmer, as many as between
   two shots with it off. `window.__carBake.on = false` switches it off for checking.
-- Left on the car after that (PROPOSAL): the suspension's 35 draws (pieces share one material but move every frame: instancing
-  would make them a few); the five windows draw twice each (see-through, two-sided).
+- The suspension (done Dec 5): 43 meshes but only four kinds (dark tube, chrome rod, spring, eye), moving every frame, so the merge
+  above can't take them. `suspension.js` now draws each kind as copies of one mesh (instancing; the eye rings shared one shape for
+  it); the named pieces stay in place, hidden, as where the copies go (and what a click on the suspension finds). Car 102 + 78 ->
+  73 + 57 draws (whole frame paddock 917 -> 867, desert 459 -> ~400); with the body hidden 56 + 47 -> 17 + 16. Screenshots before /
+  after (body hidden, side and front three-quarter) the same. FPS parked within the noise (garage 41.6 -> 42, paddock 38.7 -> 38,
+  desert 54.0 -> 54.5): at this count the draws on the car are no longer the limit.
+- Left on the car: the five windows draw twice each (see-through, two-sided); small.
 - Getting in and out of the car (profiled Dec 5, nothing to fix): the "0.5-1 s each time, 2.5 s the first time" first noted here
   came from the test setting `game.onFoot` directly (no walker placed beside the car) on the dev server. With the real E key on the
   built game at the garage: the first get-out of a session has one ~100 ms frame (React putting the on-foot pieces up the first

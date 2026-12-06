@@ -120,6 +120,25 @@ test('fixed-step suspension is identical at 30, 60 and 120 fps', () => {
   assert.deepEqual(results[0], results[1]); assert.deepEqual(results[1], results[2]);
 });
 
+test('the suspension is drawn as copies of four meshes, each where its named piece is', () => {
+  for (const coilovers of [true, false]) {
+    const dims = dimsFor(), visual = createSuspensionVisual(dims.mounts, 0, coilovers);
+    const hubs = dims.mounts.map(m => ({ name: m.name, hub: new THREE.Vector3(...m.center).add(new THREE.Vector3(0, -0.1, 0)) }));
+    updateSuspensionVisual(visual, hubs); visual.updateMatrixWorld(true);
+    const copies = visual.children.filter(o => o.isInstancedMesh);
+    assert.equal(copies.length, coilovers ? 4 : 3);                     // dark tube, chrome rod, eye (and the spring with coilovers)
+    assert.equal(copies.reduce((a, c) => a + c.count, 0), coilovers ? 43 : 39);
+    let named = 0; visual.traverse(o => { if (o.isMesh && !o.isInstancedMesh) { named++; assert.equal(o.visible, false); } });
+    assert.equal(named, 43);
+    const inv = visual.matrixWorld.clone().invert(), m = new THREE.Matrix4();
+    for (const { mesh, parts } of visual.userData.copies) parts.forEach((o, i) => {
+      mesh.getMatrixAt(i, m); const want = inv.clone().multiply(o.matrixWorld);
+      m.elements.forEach((v, k) => near(v, want.elements[k]));
+    });
+    disposeSuspensionVisual(visual);
+  }
+});
+
 test('shock eyes, telescoping rod and suspension arms align at bump and droop without scaling their widths', () => {
   for (const scale of [0.8, 1.35]) for (const lift of [0, 0.3]) {
     const dims = dimsFor(true, scale, lift), visual = createSuspensionVisual(dims.mounts, lift);

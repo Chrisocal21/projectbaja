@@ -238,6 +238,9 @@ sits by the ghost; Ctrl+Z undoes the last placement (the Build Sandbox `buildlab
   (spins, swings, blinks) is left out on its own once it is seen to; and `weather.js` now records which car a material's wear pattern
   is glued to (`userData.wearRoot`), so keep that line if you change `applyWeathering`. `window.__carBake.on = false` switches it off
   for checking. Test in the `test` list.
+  Also (Dec 5) the suspension in `suspension.js` is drawn as copies (four instanced meshes); its named pieces are hidden place
+  holders (their materials are the copies' materials). Move or add pieces through `createSuspensionVisual` /
+  `updateSuspensionVisual`: a piece shown or moved from outside them doesn't show.
 - **Physics, all of it** (Chris: it is Claude's job): `rigid.js`, `suspension.js`, `drivetrain.js`, `vehiclePhysics.js`, `handling*.js`,
   `bogDown.js`, `wear.js`, `wheelGround.js`, `wheelSpin.js`, `DriveWorld.jsx`, `game/gamepad.js`, `vehicle/`.
 
