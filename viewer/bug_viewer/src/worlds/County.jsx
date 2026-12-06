@@ -937,7 +937,7 @@ function Rallycross() {
     <TireSet list={RXC.apex} n={5} color={apexPaint} />
     <group position={[S.x, sy, S.z]} rotation={[0, S.ry, 0]}>
       {[-1.4, 1.4].map(x => <mesh key={x} position={[x, 1.2, 0]} castShadow><boxGeometry args={[0.12, 2.4, 0.12]} /><meshStandardMaterial color="#8a8d8f" metalness={0.4} roughness={0.6} /></mesh>)}
-      <mesh position={[0, 2.2, 0.08]}><planeGeometry args={[3.2, 1.6]} /><meshStandardMaterial map={joker} side={THREE.DoubleSide} /></mesh>
+      <mesh position={[0, 2.2, 0.08]}><planeGeometry args={[3.2, 1.6]} /><meshStandardMaterial map={joker} /></mesh><mesh position={[0, 2.2, 0.08]} rotation={[0, Math.PI, 0]}><planeGeometry args={[3.2, 1.6]} /><meshStandardMaterial map={joker} /></mesh>
     </group>
   </FarGate>;
 }
@@ -1034,7 +1034,7 @@ function HillClimb({ L, title = 'HILL CLIMB' }) {
     <GlbKit file={PGM('HayBale')} list={r.bales} height={height} />
     {r.boards.map((t, i) => <group key={i} position={[t.x, height(t.x, t.z), t.z]} rotation={[0, t.ry + Math.PI, 0]}>
       {[-1.4, 1.4].map(x => <mesh key={x} position={[x, 1.1, 0]} material={r.post}><boxGeometry args={[0.1, 2.2, 0.1]} /></mesh>)}
-      <mesh position={[0, 1.8, 0.06]} rotation={[0, Math.PI, 0]}><planeGeometry args={[3.2, 1.2]} /><meshStandardMaterial map={spot} side={THREE.DoubleSide} /></mesh>
+      <mesh position={[0, 1.8, 0.06]} rotation={[0, Math.PI, 0]}><planeGeometry args={[3.2, 1.2]} /><meshStandardMaterial map={spot} /></mesh><mesh position={[0, 1.8, 0.06]}><planeGeometry args={[3.2, 1.2]} /><meshStandardMaterial map={spot} /></mesh>
     </group>)}
     {[L.start, L.finish].map((S, i) => <mesh key={i} position={[S.x, height(S.x, S.z) + 0.1, S.z]} rotation={[-Math.PI / 2, 0, -S.h + Math.PI / 2]}><planeGeometry args={[7.6, 1.2]} /><meshStandardMaterial map={checker} /></mesh>)}
     <GlbKit file={PGM('StartArch_116')} list={r.arches} height={height} />
@@ -1056,7 +1056,7 @@ function StompSigns() {
     const [x, z] = a.sign, ry = Math.atan2(x - a.x, z - a.z);
     return <group key={a.id} position={[x, height(x, z), z]} rotation={[0, ry + Math.PI, 0]}>
       {[-2.6, 2.6].map(px => <mesh key={px} position={[px, 1.3, 0]} material={r.post}><boxGeometry args={[0.14, 2.6, 0.14]} /></mesh>)}
-      <mesh position={[0, 2.1, 0.08]} rotation={[0, Math.PI, 0]}><planeGeometry args={[6, 1.5]} /><meshStandardMaterial map={r.tex[i]} side={THREE.DoubleSide} /></mesh>
+      <mesh position={[0, 2.1, 0.08]} rotation={[0, Math.PI, 0]}><planeGeometry args={[6, 1.5]} /><meshStandardMaterial map={r.tex[i]} /></mesh><mesh position={[0, 2.1, 0.08]}><planeGeometry args={[6, 1.5]} /><meshStandardMaterial map={r.tex[i]} /></mesh>
     </group>;
   });
 }
@@ -1112,7 +1112,7 @@ function PDSign({ s, h = 2.2, w = 3.6 }) {
   const map = useMemo(() => labelTex(s.title, s.sub), [s]);
   return <group position={[s.x, height(s.x, s.z), s.z]} rotation={[0, s.ry, 0]}>
     {[-w / 2 + 0.2, w / 2 - 0.2].map(x => <mesh key={x} position={[x, h / 2, 0]} castShadow><boxGeometry args={[0.1, h, 0.1]} /><meshStandardMaterial color="#6d6a64" /></mesh>)}
-    <mesh position={[0, h - 0.3, 0.06]}><planeGeometry args={[w, 1.3]} /><meshStandardMaterial map={map} side={THREE.DoubleSide} /></mesh>
+    <mesh position={[0, h - 0.3, 0.06]}><planeGeometry args={[w, 1.3]} /><meshStandardMaterial map={map} /></mesh><mesh position={[0, h - 0.3, 0.06]} rotation={[0, Math.PI, 0]}><planeGeometry args={[w, 1.3]} /><meshStandardMaterial map={map} /></mesh>
   </group>;
 }
 const HAULER_TINT = ['TeamPanel', 'AwningFabric'], CANOPY_TINT = ['CanopyFabric'], STRIPE_TINT = ['CoachStripe'], BODY_TINT = ['BodyPaint'];

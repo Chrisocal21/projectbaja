@@ -36,7 +36,7 @@ function Shop({ spot, height, prompts }) {
     <mesh position={[0, 4.15, 0]} castShadow><boxGeometry args={[9.6, 0.3, 6.6]} /><meshStandardMaterial color="#3a3f44" /></mesh>
     <mesh position={[0, 3.2, 3.9]} rotation={[0.35, 0, 0]} castShadow><boxGeometry args={[9, 0.12, 2]} /><meshStandardMaterial color="#a33a2e" /></mesh>
     <mesh position={[0, 1.4, 3.01]}><boxGeometry args={[5, 2.4, 0.1]} /><meshStandardMaterial color="#1b2a30" emissive="#3a6a78" emissiveIntensity={0.6} /></mesh>
-    <mesh position={[0, 5.2, 0]}><planeGeometry args={[6, 1.5]} /><meshBasicMaterial map={tex} side={THREE.DoubleSide} /></mesh>
+    <mesh position={[0, 5.2, 0]}><planeGeometry args={[6, 1.5]} /><meshBasicMaterial map={tex} /></mesh><mesh position={[0, 5.2, 0]} rotation={[0, Math.PI, 0]}><planeGeometry args={[6, 1.5]} /><meshBasicMaterial map={tex} /></mesh>
     <mesh ref={ring} position={[0, 0.06, 6.5]} rotation={[-Math.PI / 2, 0, 0]}><ringGeometry args={[3.4, 4, 40]} /><meshBasicMaterial color="#5be08a" transparent opacity={0.5} depthWrite={false} /></mesh>
     <mesh position={[0, 11, 6.5]}><cylinderGeometry args={[0.25, 0.25, 22, 8]} /><meshBasicMaterial color="#5be08a" transparent opacity={0.25} depthWrite={false} /></mesh>
   </group>;

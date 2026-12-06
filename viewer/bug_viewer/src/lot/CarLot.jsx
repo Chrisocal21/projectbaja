@@ -84,7 +84,9 @@ function Office() {
     <mesh position={[-1.6, 1.1, 2.76]}><boxGeometry args={[1.1, 2.2, 0.08]} /><meshStandardMaterial color="#5b3a22" roughness={0.8} /></mesh>
     <mesh position={[2, 1.7, 2.76]}><boxGeometry args={[2.8, 1.3, 0.08]} /><meshStandardMaterial color="#1b2a30" emissive="#e8c97a" emissiveIntensity={0.55} roughness={0.2} /></mesh>
     <mesh position={[0, 3.3, 3.3]} rotation={[0.25, 0, 0]} castShadow><boxGeometry args={[9.8, 0.08, 1.4]} /><meshStandardMaterial color="#a33a2e" roughness={0.8} /></mesh>
-    <mesh position={[0, 4.4, 1.2]}><planeGeometry args={[6.4, 3.2]} /><meshBasicMaterial map={sign} side={THREE.DoubleSide} /></mesh>
+    {/* a face on each side (one two-sided plane read backwards from behind) */}
+    <mesh position={[0, 4.4, 1.21]}><planeGeometry args={[6.4, 3.2]} /><meshBasicMaterial map={sign} /></mesh>
+    <mesh position={[0, 4.4, 1.19]} rotation={[0, Math.PI, 0]}><planeGeometry args={[6.4, 3.2]} /><meshBasicMaterial map={sign} /></mesh>
     {[-2.6, 2.6].map(x => <mesh key={x} position={[x, 3.9, 1.2]}><boxGeometry args={[0.1, 1.2, 0.1]} /><meshStandardMaterial color="#444" /></mesh>)}
     <mesh position={[3.6, 3.7, -1]} castShadow><boxGeometry args={[1.3, 0.6, 1]} /><meshStandardMaterial color="#9ea3a6" metalness={0.5} roughness={0.5} /></mesh>
   </group>;
@@ -131,7 +133,7 @@ function Props() {
     {[[22, -14], [22.8, -14.6], [21.6, -15.2]].map(([x, z], i) => <mesh key={i} position={[x, 0.45, z]} castShadow><cylinderGeometry args={[0.32, 0.32, 0.9, 14]} /><meshStandardMaterial color={['#8b2e2a', '#2f5d86', '#6b6f3a'][i]} metalness={0.5} roughness={0.55} /></mesh>)}
     {[[25, 10], [27, 9]].map(([x, z], i) => <group key={i} position={[x, 0, z]}>{[0, 1, 2, 3].map(k => <mesh key={k} position={[0, 0.15 + k * 0.3, 0]} rotation={[Math.PI / 2, 0, 0]} castShadow><torusGeometry args={[0.32, 0.15, 10, 18]} /><meshStandardMaterial color="#161616" roughness={0.95} /></mesh>)}</group>)}
     {[[-20, 12], [20, 12]].map(([x, z], i) => <group key={i} position={[x, 0, z]}><mesh position={[0, 2.2, 0]} castShadow><cylinderGeometry args={[0.07, 0.09, 4.4, 8]} /><meshStandardMaterial color="#555" metalness={0.5} /></mesh><mesh position={[0.5, 4.35, 0]}><boxGeometry args={[1.1, 0.12, 0.35]} /><meshStandardMaterial color="#e8dcb0" emissive="#e8dcb0" emissiveIntensity={0.4} /></mesh></group>)}
-    <group position={[-9, 0, 30]} rotation={[0, 0.15, 0]}>{[-2.2, 2.2].map(x => <mesh key={x} position={[x, 2.2, 0]} castShadow><boxGeometry args={[0.18, 4.4, 0.18]} /><meshStandardMaterial color="#5b4630" /></mesh>)}<mesh position={[0, 3.6, 0.12]} castShadow><planeGeometry args={[5.6, 2.1]} /><meshBasicMaterial map={bigSign} side={THREE.DoubleSide} /></mesh></group>
+    <group position={[-9, 0, 30]} rotation={[0, 0.15, 0]}>{[-2.2, 2.2].map(x => <mesh key={x} position={[x, 2.2, 0]} castShadow><boxGeometry args={[0.18, 4.4, 0.18]} /><meshStandardMaterial color="#5b4630" /></mesh>)}<mesh position={[0, 3.6, 0.13]} castShadow><planeGeometry args={[5.6, 2.1]} /><meshBasicMaterial map={bigSign} /></mesh><mesh position={[0, 3.6, 0.11]} rotation={[0, Math.PI, 0]}><planeGeometry args={[5.6, 2.1]} /><meshBasicMaterial map={bigSign} /></mesh></group>
   </>;
 }
 

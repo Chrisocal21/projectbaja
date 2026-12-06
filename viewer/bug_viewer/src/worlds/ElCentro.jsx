@@ -11,6 +11,7 @@ import { townPlan, lotToWorld, WATER_TOWER, STREET_HALF, WALK, schoolPlan, schoo
 import { TRUNKS } from './biomes/trunks.js';
 import { clockHour } from '../game/clock.js';
 import { dayPhase } from './clock.js';
+import { partsOf, Instances } from './Flora.jsx';
 
 // World plan G (Dec 6): Main Street's shops are ChatGPT's storefront models (ELC_Store{1,2}_{8,10,12}m.glb: 16 m deep, front face at +8),
 // the nearest width stretched to the lot, the depth to the lot's; wall, trim and awning coloured per shop. The town never moves, so all
@@ -92,7 +93,7 @@ function walkSlab(w) {
 const lit = l => ((Math.abs(Math.round(l.x * 7 + l.z * 13)) % 10) / 10) < (l.kind === 'store' ? 0.65 : 0.5);
 
 function buildTown(P) {
-  const solid = [], glass = [], signs = [], chain = [], extra = [], stores = [];
+  const solid = [], glass = [], signs = [], chain = [], extra = [], stores = [], shade = [];
   for (const w of P.walks) solid.push(walkSlab(w));
   const words = [...new Set(P.lots.filter(l => l.kind === 'store').map(l => l.word)), 'SCHOOL'];
   for (const l of P.lots) {
@@ -146,6 +147,9 @@ function buildTown(P) {
       solid.push(tube(0.2 * s, 0.32 * s, 11 * s, t.x, gy, t.z, '#8a7560', 6), tube(0.62 * s, 0.42 * s, 1.6 * s, t.x, gy + 9.6 * s, t.z, '#7d6648', 7));
       for (let i = 0; i < 9; i++) { const a = i / 9 * Math.PI * 2 + t.x; solid.push(strip(paint(new THREE.BoxGeometry(2.4 * s, 0.05, 1.1 * s).translate(1.2 * s, 0, 0).rotateZ(-0.25 - (i % 3) * 0.18).rotateY(a).translate(t.x, gy + 11.1 * s, t.z), i % 2 ? '#56743a' : '#4b6633'))); }
       extra.push([t.x, t.z, 0.35, 99]);
+    } else if (!OLD_TOWN) {   // the real tree model (ENV_Trees.glb, ~5 m at scale 1; the old one was ~5.4 m), A or B by place
+      shade.push([t.x, t.z, (Math.round(t.x + t.z) & 1) ? 'TREE_B' : 'TREE_A', s * 1.1, (t.x * 7.3 + t.z) % 6.28]);
+      extra.push([t.x, t.z, 0.45, 99]);
     } else {
       solid.push(tube(0.16 * s, 0.24 * s, 2.4 * s, t.x, gy, t.z, '#6b5440', 6));
       for (const [ox, oy, oz, r] of [[0, 3.6, 0, 2.3], [1.1, 3.0, 0.6, 1.6], [-0.9, 3.2, -0.8, 1.7]]) { const g = new THREE.IcosahedronGeometry(r * s, 1); g.scale(1, 0.8, 1); g.translate(t.x + ox * s, gy + oy * s, t.z + oz * s); solid.push(strip(paint(g, '#4f6a34'))); }
@@ -205,7 +209,7 @@ function buildTown(P) {
   const tank = new THREE.CylinderGeometry(T.r, T.r, 6, 40, 1, true, -Math.PI).translate(T.x, ty + top + 3, T.z);
   const merge = list => (list.length ? mergeGeometries(list.map(g => (g.index ? g.toNonIndexed() : g))) : null);
   const byFile = {}; for (const s of stores) (byFile[s.file] ||= []).push(s);
-  return { solid: merge(solid), glass: merge(glass), signs: merge(signs.map(g => g.toNonIndexed())), chain: merge(chain), tank, words, extra, stores: byFile };
+  return { solid: merge(solid), glass: merge(glass), signs: merge(signs.map(g => g.toNonIndexed())), chain: merge(chain), tank, words, extra, stores: byFile, shade };
 }
 
 // ---------------- parked cars: the game's two low-polygon models, one instanced mesh each (worlds/elCentro.js townCars) ----------------
@@ -243,6 +247,13 @@ function ParkedModel({ model, cars }) {
 function ParkedCars({ cars }) {
   const by = useMemo(() => ({ pickup: cars.filter(c => c.model === 'pickup'), bug: cars.filter(c => c.model === 'bug') }), [cars]);
   return <Suspense fallback={null}>{Object.entries(by).map(([k, list]) => list.length > 0 && <ParkedModel key={k} model={k} cars={list} />)}</Suspense>;
+}
+
+/** the front-yard shade trees: the same tree models as the rest of the map (Flora.jsx), items [x, z, 'TREE_A' | 'TREE_B', scale, ry] */
+function ShadeTrees({ items }) {
+  const scene = useGLTF('/models/ENV_Trees.glb').scene;
+  const sets = useMemo(() => ['TREE_A', 'TREE_B'].map(k => ({ k, parts: partsOf(scene, k), items: items.filter(t => t[2] === k).map(([x, z, , s, ry]) => [x, z, s, ry]) })).filter(s => s.items.length), [scene, items]);
+  return <>{sets.map(s => <Instances key={s.k} parts={s.parts} items={s.items} shadows />)}</>;
 }
 
 /** the storefront models of every shop, baked into one solid mesh and one night-glow mesh (the lit shops' windows) */
@@ -294,7 +305,7 @@ export default function ElCentro() {
     {T.glass && <mesh geometry={T.glass}><meshStandardMaterial ref={glassMat} vertexColors roughness={0.35} emissive="#f2b866" emissiveIntensity={0} /></mesh>}
     {T.signs && <mesh geometry={T.signs}><meshStandardMaterial map={tex.signs} roughness={0.7} /></mesh>}
     {T.chain && <mesh geometry={T.chain}><meshStandardMaterial color="#9aa0a2" transparent opacity={0.28} depthWrite={false} side={THREE.DoubleSide} metalness={0.4} roughness={0.6} /></mesh>}
-    {!OLD_TOWN && <Suspense fallback={null}><StoreModels stores={T.stores} /></Suspense>}
+    {!OLD_TOWN && <Suspense fallback={null}><StoreModels stores={T.stores} /><ShadeTrees items={T.shade} /></Suspense>}
     <ParkedCars cars={P.cars} />
     <mesh geometry={T.tank} castShadow><meshStandardMaterial map={tex.name} roughness={0.6} metalness={0.2} side={THREE.DoubleSide} /></mesh>
   </group>;
