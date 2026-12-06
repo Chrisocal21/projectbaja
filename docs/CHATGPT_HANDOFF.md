@@ -244,7 +244,7 @@ Same rules as Step 9 (leaf cards with a texture, not solid blobs).
 - Script `assets/pipeline/build_g_palm.py`. Render `docs/keyart/g_palm.png` (the palm and the 1.8 m box).
 - Delivered line, commit, push, report. **STOP.**
 
-### Step 14: the rest stop (three models)
+### Step 14: the rest stop (DONE, three models)
 The highway rest stops are a bare toilet block, a flat roof on four posts and three box tables on dirt (`docs/keyart/g_rest_stop_now.png`).
 Make the three buildings and furniture; Claude places them where the boxes are now and keeps the wash post and air stand.
 - **`RS_Restroom.glb`**: a small concrete-block restroom building. Footprint **7 m wide (X) × 4 m deep (Z)**, walls **3.2 m** high,
@@ -303,6 +303,9 @@ People figures for the stands, valley art (other than Steps 9-12), garage and sh
 haptics, trail and dirt road reviews, map styling. Chris brings them back when he wants them.
 
 ## Delivered (your "ready for placement" lines go here)
+- Ready for placement: `RS_Restroom.glb`, 7.00 × 4.00 m wall footprint, 7.60 × 5.20 × 3.40 m overall including the screens, 1,192 triangles. Meshes and materials are `WallPaint`, `Roof`, `Door`, `SignBoard`, `Trim`, and `Metal`.
+- Ready for placement: `RS_Ramada.glb`, 8.00 × 5.00 × 3.60 m, 420 triangles. Meshes and materials are `Wood` and `Roof`. The +Z roof edge is the low side.
+- Ready for placement: `RS_PicnicTable.glb`, 2.20 × 1.60 × 0.75 m, 264 triangles. Meshes and materials are `Wood` and `Metal`. The table length runs along X. [Scale render of all three assets](keyart/g_rest_stop.png).
 - **Placed (Claude, Dec 6):** El Centro's fan palms (Main Street and the yards) use `ENV_Palm.glb`. Looks right, no frame-rate cost. Next: Step 14.
 - Ready for placement: `ENV_Palm.glb`, 5.00 × 5.00 × 11.00 m, 1,136 triangles. The `PALM_FAN` root mesh has `Bark`, `Frond`, and `DeadFrond` materials. Both frond materials use packed 512 × 512 RGBA PNGs with alpha mode MASK. [Scale render](keyart/g_palm.png).
 - **Placed (Claude, Dec 6):** the Proving Grounds HQ uses `PG_HQ.glb` (walls where the old ones were, the PROVING GROUNDS sign on your board, the room inside as before). Steps 9-12 all placed: thank you. Next: Step 13.
