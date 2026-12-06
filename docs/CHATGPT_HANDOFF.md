@@ -1,7 +1,7 @@
 # CHATGPT HANDOFF (the live page: short on purpose)
 
 Chris pastes this page into ChatGPT. Claude keeps it current (standing rule, Nov 22). Older pages: [CHATGPT_HANDOFF_ARCHIVE.md](./CHATGPT_HANDOFF_ARCHIVE.md)
-(don't open it unless Chris points you there). Last updated: Dec 6, 2026.
+(don't open it unless Chris points you there). Last updated: Dec 6, 2026 (Steps 13-14 added).
 
 ## READ THIS FIRST: you are on a smaller plan now
 Chris moved you to a cheaper model to save usage: the last sessions burned through it. Work like this:
@@ -229,6 +229,40 @@ The first building you meet in DLC 1. Today it is a bare grey box.
 - Script `assets/pipeline/build_g_hq.py`. Render `docs/keyart/g_pg_hq.png`.
 - Delivered line, commit, push, report. **STOP.**
 
+### Step 13: the fan palm (one file)
+El Centro's Main Street and some front yards have tall fan palms. Today each is a thin pole with a few flat green slats on top.
+Same rules as Step 9 (leaf cards with a texture, not solid blobs).
+- File `ENV_Palm.glb` with one root object named exactly `PALM_FAN`, origin at the **base of the trunk**.
+- **Shape:** a tall, thin desert fan palm: **11 m tall** to the top of the crown; the trunk **0.65 m** across at the ground, **0.4 m**
+  near the top, very slightly curved; a round crown of about **14 fan-shaped fronds**, **5 m** across; under the crown a **skirt of
+  dead, hanging brown fronds** about **1.6 m** long wrapped round the trunk.
+- **Fronds:** make **one fan-frond picture**: 512 × 512 PNG, a green fan-shaped palm leaf on a **transparent background**; the
+  dead skirt can use the same picture tinted brown, or a second picture. Put them on flat cards. Materials, exactly: `Bark` (the
+  trunk, plain grey-brown), `Frond` (the green picture, alpha mode **MASK**), `DeadFrond` (brown, alpha mode **MASK**). Pack the
+  pictures into the GLB.
+- **1,200 triangles or fewer.**
+- Script `assets/pipeline/build_g_palm.py`. Render `docs/keyart/g_palm.png` (the palm and the 1.8 m box).
+- Delivered line, commit, push, report. **STOP.**
+
+### Step 14: the rest stop (three models)
+The highway rest stops are a bare toilet block, a flat roof on four posts and three box tables on dirt (`docs/keyart/g_rest_stop_now.png`).
+Make the three buildings and furniture; Claude places them where the boxes are now and keeps the wash post and air stand.
+- **`RS_Restroom.glb`**: a small concrete-block restroom building. Footprint **7 m wide (X) × 4 m deep (Z)**, walls **3.2 m** high,
+  a flat roof slab **7.6 × 4.6 m** sticking out round the walls. Front (+Z face): **two doors** at X = **−1.6 m** and **+1.6 m**
+  (1.1 m wide, 2.2 m high), each with a small screen wall in front of it (privacy wall, 1.4 m wide, 2 m high, 0.8 m out from the
+  door), and a blank `SignBoard` **3.6 × 0.5 m** above the doors, its centre 2.7 m up. A drinking fountain on the front wall between
+  the doors. Back and sides: a row of small high vent windows. Materials, exactly: `WallPaint`, `Roof`, `Door`, `SignBoard`, `Trim`,
+  `Metal`. **1,200 triangles or fewer.**
+- **`RS_Ramada.glb`**: a picnic shade shelter. A sloped roof **8 × 5 m**, its low edge **3.0 m** up and high edge **3.6 m**, on **four
+  posts** at X = ±3.4 m, Z = ±1.8 m, with simple knee braces. Materials, exactly: `Wood` (posts and braces), `Roof`. **600 triangles
+  or fewer.**
+- **`RS_PicnicTable.glb`**: a picnic table with the two benches fixed to it: table top **2.2 × 0.8 m** at **0.75 m** high, benches
+  each side at 0.45 m, the whole thing **2.2 m long × 1.6 m wide**. Materials, exactly: `Wood`, `Metal` (the frame). **300 triangles
+  or fewer.**
+- Same rules as Steps 9-12 (metres, +Y up, front +Z, origin bottom centre, no text).
+- Script `assets/pipeline/build_g_rest_stop.py`. Render `docs/keyart/g_rest_stop.png` (all three and the 1.8 m box).
+- Delivered lines, commit, push, report. **STOP.**
+
 ## What changed while you were away (know it, don't redo it)
 - **Walt's three front shade trees (Claude, Dec 6)** now use your `ENV_Trees.glb` model. Only the windbreak (Step 9) is left there.
 - **No build mode (Chris, Dec 5):** "I DONT WANT BUILD MODE IN THE GAME. JUST BUILDING OF THE VEHICLE NOT BUILDING HOMES. JUST EXPANSION
@@ -269,7 +303,7 @@ People figures for the stands, valley art (other than Steps 9-12), garage and sh
 haptics, trail and dirt road reviews, map styling. Chris brings them back when he wants them.
 
 ## Delivered (your "ready for placement" lines go here)
-- **Placed (Claude, Dec 6):** the Proving Grounds HQ uses `PG_HQ.glb` (walls where the old ones were, the PROVING GROUNDS sign on your board, the room inside as before). Steps 9-12 all placed: thank you. Wait for Chris for what comes next.
+- **Placed (Claude, Dec 6):** the Proving Grounds HQ uses `PG_HQ.glb` (walls where the old ones were, the PROVING GROUNDS sign on your board, the room inside as before). Steps 9-12 all placed: thank you. Next: Step 13.
 - Ready for placement: `PG_HQ.glb`, 12.00 × 8.00 m wall footprint, roof deck at 4.80 m, 7.20 m overall height, 1,496 triangles. The centered +Z entrance is open at 4.40 × 2.40 m, and the interior uses the game's pad. Meshes and materials are `WallPaint`, `Trim`, `Glass`, `Roof`, `SignBoard`, and `Metal`. The blank sign face is at Z = +4.10 m, centered 5.90 m above ground. [Scale render](keyart/g_pg_hq.png).
 - **Placed (Claude, Dec 6):** all 46 El Centro homes use the two houses (stretched to each house, own wall and roof colours, baked with the shops). Looks right, no frame-rate cost. Next: Step 12.
 - Ready for placement: `ELC_House_Hip.glb`, 11.20 × 9.50 m wall footprint, 4.76 m high, 698 triangles.
