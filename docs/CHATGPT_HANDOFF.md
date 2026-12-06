@@ -269,6 +269,7 @@ People figures for the stands, valley art (other than Steps 9-12), garage and sh
 haptics, trail and dirt road reviews, map styling. Chris brings them back when he wants them.
 
 ## Delivered (your "ready for placement" lines go here)
+- **Placed (Claude, Dec 6):** all 46 El Centro homes use the two houses (stretched to each house, own wall and roof colours, baked with the shops). Looks right, no frame-rate cost. Next: Step 12.
 - Ready for placement: `ELC_House_Hip.glb`, 11.20 × 9.50 m wall footprint, 4.76 m high, 698 triangles.
 - Ready for placement: `ELC_House_Gable.glb`, 11.20 × 9.50 m wall footprint, 4.76 m high, 700 triangles.
 - Both houses use mesh and material names `WallPaint`, `RoofPaint`, `Trim`, `Glass`, `Door`, and `Concrete`. The 0.50 m roof overhang gives an overall width and depth of 12.20 × 10.50 m. [Scale render with example tints](keyart/g_houses.png).

@@ -18,8 +18,9 @@ import { dayPhase } from './clock.js';
 // shops' windows into the night-glow mesh as before. ?oldtown draws the old boxes.
 const OLD_TOWN = typeof location !== 'undefined' && new URLSearchParams(location.search).has('oldtown');
 const AWNINGS = ['#7c3b30', '#2f5a4c', '#33506e', '#8a6c3c', '#5c4060', '#6f7a3e'];   // PROPOSAL colours
-const STORE_TINT = { WallPaint: 'color', Trim: 'trim', Awning: 'awnColor' };
-const STORE_FILES = ['1_8', '1_10', '1_12', '2_8', '2_10', '2_12'].map(k => `/models/ELC_Store${k}m.glb`);
+// The homes likewise (ELC_House_Hip / _Gable.glb, walls 11.2 x 9.5 m, stretched to each house), with their own wall and roof colours.
+const STORE_TINT = { WallPaint: 'color', Trim: 'trim', Awning: 'awnColor', RoofPaint: 'roof' };
+const STORE_FILES = [...['1_8', '1_10', '1_12', '2_8', '2_10', '2_12'].map(k => `/models/ELC_Store${k}m.glb`), '/models/ELC_House_Hip.glb', '/models/ELC_House_Gable.glb'];
 
 function paint(g, color) {
   const out = g.index ? g.toNonIndexed() : g;
@@ -113,10 +114,14 @@ function buildTown(P) {
       solid.push(...parts.map(g => place(g, l.x, y, l.z, l.ry))); (lit(l) ? glass : solid).push(...win.map(g => place(g, l.x, y, l.z, l.ry)));
     } else if (l.kind === 'house') {
       const { w, d, h } = l, f = d / 2, k = Math.floor(l.tree * 1000) % 10;
-      const parts = [box(w, h + 0.4, d, 0, -0.4, 0, l.color), box(w + 0.1, 0.35, d + 0.1, 0, -0.05, 0, '#a39a8a'), box(2.6, 0.18, 1.8, -w * 0.15, 0, f + 0.9, '#9d9a92')];
+      let parts = [], win = [];
+      if (!OLD_TOWN) stores.push({ file: `/models/ELC_House_${k < 5 ? 'Gable' : 'Hip'}.glb`, x: l.x, y, z: l.z, ry: l.ry, sx: w / 11.2, sz: d / 9.5, color: l.color, roof: l.roof, lit: lit(l) });   // the old flat-roofed ones (k 8-9) take the hip roof
+      else {
+      parts = [box(w, h + 0.4, d, 0, -0.4, 0, l.color), box(w + 0.1, 0.35, d + 0.1, 0, -0.05, 0, '#a39a8a'), box(2.6, 0.18, 1.8, -w * 0.15, 0, f + 0.9, '#9d9a92')];
       parts.push(k < 5 ? gable(w + 0.9, d + 0.9, 1.5, h, l.roof) : k < 8 ? hip(w + 1, d + 1, 1.3, h, l.roof) : box(w + 0.2, 0.5, d + 0.2, 0, h, 0, l.color));
       parts.push(quad(1.0, 2.0, -w * 0.15, 0.15, f + 0.03, '#4a3626'));   // the front door
-      const win = [quad(1.6, 1.1, -w * 0.15 - 2.2, 1.0, f + 0.03, '#5a707c'), quad(1.6, 1.1, w * 0.25, 1.0, f + 0.03, '#5a707c')];
+      win = [quad(1.6, 1.1, -w * 0.15 - 2.2, 1.0, f + 0.03, '#5a707c'), quad(1.6, 1.1, w * 0.25, 1.0, f + 0.03, '#5a707c')];
+      }
       if (l.carport) { const cx = l.drive * (w / 2 + 1.8) * Math.cos(l.ry);   /* on the driveway side of the house in the world (the lots facing north are turned round) */ for (const [a, b] of [[-1.5, -1.5], [1.5, -1.5], [-1.5, 3.5], [1.5, 3.5]]) parts.push(box(0.12, 2.4, 0.12, cx + a, 0, f - 2 + b * 0.9, '#7b7a74')); parts.push(box(3.6, 0.12, 5.6, cx, 2.4, f - 0.2, '#8d8c86')); }
       solid.push(...parts.map(g => place(g, l.x, y, l.z, l.ry))); (lit(l) ? glass : solid).push(...win.map(g => place(g, l.x, y, l.z, l.ry)));
       if (l.fence) {   // along the front of the yard, open at the driveway and the front walk
@@ -253,7 +258,8 @@ function StoreModels({ stores }) {
           const name = o.material.name; if (name === 'Awning' && !s.awning) continue;
           const g = o.geometry.clone().applyMatrix4(o.matrixWorld).applyMatrix4(m);
           for (const k of Object.keys(g.attributes)) if (k !== 'position' && k !== 'normal') g.deleteAttribute(k);
-          (name === 'Glass' && s.lit ? glass : solid).push(paint(g, STORE_TINT[name] ? s[STORE_TINT[name]] : '#' + o.material.color.getHexString()));
+          const own = STORE_TINT[name] && s[STORE_TINT[name]];   // a part this copy colours itself, else the model's colour
+          (name === 'Glass' && s.lit ? glass : solid).push(paint(g, own || '#' + o.material.color.getHexString()));
         }
       }
     });
