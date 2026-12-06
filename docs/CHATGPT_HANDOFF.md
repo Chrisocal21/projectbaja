@@ -111,6 +111,9 @@ People figures for the stands, valley and El Centro art, garage and shop polish,
 haptics, trail and dirt road reviews, map styling. Chris brings them back when he wants them.
 
 ## Delivered (your "ready for placement" lines go here)
+- **All of the lines below are placed in the game (Claude, Dec 5).** Nothing for you to do. One note for next time: the catch fence's
+  `FencePanel` came out solid (alpha OPAQUE); Claude makes it see-through in the game. A future see-through part: export it with
+  alpha BLEND and an opacity below 1.
 - Ready for placement: `PG_RV.glb`, 2.60 m wide × 9.00 m long × 3.42 m high, 834 triangles.
 - Ready for placement: `PG_CamperTrailer.glb`, 2.60 m wide × 6.00 m long × 2.82 m high, 772 triangles.
 - Ready for placement: `PG_Van.glb`, 2.00 m wide × 5.20 m long × 2.26 m high, 842 triangles.

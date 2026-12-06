@@ -894,14 +894,11 @@ function Proving() {
   const hq = useMemo(() => signTex([['PROVING GROUNDS', 58, '#fff'], ['test division · est. 1971', 30, '#ffd23f']], '#2c3234', '#fff', '#ffd23f'), []);
   const sf = startLine, sy = height(sf.x, sf.z), PG = SITES.proving;
   const pit = pitLane.pts[Math.floor(pitLane.pts.length / 2)];
+  const at = useMemo(() => [{ x: sf.x, z: sf.z, y: sy, ry: sf.h }], []);
   return <>
     <mesh position={[sf.x, sy + 0.09, sf.z]} rotation={[-Math.PI / 2, 0, -sf.h + Math.PI / 2]}><planeGeometry args={[13, 1.2]} /><meshStandardMaterial map={checker} /></mesh>
-    <group position={[sf.x, sy, sf.z]} rotation={[0, sf.h, 0]}>
-      {[-8, 8].map(x => <mesh key={x} position={[x, 3.5, 0]} castShadow><boxGeometry args={[0.5, 7, 0.5]} /><meshStandardMaterial color="#b9bbbc" metalness={0.4} roughness={0.6} /></mesh>)}
-      <mesh position={[0, 7, 0]} castShadow><boxGeometry args={[17, 1.6, 0.6]} /><meshStandardMaterial map={gantry} /></mesh>
-      <mesh position={[0, 5.75, 0]} castShadow><boxGeometry args={[4.6, 0.8, 0.5]} /><meshStandardMaterial color="#151617" roughness={0.7} /></mesh>
-      {[-1.8, -0.9, 0, 0.9, 1.8].map(x => [-0.27, 0.27].map(z => <mesh key={x + '/' + z} position={[x, 5.75, z]}><sphereGeometry args={[0.24, 12, 8]} /><meshStandardMaterial color="#3a0806" emissive="#ff2a12" emissiveIntensity={0.6} /></mesh>))}
-    </group>
+    <GlbKit file={PGM('StartGantry_170')} list={at} prep={redLensesLit} height={height} />
+    {archBanner(at[0], gantry, ARCH[170])}
     <mesh position={[pit.x, height(pit.x, pit.z) + 3, pit.z - 18]} castShadow receiveShadow><boxGeometry args={[150, 6, 12]} /><meshStandardMaterial color="#b9b6ad" roughness={0.9} /></mesh>
     {[0, 1, 2, 3].map(i => <mesh key={i} position={[sf.x, height(sf.x, sf.z + 27) + 0.7 + i * 1.1, sf.z + 27 + i * 2.2]} castShadow receiveShadow><boxGeometry args={[60, 1.4, 4]} /><meshStandardMaterial color={['#6e7e86', '#8c9aa1'][i % 2]} roughness={0.9} /></mesh>)}
     <group position={[PG.x, PG.y, PG.z]} rotation={[0, PG.rot, 0]}>
@@ -930,13 +927,14 @@ function TireSet({ list, n, y0 = 0, color }) {
   }, [list, color]);
   return <instancedMesh ref={ref} args={[geo, null, Math.max(1, list.length)]} castShadow receiveShadow><meshStandardMaterial roughness={0.92} /></instancedMesh>;
 }
-const black = () => '#1c1d1e', topPaint = t => (t.paint ? '#e9e6de' : '#1c1d1e'), apexPaint = () => '#c49a5c';
+const topPaint = () => '#e9e6de', apexPaint = () => '#c49a5c';
 function Rallycross() {
   const joker = useMemo(() => labelTex('JOKER', 'once a race'), []), S = RXC.jokerSign, sy = height(S.x, S.z);
+  const walls = useMemo(() => ({ stacks: RXC.tires.map((t, i) => ({ x: t.x, z: t.z, ry: i * 2.4 })), painted: RXC.tires.filter(t => t.paint) }), []);
   return <FarGate path={RXC.line}>
     {[RXC.line, RXC.joker].map((path, i) => <Ribbon key={i} path={path} half={6} tile={25} makeTexture={dirtTex} feather detail={{ grain: 0.45, bump: 0.8, macro: 0.15 }} lift={0.014} segs={8} heightFn={height} hide={RXC.onCircuit} {...(REAL ? { material: dirtMat("dirt"), colorAt: roadSoil } : {})} />)}
-    <TireSet list={RXC.tires} n={2} color={black} />
-    <TireSet list={RXC.tires} n={1} y0={0.54} color={topPaint} />
+    <GlbKit file={PGM('TireStack')} list={walls.stacks} height={height} />
+    <TireSet list={walls.painted} n={1} y0={0.75} color={topPaint} />
     <TireSet list={RXC.apex} n={5} color={apexPaint} />
     <group position={[S.x, sy, S.z]} rotation={[0, S.ry, 0]}>
       {[-1.4, 1.4].map(x => <mesh key={x} position={[x, 1.2, 0]} castShadow><boxGeometry args={[0.12, 2.4, 0.12]} /><meshStandardMaterial color="#8a8d8f" metalness={0.4} roughness={0.6} /></mesh>)}
@@ -949,7 +947,8 @@ function Rallycross() {
 /** the track's packed dirt, dark and wet through the mud pit */
 const mxSoil = (x, z) => (surface(x, z).id === 'mud' ? [0.075, 0.05, 0.032] : roadSoil(x, z));
 function MXCompound() {
-  const stakes = useRef(), arch = useMemo(() => labelTex('MX COMPOUND', 'trophy cross · start'), []), S = MXC.start, sy = height(S.x, S.z);
+  const stakes = useRef(), arch = useMemo(() => labelTex('MX COMPOUND', 'trophy cross · start'), []), S = MXC.start;
+  const at = useMemo(() => [{ x: S.x, z: S.z, ry: S.h }], []);
   useEffect(() => {
     const m = new THREE.Matrix4(), c = new THREE.Color();
     MXC.stakes.forEach((t, i) => { m.makeTranslation(t.x, height(t.x, t.z) + 0.5, t.z); stakes.current.setMatrixAt(i, m); stakes.current.setColorAt(i, c.set(t.orange ? '#f06a1c' : '#efece4')); });
@@ -958,19 +957,12 @@ function MXCompound() {
   return <FarGate path={MXC.main}>
     {[MXC.main, MXC.mid].map((path, i) => <Ribbon key={i} path={path} half={5} tile={25} feather detail={{ grain: 0.45, bump: 0.8, macro: 0.15 }} lift={0.014} segs={8} heightFn={height} {...(REAL ? { material: dirtMat('dirt'), colorAt: mxSoil } : { makeTexture: looseTex })} />)}
     <instancedMesh ref={stakes} args={[null, null, Math.max(1, MXC.stakes.length)]}><cylinderGeometry args={[0.04, 0.05, 1, 6]} /><meshStandardMaterial roughness={0.7} /></instancedMesh>
-    <group position={[S.x, sy, S.z]} rotation={[0, S.h, 0]}>
-      {[-6.5, 6.5].map(x => <mesh key={x} position={[x, 3, 0]} castShadow><boxGeometry args={[0.4, 6, 0.4]} /><meshStandardMaterial color="#b9bbbc" metalness={0.4} roughness={0.6} /></mesh>)}
-      <mesh position={[0, 5.6, 0]} castShadow><boxGeometry args={[13.4, 1.4, 0.4]} /><meshStandardMaterial map={arch} /></mesh>
-    </group>
+    <GlbKit file={PGM('StartArch_134')} list={at} height={height} />
+    {archBanner(at[0], arch, ARCH[134])}
   </FarGate>;
 }
 
 // ---------------- PG4: the stadium short course (worlds/stadium.js): its dirt, K-rails, the wall and catch fence, grandstands, light towers ----------------
-/** a jersey barrier's profile, extruded 2.9 m along local z */
-function kRailGeo() {
-  const sh = new THREE.Shape([[-0.3, 0], [0.3, 0], [0.3, 0.08], [0.12, 0.33], [0.075, 0.81], [-0.075, 0.81], [-0.12, 0.33], [-0.3, 0.08]].map(([x, y]) => new THREE.Vector2(x, y)));
-  const g = new THREE.ExtrudeGeometry(sh, { depth: 2.9, bevelEnabled: false }); g.translate(0, 0, -1.45); return g;
-}
 function Instances({ list, geo, mat, matrix }) {
   const ref = useRef();
   useEffect(() => { const m = new THREE.Matrix4(), c = new THREE.Color(); list.forEach((t, i) => { matrix(m, t); ref.current.setMatrixAt(i, m); if (t.color) ref.current.setColorAt(i, c.set(t.color)); }); ref.current.instanceMatrix.needsUpdate = true; if (ref.current.instanceColor) ref.current.instanceColor.needsUpdate = true; }, [list]);
@@ -986,68 +978,69 @@ const standSections = list => list.flatMap(st => {
   return Array.from({ length: n }, (_, k) => { const t = -st.len / 2 + seg * (k + 0.5); return { x: st.x + ax * t, z: st.z + az * t, y, ry: st.ry, sx: seg / 10 }; });
 });
 const LAMPS = ['LampLens'];
+/** where the sign goes on each start arch's banner (PG_StartArch_116 / _134, PG_StartGantry_170): height of its middle, width, height */
+const ARCH = { 116: { y: 5.7, w: 11.26, h: 1.12 }, 134: { y: 5.6, w: 13.06, h: 1.22 }, 170: { y: 7.0, w: 16.66, h: 1.42 } };
+const archBanner = (S, map, a) => <group position={[S.x, S.y ?? height(S.x, S.z), S.z]} rotation={[0, S.ry, 0]}>
+  {[1, -1].map(k => <mesh key={k} position={[0, a.y, k * 0.36]} rotation={[0, k > 0 ? 0 : Math.PI, 0]}><planeGeometry args={[a.w, a.h]} /><meshStandardMaterial map={map} /></mesh>)}
+</group>;
+/** the gantry's five red lights, lit as the old ones were */
+const redLensesLit = root => root.traverse(o => { if (o.isMesh && /^RedLens/.test(o.material.name)) { o.material = o.material.clone(); o.material.emissive = new THREE.Color('#ff2a12'); o.material.emissiveIntensity = 0.6; } });
+/** the catch fence's mesh panel, see-through and dark (the model's is solid; light grey vanished against the stands) */
+const fencePanelSeeThrough = root => root.traverse(o => { if (o.isMesh && o.material.name === 'FencePanel') { o.material = o.material.clone(); o.material.color.set('#2b2f31'); Object.assign(o.material, { transparent: true, opacity: 0.32, depthWrite: false }); } });
 function Stadium() {
   const L = SCC;
   const r = useMemo(() => {
-    const rail = kRailGeo(), box = new THREE.BoxGeometry(1, 1, 1);
+    const box = new THREE.BoxGeometry(1, 1, 1);
     const concrete = new THREE.MeshStandardMaterial({ color: '#b9b5ac', roughness: 0.95 }), paint = new THREE.MeshStandardMaterial({ roughness: 0.7 }), steel = new THREE.MeshStandardMaterial({ color: '#8a8d8f', metalness: 0.4, roughness: 0.6 });
-    const fence = new THREE.MeshStandardMaterial({ color: '#2b2f31', transparent: true, opacity: 0.22, depthWrite: false, side: THREE.DoubleSide });
-    const rails = L.rails.map((t, i) => ({ ...t, color: i % 6 === 0 ? '#e9e6de' : i % 6 === 3 ? '#c8402e' : '#b9b5ac' }));
+    const rails = L.rails.map((t, i) => ({ ...t, ry: t.ry - Math.PI / 2, color: i % 6 === 0 ? '#e9e6de' : i % 6 === 3 ? '#c8402e' : '#b9b5ac' }));
     const boards = L.wall.map((t, i) => ({ ...t, color: ['#e9e6de', '#2f5d8a', '#e9e6de', '#c8572b', '#e9e6de', '#d9b13b'][Math.floor(i / 3) % 6] }));
-    const posts = L.wall.map(t => ({ ...t, x: t.x + Math.sin(t.ry) * 2, z: t.z + Math.cos(t.ry) * 2 }));
+    const fence = L.wall.map(t => ({ x: t.x, z: t.z, y: height(t.x, t.z) + 1.2, ry: t.ry - Math.PI / 2 }));   // on top of the boards
     const roofed = standSections(L.stands.filter(s => s.main)), open = standSections(L.stands.filter(s => !s.main));
     const lights = L.lights.map(l => ({ ...l, y: height(l.x, l.z) }));
-    return { rail, box, concrete, paint, steel, fence, rails, boards, posts, roofed, open, lights };
+    return { box, concrete, paint, steel, fence, rails, boards, roofed, open, lights };
   }, []);
   const sign = useMemo(() => labelTex('STADIUM', 'start · finish'), []), checker = useMemo(checkerTex, []);
-  const S = L.start, sy = height(S.x, S.z);
+  const S = L.start, at = useMemo(() => [{ x: S.x, z: S.z, ry: S.h }], []);
   return <FarGate path={L.path}>
     <Ribbon path={L.path} half={6} tile={25} feather detail={{ grain: 0.45, bump: 0.8, macro: 0.15 }} lift={0.014} segs={8} heightFn={height} {...(REAL ? { material: dirtMat('dirt'), colorAt: roadSoil } : { makeTexture: dirtTex })} />
-    <Instances list={r.rails} geo={r.rail} mat={r.paint} matrix={(m, t) => pose(m, t)} />
+    <GlbKit file={PGM('KRail_3m')} list={r.rails} tint={['CastConcrete']} height={height} />
     <Instances list={r.boards} geo={r.box} mat={r.paint} matrix={(m, t) => pose(m, t, 0.35, 1.2, 3.96, 0.6)} />
-    <Instances list={L.wall} geo={r.box} mat={r.fence} matrix={(m, t) => pose(m, t, 0.02, 2.6, 4, 2.5)} />
-    <Instances list={r.posts} geo={r.box} mat={r.steel} matrix={(m, t) => pose(m, t, 0.1, 3.8, 0.1, 1.9)} />
+    <GlbKit file={PGM('CatchFence_4m')} list={r.fence} prep={fencePanelSeeThrough} height={height} />
     <GlbKit file={PGM('Grandstand_Roofed')} list={r.roofed} height={height} />
     <GlbKit file={PGM('Grandstand_Open')} list={r.open} height={height} />
     <GlbKit file={PGM('Light_Stadium')} list={r.lights} glow={LAMPS} height={height} />
-    <mesh position={[S.x, sy + 0.09, S.z]} rotation={[-Math.PI / 2, 0, -S.h + Math.PI / 2]}><planeGeometry args={[12, 1.2]} /><meshStandardMaterial map={checker} /></mesh>
-    <group position={[S.x, sy, S.z]} rotation={[0, S.h, 0]}>
-      {[-7.5, 7.5].map(x => <mesh key={x} position={[x, 3.2, 0]} material={r.steel} castShadow><boxGeometry args={[0.45, 6.4, 0.45]} /></mesh>)}
-      <mesh position={[0, 6.1, 0]} castShadow><boxGeometry args={[15.5, 1.5, 0.45]} /><meshStandardMaterial map={sign} /></mesh>
-    </group>
+    <mesh position={[S.x, height(S.x, S.z) + 0.09, S.z]} rotation={[-Math.PI / 2, 0, -S.h + Math.PI / 2]}><planeGeometry args={[12, 1.2]} /><meshStandardMaterial map={checker} /></mesh>
+    <GlbKit file={PGM('StartArch_134')} list={at} height={height} />
+    {archBanner(at[0], sign, ARCH[134])}
   </FarGate>;
 }
 
 // ---------------- PG5: the hill climb (worlds/hillclimb.js): paved lower half, gravel upper half, guardrails, start and finish, spectator spots ----------------
-const HC_ARCH = (S, sign, mats) => <group position={[S.x, height(S.x, S.z), S.z]} rotation={[0, S.h, 0]}>
-  {[-5.6, 5.6].map(x => <mesh key={x} position={[x, 3, 0]} material={mats.steel} castShadow><boxGeometry args={[0.4, 6, 0.4]} /></mesh>)}
-  <mesh position={[0, 5.7, 0]} castShadow><boxGeometry args={[11.6, 1.3, 0.4]} /><meshStandardMaterial map={sign} /></mesh>
-</group>;
 function HillClimb({ L, title = 'HILL CLIMB' }) {
   const dir = L.name ? L.name.replace(/ (HILL CLIMB|STAGE)$/, '').toLowerCase() : null;   // M2, M3: the map's climbs and stages say which one on the arches
   const r = useMemo(() => {
     const box = new THREE.BoxGeometry(1, 1, 1);
-    const steel = new THREE.MeshStandardMaterial({ color: '#9a9ea1', metalness: 0.55, roughness: 0.45 }), post = new THREE.MeshStandardMaterial({ color: '#6d6a64', roughness: 0.8 });
-    const hay = new THREE.MeshStandardMaterial({ color: '#c9ad62', roughness: 1 }), board = new THREE.MeshStandardMaterial({ color: '#e9e6de', roughness: 0.8 });
-    const rails = L.rails.map(t => ({ x: t.x, z: t.z, ry: t.ry }));
+    const post = new THREE.MeshStandardMaterial({ color: '#6d6a64', roughness: 0.8 });
+    const rails = L.rails.map(t => ({ x: t.x, z: t.z, ry: t.ry - (t.side ?? 1) * Math.PI / 2 }));   // the model runs along its x, its beam on the road side (+z)
+    const arches = [L.start, L.finish].map(S => ({ x: S.x, z: S.z, ry: S.h }));
     const bales = hayBales(L), boards = L.spots.map(t => ({ x: t.x, z: t.z, ry: t.ry }));
-    return { box, steel, post, hay, board, rails, bales, boards };
+    return { box, post, rails, bales, boards, arches };
   }, []);
   const start = useMemo(() => labelTex(title, dir ? `${dir} · start` : 'start'), []), finish = useMemo(() => labelTex('FINISH', `${dir ? dir + ' ' : ''}${title.toLowerCase()}`), []), spot = useMemo(() => labelTex('SPECTATORS', 'stay behind the bales'), []), checker = useMemo(checkerTex, []);
   const F = L.features, paved = useMemo(() => p => !p.paved, []), gravel = useMemo(() => p => p.paved && p.s > F.start - 16 && p.s < F.mid - 4, []);   // the gravel runs 4 m under each end of the asphalt (no gap where they meet)
   return <FarGate path={L.path}>
     {L.path.pts.some(p => p.paved) && <Ribbon path={L.path} half={3.9} tile={30} segs={6} feather detail={{ grain: 0.2, bump: 0.35, macro: 0.1 }} lift={0.016} heightFn={height} makeTexture={highwayTex} hide={paved} />}
     <Ribbon path={L.path} half={4.2} tile={25} segs={6} feather detail={{ grain: 0.45, bump: 0.8, macro: 0.15 }} lift={0.014} heightFn={height} hide={gravel} {...(REAL ? { material: dirtMat('gravel'), colorAt: roadSoil } : { makeTexture: dirtTex })} />
-    <Instances list={r.rails} geo={r.box} mat={r.steel} matrix={(m, t) => pose(m, t, 0.1, 0.32, 2.04, 0.62)} />
-    <Instances list={r.rails} geo={r.box} mat={r.post} matrix={(m, t) => pose(m, t, 0.14, 0.8, 0.14, 0.4)} />
-    <Instances list={r.bales} geo={r.box} mat={r.hay} matrix={(m, t) => pose(m, t, 1.4, 0.85, 0.95, 0.42)} />
+    <GlbKit file={PGM('Guardrail_2m')} list={r.rails} height={height} />
+    <GlbKit file={PGM('HayBale')} list={r.bales} height={height} />
     {r.boards.map((t, i) => <group key={i} position={[t.x, height(t.x, t.z), t.z]} rotation={[0, t.ry + Math.PI, 0]}>
       {[-1.4, 1.4].map(x => <mesh key={x} position={[x, 1.1, 0]} material={r.post}><boxGeometry args={[0.1, 2.2, 0.1]} /></mesh>)}
       <mesh position={[0, 1.8, 0.06]} rotation={[0, Math.PI, 0]}><planeGeometry args={[3.2, 1.2]} /><meshStandardMaterial map={spot} side={THREE.DoubleSide} /></mesh>
     </group>)}
     {[L.start, L.finish].map((S, i) => <mesh key={i} position={[S.x, height(S.x, S.z) + 0.1, S.z]} rotation={[-Math.PI / 2, 0, -S.h + Math.PI / 2]}><planeGeometry args={[7.6, 1.2]} /><meshStandardMaterial map={checker} /></mesh>)}
-    {HC_ARCH(L.start, start, r)}
-    {HC_ARCH(L.finish, finish, r)}
+    <GlbKit file={PGM('StartArch_116')} list={r.arches} height={height} />
+    {archBanner(r.arches[0], start, ARCH[116])}
+    {archBanner(r.arches[1], finish, ARCH[116])}
   </FarGate>;
 }
 
@@ -1110,20 +1103,6 @@ const PICKUP_KIT = [
   { size: [1.7, 0.1, 2.0], at: [0, 1.2, -1.5], color: '#2a2c2e' },
   { size: [1.9, 0.5, 4.2], at: [0, 0.32, 0], color: DARK },
 ];
-const RV_KIT = {
-  motorhome: [
-    { size: [2.5, 2.9, 9], at: [0, 1.95, 0], color: '#e9e6de' }, { size: [2.52, 0.35, 8.6], at: [0, 1.5, 0], team: true },
-    { size: [2.3, 0.9, 0.06], at: [0, 2.3, 4.52], color: GLASS, rough: 0.25 }, { size: [2.4, 0.8, 7], at: [0, 0.4, 0], color: DARK },
-  ],
-  trailer: [
-    { size: [2.4, 2.5, 7.5], at: [0, 1.75, -0.5], color: '#e4e0d6' }, { size: [2.42, 0.3, 7.2], at: [0, 1.35, -0.5], team: true },
-    { size: [2.3, 0.6, 1.4], at: [0, 0.3, -0.8], color: DARK }, { size: [0.2, 0.2, 1.6], at: [0, 0.5, 4.0], color: DARK },
-  ],
-  van: [
-    { size: [2.0, 2.2, 6], at: [0, 1.45, 0], team: true }, { size: [1.9, 0.6, 0.06], at: [0, 1.9, 3.02], color: GLASS, rough: 0.25 },
-    { size: [1.9, 0.5, 4.6], at: [0, 0.3, 0], color: DARK },
-  ],
-};
 const DOME = [{ size: [1.2, 1.15, 1.45], at: [0, 0, 0], team: true, geo: PD_DOME, rough: 0.9 }];
 const FIRE = [{ size: [1.4, 0.25, 1.4], at: [0, 0.12, 0], color: '#4a4540', geo: PD_CYL }, { size: [0.9, 0.06, 0.9], at: [0, 0.26, 0], color: '#2a1a12', glow: '#ff5a14', geo: PD_CYL }];
 const PIT_BLDG = [
@@ -1137,13 +1116,13 @@ function PDSign({ s, h = 2.2, w = 3.6 }) {
     <mesh position={[0, h - 0.3, 0.06]}><planeGeometry args={[w, 1.3]} /><meshStandardMaterial map={map} side={THREE.DoubleSide} /></mesh>
   </group>;
 }
-const HAULER_TINT = ['TeamPanel', 'AwningFabric'], CANOPY_TINT = ['CanopyFabric'];
+const HAULER_TINT = ['TeamPanel', 'AwningFabric'], CANOPY_TINT = ['CanopyFabric'], STRIPE_TINT = ['CoachStripe'], BODY_TINT = ['BodyPaint'];
 /** the row of haulers turned round: their awnings fold out the other way, so both rows open toward world +x (ChatGPT's note) */
 const awningsMirrored = (root, clips) => { holdClipsAtEnd(root, clips); const m = root.getObjectByName('AwningMount'); if (m) m.scale.x = -1; };
 function Paddock() {
   const L = PDC;
   const r = useMemo(() => {
-    const rvs = Object.fromEntries(Object.keys(RV_KIT).map(k => [k, L.rvs.filter(v => v.kind === k)]));
+    const rvs = Object.fromEntries(['motorhome', 'trailer', 'van'].map(k => [k, L.rvs.filter(v => v.kind === k)]));
     return { stand: standSections(L.stands), cars: L.cars.filter(c => !c.pickup), pickups: L.cars.filter(c => c.pickup), rvs,
       haulersN: L.haulers.filter(h => Math.cos(h.ry) > 0), haulersS: L.haulers.filter(h => Math.cos(h.ry) <= 0),
       tents3: L.tents.filter(t => t.w < 4.5), tents6: L.tents.filter(t => t.w >= 4.5),
@@ -1167,7 +1146,9 @@ function Paddock() {
       <GlbKit file={PGM('PopUp_6x3')} list={r.tents6} tint={CANOPY_TINT} height={height} />
       <PropKit list={r.cars} parts={CAR_KIT} />
       <PropKit list={r.pickups} parts={PICKUP_KIT} />
-      {Object.entries(RV_KIT).map(([k, parts]) => <PropKit key={k} list={r.rvs[k]} parts={parts} />)}
+      <GlbKit file={PGM('RV')} list={r.rvs.motorhome} tint={STRIPE_TINT} height={height} />
+      <GlbKit file={PGM('CamperTrailer')} list={r.rvs.trailer} tint={STRIPE_TINT} height={height} />
+      <GlbKit file={PGM('Van')} list={r.rvs.van} tint={BODY_TINT} height={height} />
       <PropKit list={L.campTents} parts={DOME} />
       <PropKit list={r.fires} parts={FIRE} />
       <GlbKit file={PGM('Light_Paddock')} list={r.lights} glow={LAMPS} height={height} />

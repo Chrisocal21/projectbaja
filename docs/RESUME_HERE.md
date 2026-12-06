@@ -44,7 +44,12 @@ and pushed. Tests: **781 pass**; build clean; the classic map loads.
   turning it off later brings back reveal-as-you-explore with saves intact. Keep it on until Chris says to start hiding things.
 - **ChatGPT's Proving Grounds models are in the game (Nov 30):** pit garage rows, team haulers (awnings out, team colours), pop-up
   tents, the stadium and MX grandstands, race control, stadium and paddock lights (`worlds/GlbKit.jsx`: one draw per part). About
-  1-1.5 ms a frame at the paddock. Still to come from ChatGPT: start arches, hay bales and guardrails, tire walls / K-rail / fences, RVs.
+  1-1.5 ms a frame at the paddock. **The rest placed (Dec 5):** the start gantry (Proving Grounds start line, its five red lights lit),
+  start arches (MX, stadium, every hill climb and rally stage, start and finish, the old sign text on the banner), guardrails and hay
+  bales on the climbs and stages, the stadium's K-rails (tinted as before) and catch fence (made see-through and dark in the game: the
+  model's panel is solid), the rallycross tire walls (painted top tire kept on every fourth), and the camping field's RVs, camper
+  trailers and vans (team colour on the RV / trailer stripe, the van painted all over). Same places as the boxes they replace.
+  Cost: racing draws at the camping field 79 -> 95, stadium 39 -> 41, a hill climb 44 -> 48; fps within the load-to-load noise.
 - **Play-test (Chris):** drive each PG course for a timed lap (the clock starts at the start line; the panel is top centre); the
   hill climb's pace notes; jump the stomping grounds' kickers; find a stomping ground from its road sign; fly (P) to a map hill climb
   and run it (the northwest one took a stock Classic 3:59); run a rally stage (Admin teleport list: "Southwest Stage"); open the
