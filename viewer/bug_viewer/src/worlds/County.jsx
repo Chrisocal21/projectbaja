@@ -1191,6 +1191,8 @@ function FarGate({ path, children }) {
 }
 const GRibbon = props => <FarGate path={props.path}><Ribbon {...props} /></FarGate>;
 
+/** the other places in the home group, each drawn merged from past 200 m like Walt's: [site, how far round it counts] (PROPOSAL radii) */
+const FAR_PLACES = [['lot', 70], ['gas', 50], ['shop', 45], ['warehouse', 50], ['barn', 50], ['proving', 60]];
 export default function CountyScene() {
   const { camera, scene } = useThree();
   const homeRef = useRef();
@@ -1277,6 +1279,7 @@ export default function CountyScene() {
     <ShopWorkEffects />
     </group>
     {REAL && <FarStandIn root={homeRef} center={[SITES.garage.x, SITES.garage.z]} placeR={120} near={200} />}{/* Walt's place far off: merged (worlds/farStandIn.js); 120 m and 200 m are PROPOSAL */}
+    {REAL && FAR_PLACES.map(([id, r]) => <FarStandIn key={id} root={homeRef} center={[SITES[id].x, SITES[id].z]} placeR={r} near={200} />)}
     <group userData={{ budget: 'wildlife' }}>
     <BoundaryWall />
     {REAL && <Birds />}

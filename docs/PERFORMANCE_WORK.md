@@ -258,5 +258,9 @@ the frame's last render, often a 2-draw extra pass). Budgets (PROPOSAL) are the 
   373 -> 188 and 34-37 -> 38-42 fps (two runs); paddock draws 171 -> 130, fps within the noise to +1.4; El Centro (Walt's out of view)
   the same. Picture at 290 m on / off: Walt's place the same (differences only in far terrain still streaming).
   `window.__farStandIn.on = false` switches it off. Upper bound for comparison (Walt's meshes simply not drawn): +6 at the farm valley,
-  +4 at the paddock. Left in the home group from far off: ~100 draws of other places (Al's lot, the gas station, the warehouse, El
-  Centro's shops, 800-1,600 m from Walt's), which could take the same stand-in next.
+  +4 at the paddock.
+- The other places in the home group (done Dec 5): Al's lot (70 m round), the gas station (50), the shop (45), the warehouse (50), the
+  barn (50) and the Proving Grounds HQ (60) take the same stand-in from 200 m (`FAR_PLACES` in `County.jsx`; radii PROPOSAL). A stand-in
+  never takes a part another one (or your car) has on layer 31. Built game, alternating, all of them: home-group draws from the farm
+  valley 373 -> 157 and 35.3 -> 40.2 fps; from the paddock 171 -> 96 and 39.8 -> 42.8; El Centro and the open desert the same (nothing
+  of these in view). Pictures at ~260 m on / off: Al's lot, the gas station and the warehouse the same.

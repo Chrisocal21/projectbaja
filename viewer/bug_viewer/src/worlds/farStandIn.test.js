@@ -82,3 +82,11 @@ test('sorted by size the way the size cull would: too small to see is only hidde
   assert.ok(!small.layers.isEnabled(0) && big.layers.isEnabled(0));              // 3 km off: only the barn
   setCullCamera(null, 0);
 });
+
+test('two stand-ins over one group never take each other\'s parts', () => {
+  const { root, walls, cam } = place(), a = createFarStandIn(opts), b = createFarStandIn({ ...opts, center: [6, 0] });   // both reach the walls
+  for (let i = 0; i < 5; i++) { root.updateMatrixWorld(); a(root, cam, 0.5); b(root, cam, 0.5); }
+  const ms = merged(root), total = ms.reduce((n, m) => n + m.userData.farStandIn, 0);
+  assert.equal(total, 5); assert.ok(walls.every(hidden));                          // each part in exactly one merged mesh
+  a.undo(); assert.ok(merged(root).reduce((n, m) => n + m.userData.farStandIn, 0) < 5);   // a's go back; b keeps its own (if it had any)
+});

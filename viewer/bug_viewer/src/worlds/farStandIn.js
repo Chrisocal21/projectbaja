@@ -20,7 +20,7 @@ if (typeof window !== 'undefined') window.__farStandIn = farStandIn;
 
 const M = new THREE.Matrix4();
 /** every mesh that could go in, with its place in root's space, found by walking only shown branches (local matrices, so exact) */
-function scan(root, cx, cz, r2, moved) {
+function scan(root, cx, cz, r2, moved, mine) {
   const out = new Map(), stack = [[root, null]];
   while (stack.length) {
     const [o, parentRel] = stack.pop();
@@ -29,6 +29,7 @@ function scan(root, cx, cz, r2, moved) {
       const rel = parentRel ? M.multiplyMatrices(parentRel, c.matrix).clone() : c.matrix.clone();
       if (c.children.length) stack.push([c, rel]);
       if (!c.isMesh || moved.has(c)) continue;
+      if (c.layers.isEnabled(HIDDEN) && !mine?.has(c)) continue;   // another stand-in's (or your car's) part: not ours to take
       const e = rel.elements, dx = e[12] - cx, dz = e[14] - cz; if (dx * dx + dz * dz > r2) continue;
       if (!canBake(c) || glows(c.material)) continue;   // (glowing things the size cull keeps at any distance by night: left as they are)
       if (!c.geometry.boundingSphere) c.geometry.computeBoundingSphere();
@@ -154,13 +155,13 @@ export function createFarStandIn({ center, placeR = 120, near = 200, gap = 25, s
   }
   function swapIn(root, w) {
     for (const [o, s] of w.p.snap) {   // changed while it was being built? (a part that moved or changed is left out from now on; one gone just drops out)
-      const e = placeNow(o, root); const bad = !e ? 'gone' : !same(e, s.rel) || o.geometry !== s.geo || o.material !== s.mat ? 'changed' : '';
+      const e = placeNow(o, root); const bad = !e || o.layers.isEnabled(HIDDEN) ? 'gone' : !same(e, s.rel) || o.geometry !== s.geo || o.material !== s.mat ? 'changed' : '';   // (hidden meanwhile: another stand-in took it)
       if (bad) { if (bad === 'changed') moved.add(o); for (const { mesh } of w.merged) mesh.removeFromParent(); return null; }
     }
     const merged = [], parts = [], mask = new Map(), hide = o => { mask.set(o, o.layers.mask); o.layers.set(HIDDEN); parts.push(o); };
     for (const { mesh, list } of w.merged) { mesh.layers.set(0); merged.push(mesh); list.forEach(hide); }
     w.p.drop.forEach(hide);   // too small to see from here: drawn by nothing
-    return parts.length ? { snap: w.p.snap, merged, parts, mask, k: w.p.k } : null;
+    return parts.length ? { snap: w.p.snap, merged, parts, mine: new Set(parts), mask, k: w.p.k } : null;
   }
   // a few parts a frame: still under root and shown, same place, same mesh and material, same look
   function check(root) {
@@ -187,7 +188,7 @@ export function createFarStandIn({ center, placeR = 120, near = 200, gap = 25, s
       for (const m of baked.merged) { const on = d < m.userData.limit; if (on !== m.layers.isEnabled(0)) m.layers.set(on ? 0 : HIDDEN); }
       if ((sinceLook += dt) < refresh) return baked.merged.length;
       sinceLook = 0; stats.scans++;
-      const snap = scan(root, cx, cz, r2, moved);
+      const snap = scan(root, cx, cz, r2, moved, baked.mine);
       for (const o of snap.keys()) if (!baked.snap.has(o)) { undo('new'); return 0; }   // something new to take in
       return baked.merged.length;
     }
