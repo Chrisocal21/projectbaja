@@ -12,22 +12,19 @@ import { useFrame, useThree } from '@react-three/fiber';
 import { SITES, groundHeight, height, toWorld } from './county.js';
 import { DRESSING } from '../game/yardDressing.js';
 import { StructureModel } from './StructureModels.jsx';
-import IconBaker from './IconBaker.jsx';
 import { isPiece } from './structures.js';
 import { game, useGame, emit } from '../game/store.js';
-import { furn, ghostSpot } from '../game/furnish.js';
 import GarageCargo from '../placement/GarageCargo.jsx';
 import { PLACEMENT } from '../placement/flag.js';
-import { wallSnap } from '../game/wallhang.js';
 import { sizeOf } from '../game/junkRules.js';
 import { OfficePhoto } from './OfficePhoto.jsx';
-import { asBlueprint, WALL_MOUNT, junkWorld, isCleared, buildById, placeWhy, snapWorld, snapCutWorld, snapLiftWorld, garageLevel, trailerHas, RACECAR, SCRAP_HEAPS, heapTaken, raceCarStage, tickYard, tirePileWorld } from '../game/home.js';
+import { junkWorld, isCleared, garageLevel, trailerHas, RACECAR, SCRAP_HEAPS, heapTaken, raceCarStage, tickYard, tirePileWorld } from '../game/home.js';
 import { boxItems, nameOfItem } from '../game/items.js';
 import { tickJobs, jobById } from '../game/jobs.js';
 import { tickTray } from '../game/tireMachine.js';
 import { tickEngineStand } from '../game/engineStand.js';
 import { tickBenches } from '../game/benches.js';
-import { holoMaterials, ghostify, footprint, HOLO } from '../hologram.js';
+import { holoMaterials, ghostify, HOLO } from '../hologram.js';
 import { wood, metalTex, pegTex } from './Sites.jsx';
 import { PEG_SLOTS, PEG, pegState } from '../game/fixtures.js';
 import { useGLTF, RoundedBox } from '@react-three/drei';
@@ -688,38 +685,6 @@ export function PropModel({ id, T, mat, uid }) {
   }
 }
 
-/** the hologram of what you are about to build (§7 of the assembly guide): glowing body, edges through walls, footprint; ~4 m ahead, snapped to 0.5 m */
-function Ghost({ T }) {
-  useGame();
-  const ref = useRef(), inner = useRef(), foot = useRef(), { camera } = useThree(), mats = useMemo(() => holoMaterials(), []);
-  const item = game.buildMode ? buildById[game.buildMode.item] : null;
-  useEffect(() => () => mats.dispose(), [mats]);
-  useEffect(() => {   // footprint follows the item's size
-    if (!item || !inner.current || !foot.current) return;
-    inner.current.updateMatrixWorld(true);
-    const inv = new THREE.Matrix4().copy(inner.current.matrixWorld).invert(), b = new THREE.Box3();
-    inner.current.traverse(o => { if (o.isMesh && !o.isLineSegments) { o.geometry.computeBoundingBox(); b.union(o.geometry.boundingBox.clone().applyMatrix4(inv.clone().multiply(o.matrixWorld))); } });
-    const s = b.isEmpty() ? new THREE.Vector3(1, 1, 1) : b.getSize(new THREE.Vector3());
-    foot.current.clear(); foot.current.add(footprint(Math.max(0.6, s.x + 0.2), Math.max(0.6, s.z + 0.2), mats));
-  }, [item?.id, game.buildMode?.mat]);
-  useFrame(({ clock }) => {
-    if (!item || !ref.current || !game.buildMode || !inner.current) return;
-    ghostify(inner.current, mats); mats.pulse(clock.elapsedTime, true);
-    let x, z, ry = game.buildMode.ry || 0;
-    if (item.cut) { const sn = snapCutWorld(camera.position.x + game.face.x * 3, camera.position.z + game.face.z * 3); if (sn) { x = sn.x; z = sn.z; ry = sn.ry; } else { x = camera.position.x + game.face.x * 3; z = camera.position.z + game.face.z * 3; } }
-    else if (item.struct) { const sn = snapWorld(item, camera.position.x + game.face.x * 4.5, camera.position.z + game.face.z * 4.5); x = sn.x; z = sn.z; ry = sn.ry; }   // building pieces snap to the 2 m grid and turn to the nearest edge
-    else { const d = 4 + (item.len || 0) * 0.5; furn.cx = camera.position.x; furn.cz = camera.position.z; { const dv = camera.getWorldDirection(new THREE.Vector3()); furn.aim = { origin: { x: camera.position.x, y: camera.position.y, z: camera.position.z }, dir: { x: dv.x, y: dv.y, z: dv.z } }; } ({ x, z } = ghostSpot(camera.position.x, camera.position.z, game.face, d, furn.shift)); }   // Stage 4b: free by default, Shift = 0.5 m grid
-    if (item.carBay) { const bs = snapLiftWorld(x, z); if (bs) { x = bs.x; z = bs.z; ry = bs.ry; } }   // the lift locks onto the nearest bay spot
-    if (item.wallMount) { const ws = wallSnap(G, x, z, { ...WALL_MOUNT, along: (item.wallLen || 0) / 2, level: garageLevel() }); if (ws) { x = ws.x; z = ws.z; ry = ws.ry; } }   // the pegboard snaps flush to the nearest garage wall
-    const why = placeWhy(item, x, z, !!game.buildMode.moving || asBlueprint(game.buildMode), ry, game.buildMode.mat);   // (a blueprint costs no cash)
-    mats.set(why ? HOLO.bad : HOLO.ok);
-    ref.current.position.set(x, item.struct || item.cut ? height(x, z) : groundHeight(x, z), z); ref.current.rotation.set(0, ry, 0);
-    if (game.buildMode.x !== x || game.buildMode.z !== z || game.buildMode.why !== why || ((item.struct || item.cut || item.wallMount || item.carBay) && game.buildMode.ry !== ry)) { game.buildMode = { ...game.buildMode, x, z, why, ...(item.struct || item.cut || item.wallMount || item.carBay ? { ry } : {}) }; emit(); }
-  });
-  if (!item) return null;
-  return <group ref={ref}><group ref={inner} key={item.id + ':' + (item.struct ? game.buildMode.mat || 'sheet' : '')}><PropModel id={item.id} T={T} mat={item.struct ? game.buildMode.mat || 'sheet' : undefined} /></group><group ref={foot} /></group>;
-}
-
 /** a blueprint standing where it will be built (game/blueprints.js): the whole piece as an amber hologram, and the real thing rising out of the floor as the work goes on
  *  (the solid copy is cut off by a clipping plane at the height the work has reached) */
 function BlueprintProp({ uid, id, T }) {
@@ -784,12 +749,10 @@ export default function Home() {
     <group position={[G.x, G.y, G.z]} rotation={[0, G.rot, 0]}><Forecourt /><Trailer T={T} /><Windmill /><Tank T={T} /><OfficePhoto /></group>{/* grandpa's #7 is not here: it sits in a shed behind the co-driver's son's shop in Iron Flats (docs/CANON.md). RaceCar stays for when it is moved. */}
     {junkWorld.filter(j => !isCleared(j.id)).map(j => <PickGroup pick={'junk:' + j.id} key={j.id} position={[j.x, groundHeight(j.x, j.z), j.z]} rotation={[0, j.lx * 0.7, 0]}><ShrinkingPile j={j}><Junk kind={j.kind} /></ShrinkingPile></PickGroup>)}
     {SCRAP_HEAPS.filter(h => !heapTaken(h.id)).map((h, i) => <PickGroup pick={'heap:' + h.id} key={h.id} position={[h.x, groundHeight(h.x, h.z), h.z]} rotation={[0, i * 1.3, 0]}><ScrapHeap seed={i} /></PickGroup>)}
-    {game.props.filter(p => p.uid !== game.buildMode?.moving?.uid).map(p => <PickGroup pick={'prop:' + p.uid} key={p.uid} position={[p.x, isPiece(p.id) ? height(p.x, p.z) : groundHeight(p.x, p.z), p.z]} rotation={[0, p.ry || 0, 0]}>{p.bp ? <BlueprintProp uid={p.uid} id={p.id} T={T} /> : <>{contactSize[p.id] && <ShopContact size={contactSize[p.id]} />}{MERGE_OK(p.id) ? <MergedStatic><PropModel id={p.id} T={T} mat={p.mat} uid={p.uid} /></MergedStatic> : <PropModel id={p.id} T={T} mat={p.mat} uid={p.uid} />}</>}</PickGroup>)}
+    {game.props.map(p => <PickGroup pick={'prop:' + p.uid} key={p.uid} position={[p.x, isPiece(p.id) ? height(p.x, p.z) : groundHeight(p.x, p.z), p.z]} rotation={[0, p.ry || 0, 0]}>{p.bp ? <BlueprintProp uid={p.uid} id={p.id} T={T} /> : <>{contactSize[p.id] && <ShopContact size={contactSize[p.id]} />}{MERGE_OK(p.id) ? <MergedStatic><PropModel id={p.id} T={T} mat={p.mat} uid={p.uid} /></MergedStatic> : <PropModel id={p.id} T={T} mat={p.mat} uid={p.uid} />}</>}</PickGroup>)}
     {PLACEMENT && <GarageCargo />}
     <Customer />
     <TirePile />
     <YardDressing />
-    <Ghost T={T} />
-    <IconBaker Model={PropModel} T={T} />
   </>;
 }

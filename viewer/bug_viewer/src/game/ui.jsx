@@ -207,12 +207,11 @@ export function RoadShopPanel({ title, shelf, buyer, onBuy, onShip, onSell, onCl
     <div className="menu"><button className="big" onClick={onClose}>Leave (Esc)</button></div></div></div>;
 }
 
-/** the workbench: fabricate parts from scrap metal (needs the shop tools you've built) */
+/** the workbench: fabricate parts from scrap metal (needs the shop tools from Upgrades > Equipment) */
 export function FabPanel({ onMake, onDev, onClose }) {
   useGame();
   return <div className="overlay"><div className="card inv"><h2>WORKBENCH</h2>
-    <p className="hint">You have: <b>{tallyText(game.mats)}</b>. Shop tools: welder {hasInGarage('welder') ? '✓' : '✗'} · tube bender {hasInGarage('bender') ? '✓' : '✗'} (build them with B).</p>
-    <p className="hint">Racks and shelves are built where they stand now: B, pick one, put its blueprint down, bring the materials, then hold left click on it with the wrench.</p>
+    <p className="hint">You have: <b>{tallyText(game.mats)}</b>. Shop tools: welder {hasInGarage('welder') ? '✓' : '✗'} · tube bender {hasInGarage('bender') ? '✓' : '✗'} (Upgrades, U: Equipment).</p>
     <p className="hint">With the angle grinder in your hands, close this and hold left click at the bench to cut scrap into steel. Take a crate apart with the wrench, or a drum with the grinder: aim at it and hold left click.</p>
     {RECIPES.map(r => { const tools = r.tools.every(hasInGarage), short = matsText(shortOf(game.mats, r.mats)), done = r.id === 'shockHoops' && game.build?.fab?.hoops;
       return <div key={r.id} className="inv-row"><span>{r.name}<small>{matsText(r.mats)}{r.tools.length ? ` · needs ${r.tools.map(t => buildById[t].name.toLowerCase()).join(' + ')}` : ''} · {r.note}</small></span>

@@ -1,5 +1,5 @@
-// The upgrade track: Walt's place gets better in STAGES, in four tracks (Garage, Office, Camper, Property). Bought with cash, never taken down,
-// separate from the building kit (build mode is decorations only). PURE data + the stage maths: no game state, no imports but lot.js, so it
+// The upgrade track: Walt's place gets better in STAGES, in five tracks (Garage, Equipment, Office, Camper, Property). Bought with cash, never
+// taken down. There is no build mode (Chris, Dec 5: the player builds vehicles, the place grows only through this menu). PURE data + the stage maths: no game state, no imports but lot.js, so it
 // tests like structures.js and lot.js do. game/upgrades.js adds the stateful half (buy, what you own).
 //
 // A stage has an id, a name, a price, a note and `needs` (stage ids that must be owned before it can be bought). Some stages are older than this
@@ -10,6 +10,7 @@ import { PARKING_LEVELS, rowsAtLevel } from './lot.js';
 
 export const TRACKS = [
   { id: 'garage', name: 'Garage', blurb: 'The workshop: better tools and more bays.' },
+  { id: 'equipment', name: 'Equipment', blurb: 'Shop machines and shelving, each set up in its own spot in the shop.' },   // PROPOSAL (tab name and blurb)
   { id: 'office', name: 'Office', blurb: 'The front office: suppliers answer faster and there is more floor.' },
   { id: 'camper', name: 'Camper', blurb: "Grandpa's 1966 trailer: fix it up to live in." },
   { id: 'property', name: 'Property', blurb: 'The yard and the customer lot.' },
@@ -25,6 +26,19 @@ export const STAGES = [
   L('garage', 'garage1', 'Working shop (level 1)', 6000, 'The back wall comes down: a steel-framed extension with 4 bays and a bench wall.', { needs: ['lift2'] }),
   L('garage', 'garage2', 'Pro shop (level 2)', 15000, 'Epoxy floor, bright light rows, 6 bays.', { needs: ['garage1', 'proTools'] }),
   L('garage', 'garage3', 'Race warehouse (level 3)', 38000, 'The full race-team floor: 10 bays and wall racks for whole cars.', { needs: ['garage2'] }),
+  // Equipment (was bought in the build menu, gone Dec 5): the same names and prices; buying one sets it up at a fixed spot in the old shop
+  // (garage-local [id, x, z, ry], ry relative to the garage), clear of the lift's drive path, the roller door, the office doorway, the walk-
+  // through to the side bay and Walt's supply stands on the right wall (game/stock.js). The three machines stand along the back wall right of
+  // the compressor, which opens into the extension at garage level 1 (they stay where they are, as the compressor does). Spots and the
+  // shelving stages are PROPOSAL.
+  L('equipment', 'eq-tireChanger', 'Tire machine', 350, 'Hold a wheel, rim or tire up to it and hold left click: take a tire off, mount one, patch a puncture, inflate (with the compressor).', { props: [['tireChanger', 1.9, -5.1, 0]] }),
+  L('equipment', 'eq-batteryCharger', 'Battery charger', 90, 'Set a battery beside it and it charges (needs the garage power on). Charging never fixes a worn-out battery.', { props: [['batteryCharger', 4.7, -5.4, 0]] }),
+  L('equipment', 'eq-partsWasher', 'Parts washer', 120, 'Set a dirty part beside it: the pump scrubs the grime off so you can read its real condition. Needs the garage power on.', { props: [['partsWasher', 3.4, -5.3, 0]] }),
+  L('equipment', 'eq-welder', 'MIG welder + cart', 450, 'Weld in shock hoops, cages, brackets.', { props: [['welder', -6.35, -4.3, Math.PI / 2]] }),
+  L('equipment', 'eq-bender', 'Tube bender', 320, 'Bend tube for hoops and cages. With the welder, the workbench makes shock hoops.', { props: [['bender', -4.5, 5.35, Math.PI]] }),
+  L('equipment', 'eq-toolChest', 'Rolling tool chest', 260, 'A tall rolling chest by the door.', { props: [['toolChest', 4.8, 5.4, Math.PI]] }),
+  L('equipment', 'eq-tireShelves', 'More tire shelving', 140, "Another of Walt's tire & rim shelves on the left wall, where one of his used to stand.", { props: [['shelfTires', -6.5, -2.4, Math.PI / 2]] }),
+  L('equipment', 'eq-supplyShelf', 'More supply shelving', 120, 'A second supply shelf on the right wall: oil, cans and paint.', { props: [['shelfSupplies', 6.5, -0.6, -Math.PI / 2]] }),
   // Office
   L('office', 'phoneLine', 'Business phone line', 500, 'A real line and a supplier contact: orders arrive in 2 hours, not 3.', { effect: 'orderHours' }),
   L('office', 'annex', 'Office back room', 1600, 'A back room off the office, through a cut doorway in its west wall: more floor to work with.', { needs: ['phoneLine'], store: { key: 'upgrades', name: 'office', level: 1 } }),

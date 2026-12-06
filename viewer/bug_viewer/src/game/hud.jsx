@@ -48,18 +48,6 @@ export function HudOverlay() {
 }
 
 import { nextStep } from './teardown.js';
-/** bottom-left key hints for the current mode */
-export function KeyHints({ driving, pro, cabLabel }) {
-  useGame();
-  const bm = game.buildMode;
-  if (!bm) return null;   // walking and driving show no key list (the keys live in the phone's Settings > Controls); only build mode needs its controls on screen
-  const list = bm ? (bm.moving ? [['Click', 'Set down'], ['Wheel/Q/E/R', 'Rotate'], ['Shift', 'Snap'], ['Esc', 'Cancel']]
-    : [['Click', 'Build / pick up'], ['Q/E/R', 'Rotate'], ['Shift', 'Snap'], ['Wheel', 'Rotate'], ['1-8', 'Hotbar'], ['V', 'Move'], ['X', 'Remove'], ['B', 'Build menu'], ['Esc', 'Put away']])
-    : driving ? [['W/S', 'Throttle'], ['A/D', 'Steer'], ['Space', 'Brake'], ['R', 'Reset'], ['C', cabLabel || 'Cab view'], ['Y', 'Unstuck'], ['E', 'Get out'], ['M', 'Map'], ['Esc', 'Menu'], ...(pro ? [['Pad', 'Gamepad ok']] : [])]
-      : [['WASD', 'Walk'], ['Shift', 'Run'], ['E', 'Interact'], ['Tab', 'Inventory'], ['F', 'Car storage'], ['L', 'Lights'], ['Y', 'Unstuck'], ...(game.canBuild ? [['B', 'Build'], ['U', 'Upgrades']] : []), ['M', 'Map'], ['I', 'Index'], ['Esc', 'Menu']];
-  return <div className={`hud-keys2${bm ? ' col' : ''}`}>{bm?.why && <span style={{ color: '#ff8a7a' }}>{bm.why}</span>}{list.map(([k, t]) => <span key={k + t}><Key k={k} />{t}</span>)}</div>;
-}
-
 /** the assembly guide: while the Bug is not whole, one line says how far along it is and what to fit next (game/teardown.js) */
 export function BuildHint() {
   useGame();

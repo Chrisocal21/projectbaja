@@ -3,7 +3,21 @@
 **Standing rule (Chris, Nov 22):** whenever ChatGPT should do or know something, Claude adds it here in the same session. Chris pastes this
 page into ChatGPT. This page holds **only what matters now**. The full history up to Nov 29 is in
 [CHATGPT_HANDOFF_ARCHIVE.md](./CHATGPT_HANDOFF_ARCHIVE.md): don't work from it unless Chris points you there.
-Last updated: Dec 5, 2026 (you ran out partway through Part 2: fix what it broke first).
+Last updated: Dec 5, 2026 (evening: no build mode any more, Claude finished your removal; Part 3 is cancelled).
+
+## NO BUILD MODE (Chris, Dec 5, evening): Claude finished the removal you started
+Chris: "I DONT WANT BUILD MODE IN THE GAME. JUST BUILDING OF THE VEHICLE NOT BUILDING HOMES. JUST EXPANSION WITHIN THE MENU".
+You ran out partway through taking it out; Claude finished it (Chris: "do what needs to be done") and committed it with your edits.
+- Gone from the game: B, the build menu, the placing ghost, V to move furniture, X to take things down, the Building keys and the
+  Index's Building section. Vehicle building is unchanged. Everything already standing in a save stays (blueprints too, still built by hand).
+- What the build menu sold that the game needs is now **Upgrades (U) > Equipment** (`worlds/upgrades.js`, stages with `props`): tire
+  machine, battery charger, parts washer, MIG welder, tube bender, tool chest, one more tire shelf, one more supply shelf. Same names and
+  prices; buying sets each up at a fixed spot in the old shop (`placeStageProps`, `game/home.js`), locked until the junk is cleared
+  off the shop floor. Older saves: `ensureEquipmentStages` counts what they already have as bought and sets stored ones up at their spot.
+  A test (`worlds/upgrades.test.js`) keeps the spots clear of the drive to the lift, the doors, the side-bay walk-through, the supply
+  stands and each other.
+- **Part 3 (build mode placing) is cancelled.** Don't bring back B, the ghost or furniture moving. The old build code stays only for the
+  Build Lab (`buildlab/`) and for pieces already in saves.
 
 ## FIRST THING NEXT TIME (Chris, Dec 5): fix what Part 2 broke
 You ran out partway through **Part 2 (click and place parts on a vehicle)**. Chris: "it needs to fix what it broke next time around."
@@ -156,7 +170,7 @@ Three parts, **in this order, one commit each**, screenshots (or a short screen 
 - **Done when** Chris can put four wheels, a door, the hood and the engine on the Bug from wherever he stands, quickly, without
   walking to a special spot, and always knows why something won't go on.
 
-### Part 3: build mode (B) placing
+### Part 3: build mode (B) placing: CANCELLED (Chris, Dec 5: no build mode; see the top of this page)
 **Now:** the ghost sits a fixed 4.5 m in front of you (`worlds/Home.jsx` about line 709, `snapWorld` / `placeWhy` in `game/home.js`).
 **What to build:** the ghost goes where the crosshair meets the floor or ground (or the face of a piece it snaps to), within reach;
 pieces snap edge to edge to their neighbours with a visible snap; R turns it 90 degrees with a short smooth turn; the red reason text

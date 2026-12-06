@@ -3,8 +3,7 @@
 import { matsText } from './materials.js';
 import React from 'react';
 import { useGame, priceOf } from './store.js';
-import { BUILD_ITEMS, BUILD_CATS, RECIPES, TRAILER_UPGRADES } from './home.js';
-import { MATERIALS, piecePrice, PIECES } from '../worlds/structures.js';
+import { BUILD_ITEMS, RECIPES, TRAILER_UPGRADES } from './home.js';
 import { parts, wheelSets, rims, slots, SECTIONS, sectionOfSlot, bodyById, labelFor } from '../build.js';
 import { VEHICLE_TYPES } from './fleet.js';
 import { SUPPLIES, STORE_ITEMS, JOBS } from './jobs.js';
@@ -17,7 +16,6 @@ import { BIOMES } from '../worlds/county.js';
 import { Icon, Key } from './BuildMenu.jsx';
 
 const $ = n => `$${n.toLocaleString()}`;
-const ZONE = { garage: 'Inside the garage', yard: 'Outside, on your lot', any: 'Anywhere on your property' };
 const slotLabel = Object.fromEntries(slots.map(s => [s.id, s.label]));
 const fits = p => (p.bodies === '*' ? 'Every body' : Object.keys(p.bodies || {}).map(b => bodyById[b]?.label || b).join(', '));
 const needName = n => (n.tool ? TOOLS[n.tool]?.name : n.kind === 'supply' ? SUPPLIES[n.id]?.name : n.kind === 'stock' && n.id === 'battery' ? '12V car battery' : n.id);
@@ -28,13 +26,6 @@ export { CONTROLS };   // (the list lives in controls.js: the phone's Settings s
 
 /** every section: { id, label, view: 'grid'|'list', items: [{ id, name, icon?, price?, sub, tags, text, stats }] } */
 function sections() {
-  const build = BUILD_CATS.flatMap(c => BUILD_ITEMS.filter(b => b.cat === c)).map(b => ({
-    id: 'b:' + b.id, name: b.name.replace(/ \(.*\)/, ''), icon: { id: b.id }, price: b.price, sub: b.cat,
-    tags: [b.cat, b.struct ? 'Grid piece' : b.cut ? 'Wall cut' : ZONE[b.zone]], text: b.note || (b.struct ? PIECES[b.id]?.note : '') || '',
-    stats: [['Full name', b.name], ...(b.struct ? MATERIALS.map(m => [m.name, $(piecePrice(b.id, m.id))]) : []), ...(b.len ? [['Length', `${b.len} m`]] : [])],
-  }));
-  const mats = MATERIALS.map(m => ({ id: 'm:' + m.id, name: m.name, icon: { id: 'wall', mat: m.id }, sub: `×${m.mult} price`, tags: ['Building material'], text: '',
-    stats: [['Price multiplier', `×${m.mult}`], ...Object.keys(PIECES).map(k => [PIECES[k].name.replace(/ \(.*\)/, ''), $(piecePrice(k, m.id))])] }));
   const carParts = SECTIONS.flatMap(sec => parts.filter(p => sectionOfSlot(p.slot) === sec.id).map(p => ({
     id: 'p:' + p.id, name: p.label, price: priceOf('part', p.id), sub: `${sec.label} · ${slotLabel[p.slot] || p.slot}`, tags: [sec.label, slotLabel[p.slot] || p.slot],
     text: '', stats: [['Fits', fits(p)], ...Object.entries(p.labels || {}).map(([b, l]) => [`On the ${bodyById[b]?.label || b}`, l]),
@@ -58,7 +49,6 @@ function sections() {
   const upgrades = STAGES.map(s => { const t = TRACKS.find(x => x.id === s.track).name; return { id: 'u:' + s.id, name: s.name, price: s.price, sub: `${t} · ${hasStage(s.id) ? 'built' : 'not built'}`, tags: ['Upgrade (U)', t],
     text: s.note, stats: [['Track', t], ...(s.needs.length ? [['Needs first', s.needs.map(n => STAGES.find(x => x.id === n).name).join(', ')]] : [])] }; });
   return [
-    { id: 'build', label: 'Building', view: 'grid', items: build },
     { id: 'upgrades', label: 'Upgrades', view: 'list', items: upgrades },
     { id: 'bug', label: "The '71 Bug", view: 'list', items: bug },
     { id: 'parts', label: 'Car parts', view: 'list', items: carParts },
@@ -77,7 +67,7 @@ function sections() {
 export default function WikiPanel({ onClose }) {
   useGame();
   const all = React.useMemo(sections, []), total = all.reduce((n, s) => n + s.items.length, 0);
-  const [sec, setSec] = React.useState('build'), [q, setQ] = React.useState(''), [sel, setSel] = React.useState(() => all[0].items[0]?.id || null);
+  const [sec, setSec] = React.useState('upgrades'), [q, setQ] = React.useState(''), [sel, setSel] = React.useState(() => all[0].items[0]?.id || null);
   const query = q.trim().toLowerCase();
   const match = it => !query || [it.name, it.sub, it.text, ...it.tags, ...it.stats.flat()].some(t => String(t ?? '').toLowerCase().includes(query));
   const shownSecs = query ? all.filter(s => s.items.some(match)) : all.filter(s => s.id === sec);

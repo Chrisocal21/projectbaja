@@ -28,11 +28,10 @@ const seatAim = (eye, look, pose, y) => {   // two roomy boxes over each seat (f
 };
 const AIM_AP = { hoodPanel: 'hood', engineLid: 'lid', doorL: 'doorL', doorR: 'doorR', seatDriver: 'seatL', seatPassenger: 'seatR' };
 import { buildById } from './home.js';
-import { isPiece } from '../worlds/structures.js';
 import { binText } from './bins.js';
 import { isBin } from './binRules.js';
 import { haulPrompt } from './junkRules.js';
-import { junkWorld, isCleared, garageClean, onProperty, raceCarWorld, raceCarStage, SCRAP_HEAPS, heapTaken, bugAsleep, homeLocal, tirePileWorld } from './home.js';
+import { junkWorld, isCleared, onProperty, raceCarWorld, raceCarStage, SCRAP_HEAPS, heapTaken, bugAsleep, homeLocal, tirePileWorld } from './home.js';
 import { isScrapTire, JUNK_TIRE_PAY } from './yardTires.js';
 import { isTire } from '../placement/gameItems.js';
 import { jobById } from './jobs.js';
@@ -87,7 +86,6 @@ export const promptText = id => {
   if (id.startsWith('item:')) { const j = game.items.find(i => i.uid === +id.slice(5)), hint = j && salvageHint(j); if (hint) return toolInHand()?.kind === 'tool' && hint.startsWith('Hold') ? `${nameOfItem(j)}: ${hint}` : `Press E — Pick up ${nameOfItem(j)}  ·  ${hint}`; }
   if (id.startsWith('bin:')) return binText(+id.slice(4));
   if (id.startsWith('bp:')) return bpPrompt(+id.slice(3));
-  if (id.startsWith('furn:')) { const q = game.props.find(o => o.uid === +id.slice(5)); return q ? `Press V — Move the ${(buildById[q.id]?.name || 'furniture').replace(/ \(.*\)/, '').toLowerCase()}` : ''; }
   if (id === 'tirem') { const p = planAtMachine(); return p ? (p.ok ? `Hold left click — ${p.verb}` : p.why) : ''; }
   if (id.startsWith('heap:')) return 'Click — Pick through the scrap heap';
   if (id.startsWith('junk:')) { const j = junkWorld.find(x => x.id === id.slice(5)); return j ? haulPrompt(game.home, j) : ''; }
@@ -292,7 +290,7 @@ export default function Walker({ world, sun }) {
     const cl=foot && pose ? carLocal():null;
     game.nearCar=!!cl?.near; game.carZone=cl?.zone || null;
     game.inGarage=!!pose && inGarageZone(px,pz) && inGarageZone(pose.x,pose.z);
-    game.onProperty=foot && onProperty(px,pz); game.canBuild=game.onProperty && garageClean();
+    game.onProperty=foot && onProperty(px,pz);
     const vehicles=foot && !game.buildMode ? workVehicles():[];
     if (foot && !game.buildMode) {
       const {hand,furniture,vehicle}=PICK_REACH;
@@ -306,7 +304,6 @@ export default function Walker({ world, sun }) {
         else if (p.id==='computer') action='pc';
         else if (p.id==='pegboard') action='peg';
         else if (p.id==='tireChanger' && held() && planAtMachine()) action='tirem';
-        else if (!isPiece(p.id) && game.canBuild) action='furn:'+p.uid;
         model('prop:'+p.uid,action,p.x,p.z,furniture,true);
       }
       for (const c of containers) if (c.id!=='racecar' || raceCarStage()>=2) model('box:'+c.id,'box:'+c.id,c.x,c.z,furniture);

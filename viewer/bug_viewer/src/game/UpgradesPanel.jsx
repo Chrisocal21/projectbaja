@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { game, useGame } from './store.js';
 import { TRACKS, stagesOf, hasStage, stageWhy, buyStage, nextStage, effects } from './upgrades.js';
 
-/** U: Walt's place in four tracks, built in stages, one tab per track so it fits on one screen (no scrolling). The build menu (B) is decorations only; this is how the house itself grows. */
+/** U: Walt's place in five tracks, built in stages, one tab per track so it fits on one screen (no scrolling). There is no build mode: this is how the place grows and gets its equipment. */
 export default function UpgradesPanel({ onClose }) {
   useGame();
   const [tab, setTab] = useState(() => TRACKS.find(t => nextStage(t.id))?.id || TRACKS[0].id);
@@ -17,6 +17,6 @@ export default function UpgradesPanel({ onClose }) {
         <span><b>{own ? '✓ ' : s.id === next?.id ? '→ ' : ''}{s.name}</b><small>{s.note}{locked ? ` (${why})` : ''}</small></span>
         {own ? <small>built</small> : <button className="buy" disabled={locked} title={why} onClick={() => buyStage(s.id)}>{locked ? 'Locked' : poor ? `Need $${s.price}` : `$${s.price}`}</button>}
       </div>; })}
-    <p className="hint" style={{ margin: '8px 0 0' }}>Now: fitting at {Math.round(fx.holdScale * 100)}% of the usual time · orders in {fx.orderHours} hour{fx.orderHours === 1 ? '' : 's'} · pack holds {30 + fx.packBonus}. (B is for decorations and furniture.)</p>
+    <p className="hint" style={{ margin: '8px 0 0' }}>Now: fitting at {Math.round(fx.holdScale * 100)}% of the usual time · orders in {fx.orderHours} hour{fx.orderHours === 1 ? '' : 's'} · pack holds {30 + fx.packBonus}.</p>
   </div></div>;
 }

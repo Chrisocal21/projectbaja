@@ -10,7 +10,13 @@ export { TRACKS, STAGES, stageById, stagesOf };
 export const upgradeLevel = id => game.home?.upgrades?.[id] || 0;
 export const owned = () => ownedStages(game.home);
 export const hasStage = id => owned().has(id);
-export const stageWhy = id => whyNot(id, owned(), game.cash, creative());
+let extraWhy = () => '';
+/** a rule from outside the catalog (home.js: equipment waits for the junk to be cleared off the shop floor); returns '' or why not */
+export const setStageRule = f => { extraWhy = f; };
+let onBuilt = () => {};
+/** home.js hands in what a bought stage with `props` does (it imports this file, so this file can't import it) */
+export const setStageBuilt = f => { onBuilt = f; };
+export const stageWhy = id => whyNot(id, owned(), game.cash, creative()) || (stageById[id] ? extraWhy(stageById[id]) : '');
 export const nextStage = track => nextStageIn(track, owned());
 /** what the owned stages do right now: { orderHours, holdScale, packBonus } */
 export const effects = () => effectsOf(owned());
@@ -27,7 +33,8 @@ export function buyStage(id) {
   if (id === 'office1') home.openings = [...new Set([...(home.openings || []), ...WING.openings])];   // the doorway widens to 4 m
   game.home = home;
   if (id === 'annex' || id === 'office1' || id === 'office2' || id === 'office3' || /^garage[123]$/.test(id)) game.propsV = (game.propsV || 0) + 1;   // the annex changes wall collision (propObstacles' cache, and DriveWorld's obstacle-cache key, both key off propsV)
-  if (/^garage[123]$/.test(id)) import('./home.js').then(m => m.ensureWallItemsOnWalls());   // the old back wall opens: its pegboard moves to the bench wall
+  if (/^garage[123]$/.test(id)) import('./home.js').then(m => m.ensureWallItemsOnWalls());
+  if (s.props) onBuilt(s);   // Equipment: home.js sets the pieces up at their spots   // the old back wall opens: its pegboard moves to the bench wall
   save(); say(`Upgrade: ${s.name}${free ? ' (creative: free)' : ` (−$${s.price})`}`);
   return true;
 }

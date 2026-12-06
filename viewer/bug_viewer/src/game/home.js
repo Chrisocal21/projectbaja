@@ -1,4 +1,5 @@
-// Grandpa's place: the run-down garage you inherit, the mess you clear out of it, and the build mode for your own property
+// Grandpa's place: the run-down garage you inherit, the mess you clear out of it, and what stands on your property (no build mode since Dec 5:
+// the old build code stays for the Build Lab and for pieces already standing in saves; equipment comes from Upgrades > Equipment)
 // (yard + garage upgrades, fences, decor). Pure data + state changes; the 3D lives in worlds/Home.jsx.
 import { game, save, say, addCash } from './store.js';
 import { creative } from './settings.js';
@@ -10,8 +11,8 @@ import { engineStartCheck, pieceClue } from './engineRules.js';
 import { OFFICE, inOffice, wingFree, annexWallCircles, wingWallCircles, officeLevelOf, WING, WING_UP } from '../worlds/office.js';
 import { LANE, STALL, lotZ1 } from '../worlds/lot.js';
 import { garageLevelOf, nearestBay, inExtension, levelOpenings, extensionWallCircles, extension } from '../worlds/garageLevels.js';
-import { ownedStages } from '../worlds/upgrades.js';
-import { upgradeLevel, stageWhy } from './upgrades.js';
+import { ownedStages, STAGES } from '../worlds/upgrades.js';
+import { upgradeLevel, stageWhy, setStageRule, setStageBuilt } from './upgrades.js';
 import { MORNING_HOUR } from './clock.js';
 import { passFarmTime } from './farmDate.js';
 import { allocUid } from './saveFormat.js';
@@ -43,6 +44,7 @@ export const JUNK = [
 export const junkWorld = JUNK.map(j => { const [x, z] = toWorld(G, j.lx, j.lz); return { ...j, x, z }; });
 export const isCleared = id => game.home.cleared.includes(id);
 export const garageClean = () => JUNK.filter(j => j.inside).every(j => isCleared(j.id));
+setStageRule(st => (st.props && !garageClean() ? 'Clear the junk out of the garage first.' : ''));   // the equipment's spots are under Walt's junk (as the old build menu waited for it)
 export function clearJunk(id) {
   const j = JUNK.find(x => x.id === id); if (!j || isCleared(id)) return;
   game.home = { ...game.home, cleared: [...game.home.cleared, id] };
@@ -50,7 +52,7 @@ export function clearJunk(id) {
   if (j.scrap) addScrap(j.scrap, true);
   if (j.bolts) game.mats = addMats(game.mats, { bolts: j.bolts });
   const left = JUNK.filter(x => !isCleared(x.id)).length;
-  const tail = !left ? ' The place is finally clean.' : j.inside && garageClean() ? ' Garage floor is clear — press B to start fixing the place up.' : ` ${left} piles left.`;
+  const tail = !left ? ' The place is finally clean.' : j.inside && garageClean() ? ' Garage floor is clear — the Upgrades (U) can fix the place up now.' : ` ${left} piles left.`;
   const kept = matsText({ scrap: j.scrap, bolts: j.bolts });
   say(`Hauled out ${j.label}${j.cash ? ` (+$${j.cash})` : ''}${kept ? ` — kept ${kept}` : ''}.${tail}`);
   save();
@@ -293,6 +295,39 @@ export const STARTER_FIXTURES = [...STARTER_FIXTURES_V1, ...STARTER_FIXTURES_V2,
  *  and an empty engine stand where Walt's spare engine stood (her engine goes on it to get the plugs in) */
 const STARTER_LEAN_V1 = [['shelfTires', -6.5, 0, Math.PI / 2], ['shelfSupplies', 6.5, -3.0, -Math.PI / 2]];
 const STARTER_LEAN_V2 = [['compressor', 0.3, -5.4, 0], ['engineStand', -4.3, 0.9, Math.PI / 2]];
+// ---------------- equipment stages (Upgrades > Equipment; worlds/upgrades.js `props`) ----------------
+const SPOT_NEAR = 0.6;   // a prop of the right kind this close to a stage's spot fills it
+const spotsOf = st => st.props.map(([id, lx, lz, ry]) => { const [x, z] = toWorld(G, lx, lz); return { id, x, z, ry: G.rot + ry }; });
+const fills = (q, sp) => q.id === sp.id && !q.bp && Math.hypot(q.x - sp.x, q.z - sp.z) < SPOT_NEAR;
+/** set a bought equipment stage's pieces up at their spots (a spot that already has one is left as it is) */
+setStageBuilt(st => placeStageProps(st));
+export function placeStageProps(st) {
+  const add = spotsOf(st).filter(sp => !game.props.some(q => fills(q, sp))).map(sp => ({ uid: allocUid(game.nextUid, 'props', game.props, storedProps()), ...sp }));
+  if (!add.length) return 0;
+  game.props = [...game.props, ...add]; game.propsV = (game.propsV || 0) + 1; save(); return add.length;
+}
+/** how many of a kind a save started with (Walt's shelves are counted per spot instead, see ensureEquipmentStages) */
+const starterCount = id => [...(game.home.lean ? [...STARTER_LEAN_V1, ...STARTER_LEAN_V2] : [...STARTER_FIXTURES_V1, ...STARTER_FIXTURES_V2]), ...STARTER_FIXTURES_V3].filter(f => f[0] === id).length;
+/** saves from before Dec 5 bought equipment in the build menu (gone): a stage counts as bought when its spots are already filled, or when the
+ *  save has as many extra of that kind as the stage sets up; one of those sitting in storage (which only the build menu could empty) is set up
+ *  at the stage's spot. Never charges, never takes anything away. */
+export function ensureEquipmentStages() {
+  const owned = ownedStages(game.home), got = [];
+  for (const st of STAGES) {
+    if (!st.props || owned.has(st.id)) continue;
+    const spots = spotsOf(st), all = [...game.props, ...storedProps()];
+    const enough = [...new Set(spots.map(sp => sp.id))].every(id => all.filter(q => q.id === id && !q.bp).length - starterCount(id) >= spots.filter(sp => sp.id === id).length);
+    if (!spots.every(sp => game.props.some(q => fills(q, sp))) && !enough) continue;
+    got.push(st.id);
+    for (const sp of spots) {
+      if (game.props.some(q => fills(q, sp)) || game.props.filter(q => q.id === sp.id && !q.bp).length - starterCount(sp.id) >= spots.filter(o => o.id === sp.id).length) continue;
+      const box = storedProps().find(q => q.id === sp.id); if (!box) continue;
+      const r = unstoreMove(game.props, storedProps(), box.uid, sp.x, sp.z, sp.ry, () => allocUid(game.nextUid, 'props', game.props, storedProps()));
+      if (r) { game.props = r.props; game.home = { ...game.home, stored: r.stored }; game.propsV = (game.propsV || 0) + 1; }
+    }
+  }
+  if (got.length) { game.home = { ...game.home, stages: [...new Set([...(game.home.stages || []), ...got])] }; save(); }
+}
 /** the pile of bald tires and the decorative tire stack are gone: four real worn tires lie where they were (once per save; skipped if the old pile was already hauled off) */
 export function ensureShopTires() {
   if ((game.home.tiresV || 0) >= 1) return;
@@ -527,14 +562,14 @@ export function crankBug() {
 // ---------------- fabrication at the workbench ----------------
 /** is this build item placed inside the garage? */
 export const hasInGarage = id => game.props.some(p => { const l = homeLocal(p.x, p.z); return p.id === id && !p.bp && insideGarage(l.lx, l.lz); });   // (a blueprint is not there yet)
-// prop: true = it makes a piece of shop furniture, which goes into Stored (build mode, B, places it). Amounts are PROPOSALs.
+// Amounts are PROPOSALs.
 // The racks and shelves moved off the bench (Phase 1): they are blueprints now, built by hand where they stand (game/blueprints.js).
 export const RECIPES = [
   { id: 'shockHoops', name: 'Shock hoops (front + rear)', mats: { steel: 5 }, tools: ['welder', 'bender'], note: 'Tube hoops that carry long-travel shocks and clear big tires. Weld them into the Bug with the welder.' },
 ];
 export function fabricate(id, giveToPlayer, canCarry) {
   const r = RECIPES.find(x => x.id === id); if (!r) return;
-  const miss = r.tools.filter(t => !hasInGarage(t)); if (miss.length) return say(`You need a ${miss.map(t => buildById[t].name.toLowerCase()).join(' and a ')} in the garage (build mode, B).`);
+  const miss = r.tools.filter(t => !hasInGarage(t)); if (miss.length) return say(`You need a ${miss.map(t => buildById[t].name.toLowerCase()).join(' and a ')} in the garage (Upgrades, U: Equipment).`);
   const short = shortOf(game.mats, r.mats); if (matsText(short)) return say(`Still short ${matsText(short)}.${short.steel ? ' Cut scrap into steel with the angle grinder at the workbench, or order it on the phone.' : ''}`);
   if (!canCarry('fab', id)) return say('Hands full — put that down first.');
   game.mats = addMats(game.mats, r.mats, -1);
