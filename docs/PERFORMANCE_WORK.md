@@ -245,3 +245,18 @@ the frame's last render, often a 2-draw extra pass). Budgets (PROPOSAL) are the 
   3.9 -> 2.1 ms a frame; fps garage 45.3 -> 47.3, paddock 39.7 -> 42.1, desert 55.4 -> 57.4 (an earlier run 52.0 -> 57.4).
   Screenshots on / off: garage and paddock differ only in the FPS text, the desert only in swaying grass; every draw count the same.
   `window.__skipHidden.on = false` walks hidden branches again.
+- Walt's place from far off (done Dec 5; the HLOD proposal above): `worlds/farStandIn.js`, run for Walt's from `County.jsx`. Past 200 m
+  (back within 200, merged again past 225; both PROPOSAL) the ~750 meshes within 120 m of the garage are drawn as ~80 merged meshes:
+  parts that look the same apart from colour, roughness and metalness go together, those three carried on the vertices (one plain
+  material per group, a two-line shader change); worn parts only with exact twins. Parts too small for the size cull to draw from
+  200 m are just hidden; the rest go in size bands (to 700 m, 1,800 m, any), each merged mesh drawn out to where its biggest part would
+  be, the way `sizeCull.js` judges them. The real meshes stay on layer 31 (the car trick); lights, groups and `visible` are untouched
+  (taking lights out rebuilds every shader). Moving parts (seen between two looks a second apart) and glowing ones stay as they are; a
+  few parts are re-checked each frame and any change puts the real ones back; new things are taken in at the next look round (20 s).
+  The merged meshes wait on the hidden layer until their shaders are built (shaderWarmup), so the swap has no hitch (crossing the line
+  in and out: the same long tasks with it on or off, all from the teleport). Built game, alternating: Walt's draws from the farm valley
+  373 -> 188 and 34-37 -> 38-42 fps (two runs); paddock draws 171 -> 130, fps within the noise to +1.4; El Centro (Walt's out of view)
+  the same. Picture at 290 m on / off: Walt's place the same (differences only in far terrain still streaming).
+  `window.__farStandIn.on = false` switches it off. Upper bound for comparison (Walt's meshes simply not drawn): +6 at the farm valley,
+  +4 at the paddock. Left in the home group from far off: ~100 draws of other places (Al's lot, the gas station, the warehouse, El
+  Centro's shops, 800-1,600 m from Walt's), which could take the same stand-in next.

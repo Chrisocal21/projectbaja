@@ -63,6 +63,7 @@ import GlbKit, { holdClipsAtEnd } from './GlbKit.jsx';
 import WaltsYard from './WaltsYard.jsx';
 import { sizeCullScene } from './sizeCull.js';
 import { skipHiddenScene } from './skipHidden.js';
+import FarStandIn from './FarStandIn.jsx';
 import ChunkedInstances from './ChunkedInstances.jsx';
 
 // ---------------- terrain: 20 x 20 tiles; every tile has a coarse mesh, tiles near you get a fine one ----------------
@@ -1192,6 +1193,7 @@ const GRibbon = props => <FarGate path={props.path}><Ribbon {...props} /></FarGa
 
 export default function CountyScene() {
   const { camera, scene } = useThree();
+  const homeRef = useRef();
   useEffect(() => (REAL ? sizeCullScene(scene) : undefined), [scene]);   // streaming S1: small things far off are not drawn (worlds/sizeCull.js)
   useEffect(() => (REAL ? skipHiddenScene(scene) : undefined), [scene]);   // the per-frame matrix walk stops at hidden branches (worlds/skipHidden.js)
   // Continuous paved ribbons own crossings. Trimming them for inferred junctions
@@ -1268,12 +1270,13 @@ export default function CountyScene() {
     {REAL && <StompSigns />}
     <Paddock />
     </group>
-    <group userData={{ budget: 'home' }}>
+    <group ref={homeRef} userData={{ budget: 'home' }}>
     {REAL && <WaltsYard />}
     <Sites />
     <Home />
     <ShopWorkEffects />
     </group>
+    {REAL && <FarStandIn root={homeRef} center={[SITES.garage.x, SITES.garage.z]} placeR={120} near={200} />}{/* Walt's place far off: merged (worlds/farStandIn.js); 120 m and 200 m are PROPOSAL */}
     <group userData={{ budget: 'wildlife' }}>
     <BoundaryWall />
     {REAL && <Birds />}

@@ -29,7 +29,7 @@ export function lookKey(m) {
   return k + '|' + (m.userData.weathered || '') + '|' + (m.userData.wearRoot || '') + '|' + m.customProgramCacheKey();
 }
 
-function geoKey(g) {
+export function geoKey(g) {
   if (g.morphAttributes && Object.keys(g.morphAttributes).length) return null;
   if (g.drawRange.start !== 0 || g.drawRange.count !== Infinity || !g.attributes.position) return null;
   let k = g.index ? 'i' : 'n';
@@ -49,14 +49,14 @@ export function canBake(o) {
 }
 
 // the mesh's place in root's space from the local matrices alone (exact, the same every frame for a part that doesn't move)
-function relTo(o, root, out) {
+export function relTo(o, root, out) {
   out.copy(o.matrix);
   for (let q = o.parent; q && q !== root; q = q.parent) out.premultiply(q.matrix);
   return out;
 }
-const near = (a, b) => { for (let i = 0; i < 16; i++) if (Math.abs(a[i] - b[i]) > 1e-6) return false; return true; };
+export const near = (a, b) => { for (let i = 0; i < 16; i++) if (Math.abs(a[i] - b[i]) > 1e-6) return false; return true; };
 
-function flipWinding(g) {
+export function flipWinding(g) {
   if (g.index) { const ix = g.index.array; for (let i = 0; i < ix.length; i += 3) { const t = ix[i + 1]; ix[i + 1] = ix[i + 2]; ix[i + 2] = t; } return; }
   for (const a of Object.values(g.attributes)) {
     const s = a.itemSize, arr = a.array;

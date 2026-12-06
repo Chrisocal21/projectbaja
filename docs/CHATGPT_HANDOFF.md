@@ -72,8 +72,9 @@ Delivered lines, commit by name, push. Report. **STOP: wait for Chris** for anyt
   WITHIN THE MENU". Claude finished the removal you started (committed with your edits, `289d692`). Gone: B, the build menu, the ghost,
   moving furniture (V), taking down (X). Shop equipment (tire machine, welder, bender, charger, washer, tool chest, shelves) is now
   bought in **Upgrades (U) > Equipment** and set up at fixed spots. **Part 3 is cancelled:** never bring build mode back.
-- **Claude is about to work on Walt's place** (`worlds/Home.jsx`: a merged stand-in for the whole place when you're far away). Don't
-  edit `worlds/Home.jsx` until this page says Claude is done with it.
+- **Walt's place far off (Claude, done Dec 5):** past 200 m from the garage, Walt's meshes are drawn merged (`worlds/farStandIn.js`);
+  the real ones stay in place on layer 31. You don't need to do anything for it, and `worlds/Home.jsx` is free again. If something at
+  Walt's must stay live from far off (it animates by a shader, or another script reads it), set `userData.keepLive = true` on it.
 
 ## Rules (all steps)
 - **No invented lore** (`docs/CANON.md` is locked); a made-up name is a PROPOSAL for Chris. No real brands, makes, teams or tracks.
@@ -86,7 +87,7 @@ Delivered lines, commit by name, push. Report. **STOP: wait for Chris** for anyt
 - **Physics, all of it:** `rigid.js`, `suspension.js`, `drivetrain.js`, `vehiclePhysics.js`, `handling*.js`, `bogDown.js`, `wear.js`,
   `wheelGround.js`, `wheelSpin.js`, `DriveWorld.jsx`, `game/gamepad.js`, `vehicle/`.
 - **Frame rate:** `worlds/sizeCull.js`, `worlds/skipHidden.js`, `game/carBake.js`, `game/shaderWarmup.js`, `game/obstacleGrid.js`,
-  `worlds/ChunkedInstances.jsx`, the terrain streaming in `worlds/County.jsx`; `worlds/Home.jsx` while Claude is on it (above).
+  `worlds/ChunkedInstances.jsx`, the terrain streaming in `worlds/County.jsx`, `worlds/farStandIn.js` / `FarStandIn.jsx`.
 - **The world:** the Proving Grounds and map pieces (`worlds/rallycross.js`, `mx.js`, `stomp.js`, `stadium.js`, `hillclimb.js`,
   `paddock.js`, `raceTiming.js`, `rallyStage.js`, `playSpots.js`, `game/raceHud.js`), the sky (`skyLook.js`, `DayNightSky.jsx`), model
   placement (`worlds/kit.js`, `GlbKit.jsx`), Walt's yard, birds, rail and train, roads and land (`highways.js`, `roadNetwork.js`,

@@ -44,10 +44,13 @@ export function setGlowFar(on) { cam.glowFar = !!on; }
 /** is a sphere of radius r, d2 = squared distance from the camera, smaller than minPx on screen? k = (screen height / 2) / tan(fov / 2) */
 export const tooSmall = (r, d2, k, minPx = MIN_PX) => r * k < minPx * Math.sqrt(d2);
 
+/** the size cull's pixels per (radius / distance) for the camera it last saw (0: off); worlds/farStandIn.js sorts parts by it */
+export const cullK = () => (cam.on ? cam.k : 0);
+
 /** the distance past which a radius-r thing is not drawn */
 export const farLimit = (r, k, minPx = MIN_PX) => r * k / minPx;
 
-const glows = m => !!m && (Array.isArray(m) ? m.some(glows) : m.emissiveIntensity > 0 && (m.emissive?.r > 0 || m.emissive?.g > 0 || m.emissive?.b > 0));
+export const glows = m => !!m && (Array.isArray(m) ? m.some(glows) : m.emissiveIntensity > 0 && (m.emissive?.r > 0 || m.emissive?.g > 0 || m.emissive?.b > 0));
 
 let installed = false;
 export function installSizeCull() {
