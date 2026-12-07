@@ -12,13 +12,15 @@ test('the consist: locomotives at both ends, cars end to end', () => {
   assert.ok(LEN > 200 && LEN < 300, String(LEN));
 });
 
-test('it waits, runs to the far end without passing it, waits, and comes back to the yard', () => {
-  const e = ends(LINE, LEN), seen = run(newTrain(LINE, LEN, 5), 1400);
-  const phases = [...new Set(seen.map(s => s.phase))];
-  assert.deepEqual(phases.slice(0, 4), ['yard', 'north', 'far', 'south']);
-  assert.ok(seen.some(s => s.phase === 'yard' && seen.indexOf(s) > 100));
-  for (const s of seen) { assert.ok(s.s >= e.yard - 1e-6 && s.s <= e.far + 1e-6); assert.ok(s.v <= RUN.vmax + 1e-9 && s.v >= 0); }
+test('it waits, runs to the far end, comes back through the yard to Calexico, and back up to the yard, never past a stop', () => {
+  const e = ends(LINE, LEN), seen = run(newTrain(LINE, LEN, 5), 900);
+  const phases = seen.map(s => s.phase).filter((p, i, a) => p !== a[i - 1]);
+  assert.deepEqual(phases.slice(0, 7), ['yard', 'north', 'far', 'south', 'end', 'back', 'yard']);
+  assert.ok(e.south < e.yard && e.yard < e.far);
+  for (const s of seen) { assert.ok(s.s >= e.south - 1e-6 && s.s <= e.far + 1e-6); assert.ok(s.v <= RUN.vmax + 1e-9 && s.v >= 0); }
+  for (const [ph, at] of [['far', e.far], ['end', e.south], ['yard', e.yard]]) assert.ok(seen.filter(s => s.phase === ph).every(s => Math.abs(s.s - at) < 1e-6 && s.v === 0), ph);
   assert.ok(Math.max(...seen.map(s => s.v)) > RUN.vmax - 0.01);   // it gets up to speed on the long run
+  const atEnd = seen.filter(s => s.phase === 'end').length * 0.05; assert.ok(atEnd < 25, String(atEnd));   // only a moment at Calexico
 });
 
 test('it speeds up and slows down gently (no jumps in speed)', () => {
@@ -45,4 +47,5 @@ test('crossing gates come down ahead of the train and go up behind it', () => {
 test('the headlight is on the diesel that leads, or will lead next while standing', () => {
   assert.equal(lampEnd({ phase: 'yard' }), 'head'); assert.equal(lampEnd({ phase: 'north' }), 'head');
   assert.equal(lampEnd({ phase: 'far' }), 'tail'); assert.equal(lampEnd({ phase: 'south' }), 'tail');
+  assert.equal(lampEnd({ phase: 'end' }), 'head'); assert.equal(lampEnd({ phase: 'back' }), 'head');
 });

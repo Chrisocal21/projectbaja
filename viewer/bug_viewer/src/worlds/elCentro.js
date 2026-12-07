@@ -5,6 +5,8 @@
 // buildings, so this is a small town at game scale. Its centre is the real one (game/realPlaces.js: x -49, z 699), just north of
 // I-8, with CA-86 running north-south through it. PROPOSAL: the layout, sizes, colours and the generic shop words (no business names).
 
+import { railPath, lineIndex, CLEAR, BALLAST } from './railLine.js';
+
 export const STREET_HALF = 4.4;   // the town streets are 'secondary' roads (worlds/highways.js HW_STYLE: paved half-width 4.4 m)
 export const WALK = 3;            // sidewalk
 /** Main Street is wider (a 'major' road, paved half-width 7.2 m): a parking lane along each curb and a full lane each way beside it, so
@@ -19,6 +21,27 @@ const COLS = [-232, -152, 18, 98];// north-south streets (x); CA-86 runs between
 export const TOWN_BOX = { x0: COLS[0] - 22, x1: 172, z0: ROWS[0] - 42, z1: MAIN_Z + 44 };   // x1: the school and its fields, east of the last side street, short of CA-111
 /** the water tower: on the farmland south-east of town, by I-8 (real: on farmland in the south-east quadrant, seen from I-8) */
 export const WATER_TOWER = { x: 128, z: 742, h: 30, r: 5.2 };
+
+// The rail line (worlds/railLine.js) runs through town east of CA-86 (Dec 6): the houses, shops, parking lots, trees and parked cars
+// it would cut through are left out, and the sidewalks stop either side of it. Within CLEAR of the track: buildings and trees; the bed
+// itself (BED m): yards, parking lots and sidewalks.
+const BED = BALLAST.foot / 2 + 1;
+let railIx = null;
+/** is (x, z) within r m of the rail line's centre? */
+export const nearRail = (x, z, r) => !!(railIx ??= lineIndex([railPath().filter(p => inTown(p.x, p.z, 60))])).near(x, z, r);
+/** does any part of the rectangle (centre x, z, size w across by d deep, turned ry) come within r m of the track? */
+const rectNearRail = (x, z, w, d, ry, r) => {
+  const c = Math.cos(ry), s = Math.sin(ry), nu = Math.max(1, Math.ceil(w / 3)), nv = Math.max(1, Math.ceil(d / 3));
+  for (let i = 0; i <= nu; i++) for (let j = 0; j <= nv; j++) { const u = -w / 2 + w * i / nu, v = -d / 2 + d * j / nv; if (nearRail(x + u * c + v * s, z - u * s + v * c, r)) return true; }
+  return false;
+};
+/** is a lot (store, parking lot or house with its yard and carport) clear of the track? */
+const lotClear = l => {
+  if (l.kind === 'lot') return !rectNearRail(l.x, l.z, l.w, l.d, l.ry, BED);
+  if (l.kind !== 'house') return !rectNearRail(l.x, l.z, l.w, l.d, l.ry, CLEAR);
+  const t = l.lot, [px, pz] = carportAt(l);
+  return !rectNearRail(l.x, l.z, l.w, l.d, l.ry, CLEAR) && !rectNearRail(px, pz, 3.6, l.d, 0, CLEAR) && !rectNearRail(t.x, t.front + t.side * t.depth / 2, t.w, t.depth, 0, BED);
+};
 
 export const inTown = (x, z, pad = 0) => x > TOWN_BOX.x0 - pad && x < TOWN_BOX.x1 + pad && z > TOWN_BOX.z0 - pad && z < TOWN_BOX.z1 + pad;
 
@@ -123,7 +146,11 @@ export function townWalks(spine = -72) {
     const x0 = x + side * inner, x1 = x + side * outer;
     for (const [a, b] of cuts(ROWS.slice(1, -1).map(z => [z - outer, z + outer]), ROWS[0] + outer, MAIN_Z - mainOut)) out.push({ x0: Math.min(x0, x1), x1: Math.max(x0, x1), z0: a, z1: b, curb: side < 0 ? 'x1' : 'x0' });
   }
-  return out;
+  return out.flatMap(w => {   // a gap where the rail line crosses (the strips run along x when the curb is z0 / z1)
+    const alongX = w.curb[0] === 'z', a = alongX ? w.x0 : w.z0, b = alongX ? w.x1 : w.z1, mid = alongX ? (w.z0 + w.z1) / 2 : (w.x0 + w.x1) / 2, gaps = [];
+    for (let t = a; t <= b; t += 0.5) if (nearRail(alongX ? t : mid, alongX ? mid : t, BED)) { const g = gaps.at(-1); if (g && t - g[1] < 0.6) g[1] = t; else gaps.push([t, t]); }
+    return cuts(gaps.map(([p, q]) => [p - 0.5, q + 0.5]), a, b).map(([p, q]) => (alongX ? { ...w, x0: p, x1: q } : { ...w, z0: p, z1: q }));
+  });
 }
 
 /** a lot-local point (u across the street front, v back from it) to world, for a lot with yaw ry */
@@ -280,7 +307,7 @@ export function schoolColliders() {
 let cached = null;
 export function townPlan(spine = -72) {
   if (cached?.spine === spine) return cached;
-  const lots = townLots(spine);
-  const cars = townCars(lots, spine);
-  return (cached = { spine, lots, trees: townTrees(lots), cars, streets: townStreets(), walks: townWalks(spine), ground: makeTownGround(lots), colliders: [...townColliders(lots), ...carColliders(cars), ...schoolColliders()] });
+  const lots = townLots(spine).filter(lotClear);
+  const cars = townCars(lots, spine).filter(c => !nearRail(c.x, c.z, 12));   // none parked by a crossing
+  return (cached = { spine, lots, trees: townTrees(lots).filter(t => !nearRail(t.x, t.z, CLEAR)), cars, streets: townStreets(), walks: townWalks(spine), ground: makeTownGround(lots), colliders: [...townColliders(lots), ...carColliders(cars), ...schoolColliders()] });
 }

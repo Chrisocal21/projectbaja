@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { townPlan, townLots, townStreets, TOWN_BOX, WATER_TOWER, STREET_HALF, MAIN_HALF, WALK, MAIN_Z, inTown, lotToWorld, CAR_MODELS, carportAt, SCHOOL, schoolPlan, schoolGround, schoolLines } from './elCentro.js';
+import { townPlan, townLots, townStreets, TOWN_BOX, WATER_TOWER, STREET_HALF, MAIN_HALF, WALK, MAIN_Z, inTown, lotToWorld, CAR_MODELS, carportAt, SCHOOL, schoolPlan, schoolGround, schoolLines, nearRail } from './elCentro.js';
 
 const SPINE = -70.7;
 const P = townPlan(SPINE);
@@ -145,4 +145,14 @@ test('the school and its fields: east of the last side street, short of CA-111 a
   for (const [x, z] of S.lights) assert.ok(P.colliders.some(c => Math.hypot(c[0] - x, c[1] - z) < 0.01));
   const B = S.building, bx0 = B.x - B.d / 2, bx1 = B.x + B.d / 2, bz0 = B.z - B.w / 2, bz1 = B.z + B.w / 2;
   for (const c of P.cars.filter(c => c.x > SCHOOL.x0 - 1)) { const A = aabb(carBox(c)); assert.ok(!(A.x1 > bx0 && A.x0 < bx1 && A.z1 > bz0 && A.z0 < bz1), 'car in the school'); assert.ok(Math.hypot(c.x - S.flag.x, c.z - S.flag.z) > 2.5, 'car on the flagpole'); }
+});
+
+test('the rail line through town: no building, tree or parked car on its right of way, and the sidewalks stop short of the bed', () => {
+  const P = townPlan(-72);
+  for (const l of P.lots) if (l.kind !== 'lot') for (const [u, v] of [[-1, -1], [1, -1], [1, 1], [-1, 1], [0, 0]]) { const [x, z] = lotToWorld(l, u * l.w / 2, v * l.d / 2); assert.ok(!nearRail(x, z, 8.9), `${l.kind} ${l.x.toFixed(0)},${l.z.toFixed(0)}`); }
+  for (const t of P.trees) assert.ok(!nearRail(t.x, t.z, 8.9));
+  for (const c of P.cars) assert.ok(!nearRail(c.x, c.z, 11.9));
+  for (const w of P.walks) for (const [x, z] of [[w.x0, w.z0], [w.x1, w.z1], [(w.x0 + w.x1) / 2, (w.z0 + w.z1) / 2]]) assert.ok(!nearRail(x, z, 4), `walk ${x.toFixed(0)},${z.toFixed(0)}`);
+  assert.ok(P.lots.length > 70, String(P.lots.length));   // only the few in its way are gone
+  assert.ok(nearRail(-21, MAIN_Z, 1));                     // it does cross Main Street
 });

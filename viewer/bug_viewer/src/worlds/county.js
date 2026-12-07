@@ -594,9 +594,40 @@ export function railBed(x, z) {
   const b = RAIL?.box; if (!b || x < b.x0 || x > b.x1 || z < b.z0 || z > b.z1) return 0;
   const n = RAIL.index.near(x, z, BALLAST.foot / 2); if (!n) return 0;
   let k = 1;
-  if (n.line === 0) { const s = RAIL.main[n.i].s + n.t * RAIL_STEP; for (const c of railCrossings()) k = Math.min(k, Math.max(0, Math.min(1, (Math.abs(s - c.s) - c.half / Math.sin(c.angle * Math.PI / 180) - 2) / 12))); }
+  if (n.line === 0) {
+    const s = RAIL.main[n.i].s + n.t * RAIL_STEP;
+    if (railBridges().some(b => s > b.s0 && s < b.s1)) return 0;   // over a creek the track is on its bridge: no bed, the water runs under
+    for (const c of railCrossings()) k = Math.min(k, Math.max(0, Math.min(1, (Math.abs(s - c.s) - c.half / Math.sin(c.angle * Math.PI / 180) - 2) / 12)));
+  }
   return ballastAt(n.d) * k;
 }
+let railBr = null;
+/** where the main line crosses a creek (Dec 6: the line to Calexico crosses one) it runs level on a short bridge from bank to bank, the
+ *  top of its bed carried across: [{ s0, s1, y0, y1 }] (y: the top of the bed at each end). Worked out once the creeks are in. */
+export const railBridges = () => !RAIL || !FIELD ? [] : railBr ??= (() => {
+  const L = RAIL.main, bare = p => accessAt(p.x, p.z, terrainBeforeDrive(p.x, p.z)), out = [];
+  const wet = L.map(p => FIELD.waterDepthAt(p.x, p.z, groundOnly(p.x, p.z)) > 0);
+  for (let i = 0; i < L.length; i++) {
+    if (!wet[i]) continue;
+    let j = i; while (j + 1 < L.length && (wet[j + 1] || wet.slice(j + 2, j + 5).some(Boolean))) j++;
+    let a = Math.max(0, i - 2), b = Math.min(L.length - 1, j + 2);   // each end on the highest ground within 24 m of the water: the top of the bank
+    for (let q = a; q >= Math.max(0, i - 6); q--) if (bare(L[q]) > bare(L[a])) a = q;
+    for (let q = b; q <= Math.min(L.length - 1, j + 6); q++) if (bare(L[q]) > bare(L[b])) b = q;
+    out.push({ s0: L[a].s, s1: L[b].s, y0: bare(L[a]) + BALLAST.h, y1: bare(L[b]) + BALLAST.h });
+    i = b;
+  }
+  return out;
+})();
+/** the top of the bed on a bridge at (x, z), or null off the bridges */
+export function railDeck(x, z) {
+  const B = railBridges(); if (!B.length) return null;
+  const n = RAIL.index.near(x, z, BALLAST.foot / 2 + 1); if (!n || n.line !== 0) return null;
+  const s = RAIL.main[n.i].s + n.t * (RAIL.main[n.i + 1].s - RAIL.main[n.i].s);
+  for (const b of B) if (s >= b.s0 && s <= b.s1) return b.y0 + (b.y1 - b.y0) * (s - b.s0) / (b.s1 - b.s0);
+  return null;
+}
+/** the top of the track's bed at (x, z): on a bridge its deck, else the ground (which carries the bed) */
+export const railTop = (x, z) => railDeck(x, z) ?? height(x, z);
 export const height = (x,z) => accessAt(x,z,terrainBeforeDrive(x,z)) + (RAIL ? railBed(x, z) : 0);
 export const offroadFeatureCount = FIELD ? FIELD.count : 0;
 /** metres of creek / river water over the ground at (x, z), 0 = dry */

@@ -1,10 +1,10 @@
 // World plan F2 (PROPOSAL): the rail line of worlds/railLine.js drawn: the stone bed, the ties, the rails, rubber crossing panels where
 // a road crosses, crossbucks (and on a highway, signal masts with their gates up), a buffer stop at each end, and freight cars standing
-// on the yard sidings north of El Centro. Built once (the whole line is only a few thousand pieces). ?realmap only. Code shapes.
+// on the yard sidings north of El Centro, and a short girder bridge where the line crosses a creek. Built once (the whole line is only a few thousand pieces). ?realmap only. Code shapes.
 import React, { useEffect, useMemo } from 'react';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { RAIL, railCrossings, railBed, height } from './county.js';
+import { RAIL, railCrossings, railBed, railBridges, railDeck, railTop, height } from './county.js';
 import { GAUGE, BALLAST } from './railLine.js';
 import { TRUNKS } from './biomes/trunks.js';
 
@@ -60,7 +60,7 @@ function crossbuck(signal) {
 export function crossingSigns() {
   const out = [];
   for (const c of railCrossings()) {
-    const signal = /CA-|I-|US-|highway/.test(c.name || '');
+    const signal = /CA-|I-|US-|highway|Main St/.test(c.name || '');   // the highways and El Centro's Main Street have signals and gates
     for (const sd of [-1, 1]) {   // on the right of the road for traffic coming toward the track from each side
       const fx = c.rd.x * sd, fz = c.rd.z * sd, x = c.x - fx * (BALLAST.foot / 2 + 2.5) - fz * (c.half + 3.5), z = c.z - fz * (BALLAST.foot / 2 + 2.5) + fx * (c.half + 3.5);
       out.push({ x, z, ry: Math.atan2(-fx, -fz), signal, half: c.half, cs: c.s });
@@ -82,12 +82,12 @@ const lineLen = L => L.reduce((s, p, i) => s + (i ? Math.hypot(p.x - L[i - 1].x,
 function build() {
   const tracks = [RAIL.main, ...RAIL.sidings], bedRows = [], beds = [], railGeo = [], ties = [];
   tracks.forEach((L, k) => {
-    const top = L.map(p => height(p.x, p.z)), dip = L.map(p => sunk(p.x, p.z)), rows = [];
+    const deck = L.map(p => (k ? null : railDeck(p.x, p.z))), top = L.map((p, i) => deck[i] ?? height(p.x, p.z)), dip = L.map((p, i) => (deck[i] != null ? 0 : sunk(p.x, p.z))), rows = [];
     let run = [];
     const flush = () => { if (run.length > 1) beds.push(strip(run)); run = []; };
     L.forEach((p, i) => {
       const f = frame(L, i), at = d => [p.x + f.nx * d, height(p.x + f.nx * d, p.z + f.nz * d) + 0.01 + k * 0.012, p.z + f.nz * d];   // (a hair apart where yard beds overlap)
-      if (dip[i] > 0.9) flush(); else run.push([at(-BALLAST.foot / 2), at(-BALLAST.top / 2), at(BALLAST.top / 2), at(BALLAST.foot / 2)]);
+      if (dip[i] > 0.9 || deck[i] != null) flush(); else run.push([at(-BALLAST.foot / 2), at(-BALLAST.top / 2), at(BALLAST.top / 2), at(BALLAST.foot / 2)]);
       const y = top[i] + TIE.h - dip[i] * (TIE.h + RAIL_H - 0.02);
       rows.push([-1, 1].map(sd => [-0.035, 0.035].map(w => [p.x + f.nx * (sd * GAUGE / 2 + w), y, p.z + f.nz * (sd * GAUGE / 2 + w)])));
     });
@@ -105,8 +105,15 @@ function build() {
     painted.push(paint(new THREE.BoxGeometry(TIE.w + 0.4, 0.05, L * 2), '#3d3b38').rotateY(c.ry).translate(c.x, height(c.x, c.z) + 0.01, c.z));
   }
   for (const g of crossingSigns()) { place(crossbuck(g.signal), g.x, g.z, g.ry); solid.push([g.x, g.z, 0.3, 99]); }
+  for (const b of railBridges()) {   // two plate girders under the ties, a concrete abutment at each bank and a pier in the middle
+    const m = RAIL.main, len = b.s1 - b.s0, ends = [along(m, b.s0), along(m, b.s1)], mid = along(m, (b.s0 + b.s1) / 2), y = (b.y0 + b.y1) / 2 - 0.01;   // the girders' tops, under the ties
+    painted.push(...[-1, 1].map(sd => box(0.3, 1.1, len + 1, sd * 1.0, -1.1, 0, '#4a4642').rotateY(mid.ry).translate(mid.x, y, mid.z)));
+    for (const [i, e] of ends.entries()) { const g = height(e.x, e.z), top = i ? b.y1 : b.y0; painted.push(box(4.6, top - g + 2.2, 1.6, 0, g - 2.2 - top + 0.02, 0, '#a39d92').rotateY(e.ry).translate(e.x, top - 0.02, e.z)); solid.push([e.x, e.z, 2.3, 99]); }
+    if (len > 22) { const g = height(mid.x, mid.z); painted.push(box(1.0, y - 1.1 - g + 1.5, 3.4, 0, 0, 0, '#a39d92').rotateY(mid.ry).translate(mid.x, g - 1.5, mid.z)); }
+    for (let d = 0; d <= len; d += 2) { const p = along(m, b.s0 + d); solid.push([p.x, p.z, 1.6, 99]); }   // nothing drives under it or along it
+  }
   const m = RAIL.main, e0 = along(m, 2), e1 = along(m, lineLen(m) - 2);
-  place(bufferStop(), e0.x, e0.z, e0.ry, height(e0.x, e0.z) + TIE.h); place(bufferStop(), e1.x, e1.z, e1.ry + Math.PI, height(e1.x, e1.z) + TIE.h);   // facing back along the track
+  place(bufferStop(), e0.x, e0.z, e0.ry, railTop(e0.x, e0.z) + TIE.h); place(bufferStop(), e1.x, e1.z, e1.ry + Math.PI, railTop(e1.x, e1.z) + TIE.h);   // facing back along the track
   const cars = { boxcar: freightCar('boxcar', 15.5), hopper: freightCar('hopper', 18) };
   RAIL.sidings.forEach((L, k) => {
     const len = lineLen(L); let d = 55 + k * 14, n = 0;

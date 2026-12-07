@@ -5,7 +5,7 @@ import React, { useEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
 import { useFrame } from '@react-three/fiber';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { RAIL, height } from './county.js';
+import { RAIL, height, railTop } from './county.js';
 import { STEP } from './railLine.js';
 import { freightCar, crossingSigns } from './Rail.jsx';
 import { layout, newTrain, stepTrain, leadS, heading, crossingActive, lampEnd, CONSIST } from './train.js';
@@ -22,6 +22,10 @@ const halo = () => haloTex ??= (() => { const c = document.createElement('canvas
 
 function paint(g, color) { const out = g.index ? g.toNonIndexed() : g; out.deleteAttribute('uv'); const c = new THREE.Color(color), n = out.attributes.position.count, col = new Float32Array(n * 3); for (let i = 0; i < n; i++) col.set([c.r, c.g, c.b], i * 3); out.setAttribute('color', new THREE.BufferAttribute(col, 3)); return out; }
 const box = (w, h, d, x, y, z, color) => paint(new THREE.BoxGeometry(w, h, d).translate(x, y + h / 2, z), color);
+const gateGeo = new Map(), gateMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8 });
+/** a crossing gate's arm, `n` red and white stripes long, as one piece (it was a mesh per stripe: 150 draws once the line reached
+ *  El Centro and had eight signal masts) */
+const gateArm = n => gateGeo.get(n) ?? gateGeo.set(n, mergeGeometries(Array.from({ length: n }, (_, k) => box(0.1, 0.6, 0.1, 0, k * 0.6, 0, k % 2 ? '#b8261c' : '#f0efe8')))).get(n);
 const wheel = (x, z) => paint(new THREE.CylinderGeometry(0.5, 0.5, 0.14, 12).rotateZ(Math.PI / 2).translate(x, 0.5, z), '#2d2a27');
 
 /** a road-switcher diesel, `len` long, cab and short hood toward +z. Plain paint, no railroad's colours or name (PROPOSAL) */
@@ -39,7 +43,7 @@ function loco(len) {
 let TOP = null;   // the top of the bed at each point of the main line, worked out once
 /** the point of the main line at arc length s, with the height of its rails: { x, z, y } */
 function at(s) {
-  TOP ??= RAIL.main.map(p => height(p.x, p.z) + ON_RAIL);
+  TOP ??= RAIL.main.map(p => railTop(p.x, p.z) + ON_RAIL);   // (on a bridge, its deck)
   const L = RAIL.main; let lo = 0, hi = L.length - 1;
   s = Math.max(0, Math.min(L[hi].s, s));
   while (hi - lo > 1) { const m = (lo + hi) >> 1; if (L[m].s <= s) lo = m; else hi = m; }
@@ -116,7 +120,7 @@ export default function Train() {
     {signs.map((g, i) => <group key={i} position={[g.x, g.y, g.z]} rotation={[0, g.ry, 0]}>
       {[-0.55, 0.55].map((x, k) => <mesh key={k} geometry={lamp} material={lampMats[k]} position={[x, 2.45, 0.255]} />)}
       <group position={[0.45, 1.0, -0.1]} ref={el => { gateRefs.current[i] = el; }}>
-        {Array.from({ length: Math.ceil((g.half + 3) / 0.6) }, (_, k) => <mesh key={k} position={[0, 0.3 + k * 0.6, 0]}><boxGeometry args={[0.1, 0.6, 0.1]} /><meshStandardMaterial color={k % 2 ? '#b8261c' : '#f0efe8'} /></mesh>)}
+        <mesh geometry={gateArm(Math.ceil((g.half + 3) / 0.6))} material={gateMat} />
       </group>
     </group>)}
   </group>;

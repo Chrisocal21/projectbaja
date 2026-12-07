@@ -2,21 +2,24 @@
 // lines 21012 and 20919, projected like the highways: assets/pipeline/west_roads.py) runs from El Centro north beside CA-86 and on
 // past Brawley. The data is only good to about 40 game m and puts the track through Walt's yard, so (Chris, Dec 4: "your rec") it
 // keeps the real side of CA-86 out of town, then swings east round Walt's (about 60 m past the yard fence, 105 m from the garage)
-// and joins the real line north of the CA-111 loop. First version: from a small freight yard just north of El Centro to a stub
-// siding 2.2 km north-west of Walt's (the line on through town and up the valley comes later). Pure: no three.js, no game state.
+// and joins the real line north of the CA-111 loop, to a stub siding 2.2 km north-west of Walt's.
+// Dec 6 (PROPOSAL): the line on south through El Centro, on the real line too (21012 down the east side of CA-86 to the junction just
+// south of Main Street, then 21077, the line to Calexico): across Main Street and two side streets, I-8 and CA-86, to a buffer stop on
+// the north edge of Calexico, short of CA-111 (the real line goes on through Calexico to the border). The freight yard stays north of
+// town. Up the valley past the stub comes later. Pure: no three.js, no game state.
 
-/** the route's control points (game m, north = -z), smoothed through by railPath() */
-export const RAIL_CTRL = [[-50, 505], [-50, 450], [-40, 370], [0, 290], [55, 215], [95, 140], [105, 60], [105, 0], [105, -121], [108, -250],
+/** the route's control points (game m, north = -z), south to north, smoothed through by railPath(). The first nine are the line
+ *  through El Centro to Calexico (Dec 6); the freight yard starts at [-50, 505] */
+export const RAIL_CTRL = [[175, 1122], [141, 1069], [106, 987], [71, 908], [33, 828], [2, 752], [-24, 680], [-40, 623], [-48, 565],
+  [-50, 505], [-50, 450], [-40, 370], [0, 290], [55, 215], [95, 140], [105, 60], [105, 0], [105, -121], [108, -250],
   [130, -380], [170, -500], [188, -620], [190, -800], [190, -940], [180, -1110], [125, -1225], [-94, -1476], [-194, -1617], [-289, -1759],
   [-459, -1848], [-637, -1826], [-803, -1875], [-934, -2046]];
+const YARD_AT = [-50, 505];                 // where the freight yard begins (the line's south end until Dec 6)
 
 export const GAUGE = 1.435;                 // m between the rails (standard gauge)
 export const BALLAST = { top: 3.6, foot: 7, h: 0.45 };   // the stone bed: width on top, width at the foot, height above the ground
 export const CLEAR = 9;                     // m each side kept clear of fields, trees and buildings (the right of way)
 export const STEP = 4;                      // m between path points
-export const SIDINGS = [                    // the freight yard north of El Centro: two tracks beside the main line (s = m from the south end)
-  { off: 4.6, s0: 20, s1: 190 }, { off: 9.2, s0: 40, s1: 170 },
-];
 
 /** the smoothed route: [{ x, z, s }] every STEP m, s = metres from the south end */
 export function railPath(ctrl = RAIL_CTRL, step = STEP) {
@@ -33,6 +36,11 @@ export function railPath(ctrl = RAIL_CTRL, step = STEP) {
   let s = 0; out.forEach((p, i) => { if (i) s += Math.hypot(p.x - out[i - 1].x, p.z - out[i - 1].z); p.s = s; });
   return out;
 }
+
+/** m along the main line from its south end to where the freight yard begins */
+export const YARD_S = (() => { const P = railPath(); let b = P[0]; for (const p of P) if (Math.hypot(p.x - YARD_AT[0], p.z - YARD_AT[1]) < Math.hypot(b.x - YARD_AT[0], b.z - YARD_AT[1])) b = p; return b.s; })();
+/** the freight yard north of El Centro: two tracks beside the main line (s = m from the main line's south end) */
+export const SIDINGS = [{ off: 4.6, s0: YARD_S + 20, s1: YARD_S + 190 }, { off: 9.2, s0: YARD_S + 40, s1: YARD_S + 170 }];
 
 /** the path offset sideways by `off` m (+ = right of the direction of travel, south to north) between s0 and s1, easing in and out over `ease` m */
 export function offsetPath(path, off, s0, s1, ease = 45) {

@@ -7,7 +7,7 @@
 Audit, measurements and progress: [PERFORMANCE_WORK.md](./PERFORMANCE_WORK.md), section "Streaming focus (Dec 5)". Measure before and after every change.
 
 **Parked until the streaming work is done (come back to these in this order unless Chris says otherwise):**
-1. World plan G (better buildings), then the rest of F: the rail line on through El Centro, ~~train headlight at night~~ (done Dec 6), border fence, southern skyline check, reusable ball fields. See [WORLD_PLAN.md](./WORLD_PLAN.md).
+1. World plan G (better buildings), then the rest of F: ~~the rail line on through El Centro~~ (done Dec 6, to Calexico; up the valley past the stub and the branch west to Plaster City still open), ~~train headlight at night~~ (done Dec 6), border fence, southern skyline check, reusable ball fields. See [WORLD_PLAN.md](./WORLD_PLAN.md).
 2. Tuning how the ten new Admin vehicles drive (physics, Claude's job).
 3. Sound: on hold (Dec 4); `worlds/soundSpots.js` only marks the spots.
 4. Noted only: a farmhouse yard may face the rail (mailbox by the track).
