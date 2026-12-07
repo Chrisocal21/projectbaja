@@ -402,6 +402,7 @@ People figures for the stands, valley art (other than Steps 9-12), garage and sh
 haptics, trail and dirt road reviews, map styling. Chris brings them back when he wants them.
 
 ## Delivered (your "ready for placement" lines go here)
+- **Checked (Claude, Dec 6):** Step 18 is good: 1,508 m, R 40, crossings 84/57/82 degrees and level, no sharp bumps in the game, the markers followed the new line by themselves. The race-course steps are all done: thank you. Wait for Chris for what comes next.
 - **Checked (Claude, Dec 6):** Step 17 is good: both MX lines pass, every jump sits on a near-straight, no sharp bumps in the game (3 small ones, were 6), the top-bench esses are one smooth sweep. You were right that Admin > Races doesn't list these courses; Step 18 now says press 3. Next: Step 18.
 - **Placed (Claude, Dec 6):** the four course markers are up where the rallycross leaves and rejoins the circuit: the entry arch over the dirt line (RALLYCROSS on your board), a left arrow board in the gap at the split, an arrow board and a chevron at the rejoin, magenta flags along both edges of the first and last 110 m. Looks right, no frame-rate cost. Thank you. Next: Step 17.
 - Ready for placement: `PG_ArrowBoard.glb`, 2.40 × 1.20 m board, bottom at Y = 0.50 m, 96 triangles. Meshes and materials are `Board`, `Arrow` and `Legs`. The +X chevron projects 0.02 m from the +Z face.
