@@ -345,7 +345,7 @@ braking drop at the end of the climb (cp 10). Target: **R 20 or more, 0 kinks, b
    points, and both must lie on the main loop.
 7. Then the loop above, with `mx` and `mx-mid`.
 
-### Step 18: the rallycross, bigger, with a wider line
+### Step 18: the rallycross, bigger, with a wider line (DONE)
 File: `viewer/bug_viewer/src/worlds/rallycross.js`, only `RX_LINE_CTRL`, `RX_JOKER_CTRL` and `RX_SPOTS`. Don't touch `CIRCUIT_CTRL`.
 Today: 1,153 m, tightest R 21 (cp 32), 1 kink, a 71 km/h braking drop (cp 19). Target: **1,500 m or longer, R 30 or more, 0 kinks,
 braking drop 55 or less; the joker R 18 or more, 0 kinks.**

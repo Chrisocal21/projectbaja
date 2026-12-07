@@ -9,19 +9,19 @@ import { tableHeight, tableLengths } from './offroadFeatures.js';
 export const CIRCUIT_CTRL = [[1800, -1665], [1900, -1665], [1970, -1650], [2010, -1595], [1990, -1530], [1930, -1492], [1870, -1507], [1810, -1477], [1750, -1492], [1685, -1512], [1663, -1572], [1685, -1632], [1730, -1663]];
 /** the dirt line: leaves the circuit 100 m after the start line and rejoins it 15 m before it (world metres) */
 export const RX_LINE_CTRL = [
-  [1898, -1665], [1925, -1666], [1960, -1672], [2000, -1678], [2045, -1674], [2082, -1655], [2104, -1620], [2110, -1582], [2100, -1550],
-  [2075, -1532], [2045, -1535], [2020, -1548], [2003, -1556], [1980, -1563], [1950, -1567], [1930, -1568], [1900, -1568], [1865, -1566],
-  [1830, -1560], [1800, -1548], [1782, -1528], [1774, -1505], [1771, -1485], [1771, -1462], [1764, -1438], [1745, -1416], [1718, -1410],
-  [1690, -1412], [1668, -1428], [1660, -1452], [1672, -1478], [1690, -1494], [1706, -1502], [1716, -1520], [1718, -1550], [1720, -1585],
-  [1728, -1620], [1742, -1648], [1762, -1662], [1785, -1665],
+  [1898, -1665], [1930, -1666], [1965, -1671], [2000, -1675], [2035, -1676], [2070, -1672], [2108, -1664], [2141, -1643],
+  [2162, -1608], [2166, -1568], [2152, -1532], [2122, -1506], [2084, -1497], [2047, -1505], [2013, -1526], [1981, -1549],
+  [1944, -1568], [1905, -1577], [1867, -1571], [1840, -1544], [1828, -1506], [1824, -1467], [1843, -1428], [1860, -1390],
+  [1854, -1350], [1828, -1314], [1789, -1298], [1748, -1298], [1709, -1313], [1683, -1336], [1668, -1373], [1668, -1412],
+  [1681, -1450], [1699, -1486], [1714, -1522], [1723, -1558], [1729, -1593], [1740, -1628], [1759, -1653], [1785, -1665],
 ];
 /** the joker: a tight inside cut across the back flats, taken once a race (leaves the line after the second crossing, rejoins before the third) */
-export const RX_JOKER_CTRL = [[1771, -1478], [1769, -1462], [1752, -1452], [1725, -1451], [1700, -1456], [1684, -1466], [1681, -1481], [1690, -1494]];
+export const RX_JOKER_CTRL = [[1843, -1428], [1838, -1404], [1822, -1379], [1794, -1363], [1762, -1357], [1728, -1362], [1693, -1378], [1668, -1412]];
 
 /** where the features sit (world metres; each is taken at the nearest point of its line, so it must lie ON the line, within 3 m):
  *  lip: the gap jump's kicker lip, rollers: the first roller, table: the middle of the tabletop, jokerOut / jokerIn: where the joker leaves and
  *  rejoins the main line (the joker's own first and last points), jokerSign: the joker board, beside the line where the joker leaves it */
-export const RX_SPOTS = { lip: [1930, -1568], rollers: [1985, -1676], table: [1718, -1410], jokerOut: [1771, -1478], jokerIn: [1690, -1494], jokerSign: [1784, -1458] };
+export const RX_SPOTS = { lip: [1944, -1568], rollers: [2000, -1675], table: [1768, -1296], jokerOut: [1843, -1428], jokerIn: [1668, -1412], jokerSign: [1854, -1433] };
 export const RX = { core: 6, shoulder: 6 };
 const GAP_H = 1.8, GAP_UP = 12;
 /** the gap jump along the line, u metres from the lip: a kicker, a 5 m gap, a landing deck and a long down ramp (faces no steeper than 0.68) */

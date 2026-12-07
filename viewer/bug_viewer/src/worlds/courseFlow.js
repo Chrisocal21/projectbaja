@@ -70,9 +70,9 @@ export const PG_FLOW = [
     spots: Object.entries(MX_SPOTS).filter(([k]) => !MX_MID_SPOTS.includes(k) || k === 'midOut' || k === 'midIn').map(([, p]) => p) },
   { id: 'mx-mid', name: 'MX mid line', ctrl: MX_MID_CTRL, closed: false, target: { minR: 25, kinks: 0 }, step: null,
     spots: MX_MID_SPOTS.map(k => MX_SPOTS[k]) },
-  { id: 'rx', name: 'Rallycross dirt line', ctrl: RX_LINE_CTRL, closed: false, target: { minR: 30, kinks: 0, drop: 55, minLen: 1500 }, step: 18,
+  { id: 'rx', name: 'Rallycross dirt line', ctrl: RX_LINE_CTRL, closed: false, target: { minR: 30, kinks: 0, drop: 55, minLen: 1500 }, step: null,
     spots: [RX_SPOTS.lip, RX_SPOTS.rollers, RX_SPOTS.table, RX_SPOTS.jokerOut, RX_SPOTS.jokerIn] },
-  { id: 'rx-joker', name: 'Rallycross joker', ctrl: RX_JOKER_CTRL, closed: false, target: { minR: 18, kinks: 0 }, step: 18,
+  { id: 'rx-joker', name: 'Rallycross joker', ctrl: RX_JOKER_CTRL, closed: false, target: { minR: 18, kinks: 0 }, step: null,
     spots: [RX_SPOTS.jokerOut, RX_SPOTS.jokerIn] },
 ];
 
