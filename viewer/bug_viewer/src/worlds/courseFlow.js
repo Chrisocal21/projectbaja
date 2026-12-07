@@ -61,6 +61,7 @@ export function checkFlow(rep, target) {
 /**
  * The Proving Grounds courses and their flow targets (PROPOSALS). `step` is the ChatGPT step that reworks the course (docs/CHATGPT_HANDOFF.md);
  * a course with a step is a "todo" in courseFlow.test.js until that step makes it pass. `spots`: the feature spots that must stay on its line.
+ * The joker's minR is lower than the rest on purpose: its hairpin is meant to cost time (Chris, Dec 6).
  */
 export const PG_FLOW = [
   { id: 'circuit', name: 'PG circuit (asphalt)', ctrl: CIRCUIT_CTRL, closed: true, target: { minR: 28, kinks: 0 }, step: null },
@@ -72,7 +73,7 @@ export const PG_FLOW = [
     spots: MX_MID_SPOTS.map(k => MX_SPOTS[k]) },
   { id: 'rx', name: 'Rallycross dirt line', ctrl: RX_LINE_CTRL, closed: false, target: { minR: 30, kinks: 0, drop: 55, minLen: 1500 }, step: null,
     spots: [RX_SPOTS.lip, RX_SPOTS.rollers, RX_SPOTS.table, RX_SPOTS.jokerOut, RX_SPOTS.jokerIn] },
-  { id: 'rx-joker', name: 'Rallycross joker', ctrl: RX_JOKER_CTRL, closed: false, target: { minR: 18, kinks: 0 }, step: null,
+  { id: 'rx-joker', name: 'Rallycross joker', ctrl: RX_JOKER_CTRL, closed: false, target: { minR: 15, kinks: 0 }, step: null,
     spots: [RX_SPOTS.jokerOut, RX_SPOTS.jokerIn] },
 ];
 
