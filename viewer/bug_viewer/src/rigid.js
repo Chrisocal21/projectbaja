@@ -8,7 +8,7 @@ import { createWheel, stepWheel, stepAirWheel, driveRequests } from './wheelSpin
 import { wheelSteerAngle } from './suspension.js';
 
 export const MASS = 1000, HEAVY = 1.35, G = 9.81 * HEAVY;   // HEAVY: the car falls and presses on its tires 35% harder than real gravity, so it feels planted (acceleration is unchanged: engine force is fixed)
-import { DRIFT_BASELINE } from './handlingProfiles.js';
+import { DRIFT_BASELINE, surfaceCharacter } from './handlingProfiles.js';
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 const Q = () => new THREE.Quaternion();
 const UP = V(0, 1, 0);
@@ -35,6 +35,11 @@ export function bodyShape(dims) {
   for (const x of [-dims.track * 0.32, dims.track * 0.32]) hull.push(V(x, roofY - 0.3, dims.wheelbase * 0.5), V(x, roofY - 0.3, -dims.wheelbase * 0.5));   // windshield base and rear deck
   return { com, I, hull, mass };
 }
+
+/** fine ground texture under a tyre, -1..1, fixed to the ground (the same spot always feels the same): crossed waves 1.2-3.5 m long, so a
+ *  dirt road chatters at 6-20 Hz at speed. A surface's `rough` (wheelGround.js) scales it to MICRO m. */
+export const MICRO = 0.005;
+export const microBump = (x, z) => (Math.sin(x * 2.3 + z * 1.1) * Math.sin(z * 1.9 - x * 0.7) + 0.6 * Math.sin(x * 4.1 - z * 3.3 + 1.7) + 0.4 * Math.sin(z * 5.2 + x * 1.3)) / 2;
 
 const SAMPLES = (r, hw) => { const out = []; for (let i = 0; i <= 6; i++) { const a = (i / 6 - 0.5) * Math.PI; out.push(V(0, -Math.cos(a) * r, Math.sin(a) * r)); } out.push(V(-hw, -r, 0), V(hw, -r, 0)); return out; };
 
@@ -73,7 +78,8 @@ export function stepBody(b, dims, ctl, env, dt) {
     if (up.y > 0.05) for (const s of b.samples[i]) { const p = tmpA.copy(s).applyQuaternion(wq); sup = Math.max(sup, hf(nominal.x + p.x, nominal.z + p.z) - p.y); }
     const needed = up.y > 0.05 ? (sup + 0.005 - nominal.y) / up.y : -1;
     const touching = needed >= -cfg.droop - 0.002, g = touching && env.tireAt ? env.tireAt(nominal.x, nominal.z, i) : null;   // each tire reads its own ground
-    return { m, i, wq, nominal, needed, x: clamp(needed, -cfg.droop, cfg.compression), touching, mu: g?.mu ?? mu, rr: g?.rr ?? env.rr, ground: g?.name };
+    const bump = g?.rough ? g.rough * MICRO * microBump(nominal.x, nominal.z) : 0;   // the surface's fine texture pushes on the spring
+    return { m, i, wq, nominal, needed, x: clamp(needed + bump, -cfg.droop, cfg.compression), touching, mu: g?.mu ?? mu, rr: g?.rr ?? env.rr, ground: g?.name, ch: surfaceCharacter(g?.loose ?? env.loose ?? null) };
   });
   // ---- spring + damper + bump stop + anti-roll bar: the load each tire carries ----
   for (const o of info) {
@@ -111,9 +117,11 @@ export function stepBody(b, dims, ctl, env, dt) {
       const vc = V().copy(w).cross(tmpB.copy(cp).sub(c)).add(vel);
       const wf = V(0, 0, 1).applyQuaternion(o.wq); wf.addScaledVector(n, -wf.dot(n)).normalize();
       const wl = V().crossVectors(n, wf);
-      const vl = vc.dot(wf), vs = vc.dot(wl), front = m.name.startsWith('F'), cap = o.mu * (env.gripC?.[m.name] ?? 1) * N * (front ? 1 : rcNow);   // env.gripC: a flat tire grips less
+      // the ground's character (handlingProfiles.js surfaceCharacter): loose ground needs more slip angle, lets the tail go sooner and keeps less of the high-speed rear bite
+      const ch = o.ch, rc = ch.boost === 1 ? rcNow : HP.rc + (HP.rcHigh - HP.rc) * kHi * ch.boost, rs = ch.boost === 1 ? rsNow : HP.rs + (HP.rsHigh - HP.rs) * kHi * ch.boost;
+      const vl = vc.dot(wf), vs = vc.dot(wl), front = m.name.startsWith('F'), cap = o.mu * (env.gripC?.[m.name] ?? 1) * N * (front ? 1 : rc * ch.rear);   // env.gripC: a flat tire grips less
       const sa = vs / Math.max(Math.abs(vl), 0.8);   // tan of the slip angle (floored so it behaves at a standstill)
-      let Fy = -cap * Math.tanh(sa / (front ? HP.fs : rsNow));
+      let Fy = -cap * Math.tanh(sa / ((front ? HP.fs : rs) * ch.slip));
       Fy = clamp(Fy, -Math.abs(vs) * M / 4 / dt * 0.5, Math.abs(vs) * M / 4 / dt * 0.5);   // never ask for more than stops the sideways slide in one step
       // longitudinal: engine (rear wheels), brakes (front-biased), handbrake (rear locks), rolling resistance
       const sgn = clamp(vl / 0.5, -1, 1), rev = reverse(front), pb = pedalForce(front), hb = parkForce(front, cap);
@@ -127,7 +135,7 @@ export function stepBody(b, dims, ctl, env, dt) {
       if (f.fx !== Fx || f.fy !== Fy) { const stop = Math.abs(vs) * M / 4 / dt * 0.5; Fx = f.fx; Fy = clamp(f.fy, -stop, stop); }
       push(V().addScaledVector(n, N).addScaledVector(wf, Fx).addScaledVector(wl, Fy), cp);
       if (!front) slipMax = Math.max(slipMax, Math.abs(Math.atan(sa)));
-      o.vl = vl; o.sa = Math.atan(sa); o.fx = Fx; o.fy = Fy;   // read-outs for telemetry (game/TelemetryHud.jsx)
+      o.vl = vl; o.sa = Math.atan(sa); o.fx = Fx; o.fy = Fy; o.cap = cap;   // read-outs for telemetry (game/TelemetryHud.jsx)
     } else {   // in the air: the engine can spin a wheel up and the brakes can stop it (a locked axle is matched below)
       const front = m.name.startsWith('F');
       stepAirWheel(b.spins[o.i], { drive: (!front && throttle > 0 && diffType !== 'locker' ? Req[m.name] || 0 : 0) + reverse(front), brake: pedalForce(front) + (ctl.brake ? M * 8 : 0), r: m.radius, front, maxU: env.MAXV * 1.05, dt });
@@ -135,7 +143,7 @@ export function stepBody(b, dims, ctl, env, dt) {
     // wheel travel shown on the car: drops smoothly when airborne instead of snapping
     b.travel[o.i] = o.touching ? o.x : Math.max(-cfg.droop, b.travel[o.i] - dt * 1.2);
     b.travel[o.i] = Math.max(b.travel[o.i], Math.min(cfg.compression, o.needed));
-    return { name: m.name, hub: V(...m.center).addScaledVector(UP, b.travel[o.i]), travel: b.travel[o.i], touching: o.touching, load: N, vl: o.vl || 0, sa: o.sa || 0, fx: o.fx || 0, fy: o.fy || 0, cap: o.touching ? o.mu * (env.gripC?.[m.name] ?? 1) * N * (m.name.startsWith('F') ? 1 : rcNow) : 0, mu: o.touching ? o.mu : 0, ground: o.touching ? o.ground : undefined, u: b.spins[o.i].u, state: b.spins[o.i].state };
+    return { name: m.name, hub: V(...m.center).addScaledVector(UP, b.travel[o.i]), travel: b.travel[o.i], touching: o.touching, load: N, vl: o.vl || 0, sa: o.sa || 0, fx: o.fx || 0, fy: o.fy || 0, cap: o.touching ? o.cap ?? 0 : 0, mu: o.touching ? o.mu : 0, ground: o.touching ? o.ground : undefined, u: b.spins[o.i].u, state: b.spins[o.i].state };
   });
   if (diffType === 'locker' && throttle > 0) {   // a locked axle: a rear wheel in the air turns at its partner's speed
     const [i, j] = ['RL', 'RR'].map(n => mounts.findIndex(m => m.name === n)), air = !info[i]?.touching ? i : !info[j]?.touching ? j : -1, other = air === i ? j : i;

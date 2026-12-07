@@ -344,7 +344,7 @@ function Vehicle({ children, hud, dims, race, sun }) {
     const rb = st.rb;
     const wg = (st.wg ||= createWheelGround()), stamp = `${world.id}|${psi}|${tr.mu}|${tr.rr}|${game.active}`;
     const lookWheel = (x, z) => tireGround(world.surface(x, z), { wade: world.waterDepth ? Math.min(1.2, world.waterDepth(x, z)) : 0, psi, tire: tr });
-    const tireAt = (x, z, i) => { const g = wg.at(i, x, z, stamp, lookWheel); return { mu: g.mu * wfx.grip * bog.mu, rr: g.rr * bog.rr, name: g.name }; };   // wear and sinking are still one number for the whole car
+    const tireAt = (x, z, i) => { const g = wg.at(i, x, z, stamp, lookWheel); return { mu: g.mu * wfx.grip * bog.mu, rr: g.rr * bog.rr, name: g.name, loose: g.loose, rough: g.rough }; };   // wear and sinking are still one number for the whole car
     // brakeHelp: while you are steering, your driver eases off the pedal just enough to keep the wheels rolling, so the car still turns; braking in a straight line can lock them (wheelSpin.js)
     if (safe && rb.eng) rb.eng.damage = 0;   // testing: the engine still heats up and cuts power when hot, but takes no lasting damage
     stepBody(rb, dims, { throttle, brake: !!k.Space, steer: st.steer + (game.onFoot ? 0 : wfx.pull), brakeHelp: Math.abs(steerIn) > 0.15 }, { tireAt, height: sunk, mu: sf.mu * wfx.grip * bog.mu, rr: sf.rr * bog.rr, ACC: ACC * wfx.power * (game.active === 'bug' ? piecePower(game.build?.engineParts) : 1), MAXV, DRG, diff: game.home?.diff, damp: wfx.damp, dampC: wfx.dampC, gripC: wfx.gripC, rrC: wfx.rrC, brake: wetK }, dt);
