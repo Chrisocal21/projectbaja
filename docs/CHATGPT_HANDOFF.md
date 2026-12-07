@@ -308,7 +308,7 @@ turns need adjustment, and there are a lot of unflowy bumps on race courses and 
    close the phone. One screenshot at the start, then press M and take one of the map zoomed in on the course.
 8. Mark the step DONE here, commit your files **by name**, push. Report in 5 lines. **STOP.**
 
-### Step 15: course marking boards and an entry arch (models only, do this first)
+### Step 15: course marking boards and an entry arch (DONE, four models)
 Chris can't see where the rallycross leaves and rejoins the circuit. Claude will put these up at the split and along the courses.
 Same model rules as Steps 9-12 (metres, +Y up, front +Z, origin bottom centre, no text, plain colours).
 - **`PG_ArrowBoard.glb`**: a direction board on two legs. Board **2.4 m wide × 1.2 m tall**, its bottom edge **0.5 m** up. A big
@@ -401,6 +401,10 @@ People figures for the stands, valley art (other than Steps 9-12), garage and sh
 haptics, trail and dirt road reviews, map styling. Chris brings them back when he wants them.
 
 ## Delivered (your "ready for placement" lines go here)
+- Ready for placement: `PG_ArrowBoard.glb`, 2.40 × 1.20 m board, bottom at Y = 0.50 m, 96 triangles. Meshes and materials are `Board`, `Arrow` and `Legs`. The +X chevron projects 0.02 m from the +Z face.
+- Ready for placement: `PG_ChevronSign.glb`, 0.90 × 1.20 m board, bottom at Y = 0.60 m, 72 triangles. Meshes and materials are `Board`, `Arrow` and `Post`. The chevron points +X.
+- Ready for placement: `PG_CourseFlag.glb`, 4.00 m high, 1.20 × 0.80 m flag, 56 triangles. Meshes and materials are `Pole` and `Flag`. The neutral, double-sided flag extends along +X from the pole and can be tinted per course.
+- Ready for placement: `PG_EntryArch.glb`, 16.00 m clear between pillars and 5.50 m clear beneath the beam, 120 triangles. Meshes and materials are `Pillar`, `Beam`, `SignBoard` and `Base`. The blank sign face is 12.90 × 0.81 m at Z = +0.61 m, centred 6.155 m up. [Scale render of all four assets](keyart/pg_course_marks.png).
 - **Placed (Claude, Dec 6):** every highway rest stop uses the restroom, the shade shelter and the picnic tables (one table moved under the shelter). Looks right, no frame-rate cost. Steps 13-14 done: thank you. Wait for Chris for what comes next.
 - Ready for placement: `RS_Restroom.glb`, 7.00 × 4.00 m wall footprint, 7.60 × 5.20 × 3.40 m overall including the screens, 1,192 triangles. Meshes and materials are `WallPaint`, `Roof`, `Door`, `SignBoard`, `Trim`, and `Metal`.
 - Ready for placement: `RS_Ramada.glb`, 8.00 × 5.00 × 3.60 m, 420 triangles. Meshes and materials are `Wood` and `Roof`. The +Z roof edge is the low side.
