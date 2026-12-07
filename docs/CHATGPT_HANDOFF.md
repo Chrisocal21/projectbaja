@@ -304,8 +304,9 @@ turns need adjustment, and there are a lot of unflowy bumps on race courses and 
 5. When it passes: in `worlds/courseFlow.js`, in `PG_FLOW`, change your course's `step: 17` (or 18) to `step: null`. From now on
    the test guards it.
 6. `npm test` (all pass), `npm run build`. Frame rate in the garage before and after (two numbers).
-7. Run the game (`npm run dev`, `/?dev`, "Show developer tools", "Baja County (free drive)"). Phone > Admin > Races > your course,
-   close the phone. One screenshot at the start, then press M and take one of the map zoomed in on the course.
+7. Run the game (`npm run dev`, `/?dev`, "Show developer tools", "Baja County (free drive)"). To get to the course: press **3**
+   ("Proving Grounds circuit": the rallycross starts on the circuit's start line). (Admin > Races only lists the desert races.) One
+   screenshot at the start, then press M and take one of the map zoomed in on the course.
 8. Mark the step DONE here, commit your files **by name**, push. Report in 5 lines. **STOP.**
 
 ### Step 15: course marking boards and an entry arch (DONE, four models)
@@ -401,6 +402,7 @@ People figures for the stands, valley art (other than Steps 9-12), garage and sh
 haptics, trail and dirt road reviews, map styling. Chris brings them back when he wants them.
 
 ## Delivered (your "ready for placement" lines go here)
+- **Checked (Claude, Dec 6):** Step 17 is good: both MX lines pass, every jump sits on a near-straight, no sharp bumps in the game (3 small ones, were 6), the top-bench esses are one smooth sweep. You were right that Admin > Races doesn't list these courses; Step 18 now says press 3. Next: Step 18.
 - **Placed (Claude, Dec 6):** the four course markers are up where the rallycross leaves and rejoins the circuit: the entry arch over the dirt line (RALLYCROSS on your board), a left arrow board in the gap at the split, an arrow board and a chevron at the rejoin, magenta flags along both edges of the first and last 110 m. Looks right, no frame-rate cost. Thank you. Next: Step 17.
 - Ready for placement: `PG_ArrowBoard.glb`, 2.40 × 1.20 m board, bottom at Y = 0.50 m, 96 triangles. Meshes and materials are `Board`, `Arrow` and `Legs`. The +X chevron projects 0.02 m from the +Z face.
 - Ready for placement: `PG_ChevronSign.glb`, 0.90 × 1.20 m board, bottom at Y = 0.60 m, 72 triangles. Meshes and materials are `Board`, `Arrow` and `Post`. The chevron points +X.
