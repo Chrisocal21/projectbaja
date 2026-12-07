@@ -8,8 +8,8 @@ import { MX_CTRL } from './mx.js';
 const L = layoutStadium({ floor: 38.7 });
 const pts = L.path.pts, u = p => p.x - ARENA.x, v = p => p.z - ARENA.z;
 
-test('stadium: one closed lap of 800-920 m, all of it on the floor inside the wall', () => {
-  assert.ok(L.path.closed && L.path.total > 800 && L.path.total < 920, `lap ${L.path.total}`);
+test('stadium: one closed lap of 800-1100 m, all of it on the floor inside the wall', () => {
+  assert.ok(L.path.closed && L.path.total > 800 && L.path.total < 1100, `lap ${L.path.total}`);
   for (const p of pts) assert.ok(Math.abs(u(p)) <= ARENA.hx - SC.core - 3 && Math.abs(v(p)) <= ARENA.hz - SC.core - 3, `off the floor at ${p.x},${p.z}`);
 });
 test('stadium: the lanes never come closer than 18 m to another part of the lap (room for the K-rail between)', () => {

@@ -9,46 +9,35 @@ import { gapJump } from './rallycross.js';
 import { whoops } from './mx.js';
 
 /** the arena floor: centre (x, z), half sizes inside the wall, the grandstand depth behind it, the gate half-width */
-export const ARENA = { x: 2030, z: -1790, hx: 110, hz: 66, stand: 12, gate: 9 };
+export const ARENA = { x: 2042, z: -1790, hx: 122, hz: 76, stand: 12, gate: 9 };
 export const SC = { core: 6, shoulder: 5 };
 const A = ARENA;
 const W = (u, v) => [A.x + u, A.z + v];
 
-/** the course's centre line, in arena coordinates: straights and arcs sampled every ~5 m */
+/**
+ * The course's centre line: control points in arena coordinates (u east, v south). Dec 6 (Chris: "turns need adjustment", "a lot bigger"):
+ * the floor grew from 220 x 132 m to 244 x 152 m, the lanes are 44 m apart (were 32) and the hairpins sparse points the curve eases itself
+ * into (R 19, were R 16 arcs a straight ran straight into); the lap is 931 m (was 860). worlds/courseFlow.js measures it.
+ */
 function course() {
-  const pts = [];
-  const line = (u0, v0, u1, v1) => { const n = Math.max(1, Math.round(Math.hypot(u1 - u0, v1 - v0) / 6)); for (let i = 0; i < n; i++) pts.push(W(u0 + ((u1 - u0) * i) / n, v0 + ((v1 - v0) * i) / n)); };
-  const arc = (cu, cv, r, t0, t1) => { const n = Math.max(2, Math.round((Math.abs(t1 - t0) * r) / 5)); for (let i = 0; i < n; i++) { const t = t0 + ((t1 - t0) * i) / n; pts.push(W(cu + r * Math.cos(t), cv + r * Math.sin(t))); } };
-  const D = Math.PI / 180;
-  line(-77, 45, 78, 45);            // lane A: the start straight (heading +x)
-  arc(78, 29, 16, 90 * D, -90 * D); // hairpin 1
-  line(78, 13, -62, 13);            // lane B
-  arc(-62, -3, 16, 90 * D, 270 * D); // hairpin 2
-  line(-62, -19, 78, -19);          // lane C
-  arc(78, -35, 16, 90 * D, -90 * D); // hairpin 3
-  line(78, -51, -77, -51);          // lane D
-  arc(-77, -31, 20, 270 * D, 180 * D); // the south-west corner
-  line(-97, -31, -97, 25);          // the return lane up the west side
-  arc(-77, 25, 20, 180 * D, 90 * D);   // the north-west corner onto the start straight
-  return pts;
+  return [[-72,66], [-36,66], [0,66], [36,66], [72,66], [86,57], [90,44], [86,31], [72,22], [36,22], [0,22], [-36,22], [-72,22], [-86,13], [-90,0], [-86,-13], [-72,-22], [-36,-22], [0,-22], [36,-22], [72,-22], [86,-31], [90,-44], [86,-57], [72,-66], [36,-66], [0,-66], [-36,-66], [-72,-66], [-94,-53], [-110,-30], [-110,0], [-110,30], [-94,53]].map(([u, v]) => W(u, v));
 }
 export const SC_CTRL = course();
+/** where the features start, in arena coordinates (u east, v south of ARENA's centre; each is taken at the nearest point of the line, so
+ *  it must lie ON the line, within 3 m): lane A the start line and the gap jump's lip, lane B three rollers and a tabletop, lane C the big
+ *  tabletop, lane D the whoops and a double */
+export const SC_SPOTS = { start: [-62, 66], lip: [-2, 66], rhythm: [50, 22], table1: [0, 22], table2: [-40, -22], whoop: [55, -66], dbl: [-20, -66] };
 
 const nearestS = (path, x, z) => { let b = Infinity, s = 0; for (const p of path.pts) { const d = Math.hypot(p.x - x, p.z - z); if (d < b) { b = d; s = p.s; } } return s; };
 const clampK = (v, a) => Math.max(-a, Math.min(a, v));
 
 /** K-rail lines between the lanes, round the hairpin islands, and the wall round the floor (gates left open on the west and east) */
-const DIVIDERS = [[[-90, 29], [78, 29]], [[-62, -3], [96, -3]], [[-90, -35], [78, -35]], [[-87.5, -31], [-87.5, 25]]];
+const DIVIDERS = [[[-90, 44], [76, 44]], [[-76, 0], [104, 0]], [[-90, -44], [76, -44]], [[-103, -30], [-103, 30]]];
 
 export function layoutStadium({ floor }) {
   const path = makePath(SC_CTRL, true);
   const S = (u, v) => { const [x, z] = W(u, v); return nearestS(path, x, z); };
-  const f = {
-    start: S(-62, 45), lip: S(-2, 45),            // lane A: the start line, the gap jump
-    rhythm: S(55, 13), table1: S(8, 13),          // lane B: three rollers, a tabletop
-    table2: S(-40, -19),                          // lane C: the big tabletop
-    whoop: S(50, -51), dbl: S(-20, -51),          // lane D: the whoops, a double
-  };
+  const f = Object.fromEntries(Object.entries(SC_SPOTS).map(([k, [u, v]]) => [k, S(u, v)]));
   const feat = s => gapJump(s - f.lip) + whoops(s - f.rhythm, 3, 14, 1.0) + tableHeight(1.6, s - f.table1) + tableHeight(2.2, s - f.table2)
     + whoops(s - f.whoop, 8, 7, 0.7) + whoops(s - f.dbl, 2, 16, 1.2);
   for (const p of path.pts) { p.sf = feat(p.s); p.berm = clampK(Math.abs(p.k) * 20, 0.28); p.out = -Math.sign(p.k); }

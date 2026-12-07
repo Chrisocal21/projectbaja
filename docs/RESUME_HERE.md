@@ -1,6 +1,7 @@
 # RESUME HERE (start page; top section rewritten Nov 30, 2026)
 
 ## DONE (Dec 6): the streaming focus (Chris, Dec 5): streaming, draw distance and frame rate
+**Now (Dec 6, late): the race courses** (Chris: "not smooth and flowy ... the courses need to be a lot bigger ... a lot of unflowy bumps"). Claude: the course checker (`worlds/courseFlow.js`, `node src/worlds/courseFlowReport.mjs`), the undesigned bumps gone (rallycross crossings level, hill climb and stage ends on their roads, climbs level into their pads), the stadium bigger with smooth hairpins. ChatGPT: handoff Step 15 (course marking boards, entry arch: Claude places them at the rallycross split), Step 17 (MX), Step 18 (rallycross, 1,500 m+). The off-road loop and the circuit are unchanged.
 **Now (Dec 6): World plan G, better buildings and trees** (WORLD_PLAN.md G). ChatGPT is on handoff Steps 9-12 (models); Claude places each as it lands.
 **Closed Dec 6:** every test spot 46-56 fps (was 17-43), draws down 2-4x; table at the end of PERFORMANCE_WORK.md "Streaming focus". Next: the parked list below, in order.
 "Hold off on G, let's focus on this and come back to everything after." Reference: [research/OPEN_WORLD_STREAMING.md](./research/OPEN_WORLD_STREAMING.md).

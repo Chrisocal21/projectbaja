@@ -23,7 +23,7 @@ import { REAL_PLACES, projectPlace } from '../game/realPlaces.js';
 import { railPath, offsetPath, lineIndex, ballastAt, crossings as railCrossingsOf, SIDINGS, BALLAST, STEP as RAIL_STEP } from './railLine.js';
 import { buildRaceCourses } from './raceCourses.js';
 import { townStreets, MAIN_Z as MAIN_Z_EC } from './elCentro.js';
-import { layoutRallycross } from './rallycross.js';
+import { layoutRallycross, CIRCUIT_CTRL, bankCircuit } from './rallycross.js';
 import { layoutMX } from './mx.js';
 import { stompHeight, stompSurface, STOMP } from './stomp.js';
 import { layoutStadium, stadiumSurface } from './stadium.js';
@@ -188,8 +188,7 @@ export const TRAILS = [
 
 // the Proving Grounds: the old test center's tracks
 const PG_OFF = at(PG_D, 1050, -500);
-const circuitCtrl = [[-200, -285], [-100, -285], [-30, -270], [10, -215], [-10, -150], [-70, -112], [-130, -127], [-190, -97], [-250, -112], [-315, -132], [-337, -192], [-315, -252], [-270, -283]];
-export const circuit = makePath(offsetPts(circuitCtrl, ...PG_OFF), true);
+export const circuit = makePath(CIRCUIT_CTRL, true);   // the old test center's circuit (worlds/rallycross.js keeps its points: the crossover is laid against it)
 export const pitLane = makePath(offsetPts([[-285, -304], [-115, -304]], ...PG_OFF), false, 1);
 const dirtX = z => PG_D[0] + 640 + 12 * Math.sin(z * 0.012) + 6 * Math.sin(z * 0.031 + 1);
 export const dirtStrip = makePath(Array.from({ length: 81 }, (_, i) => { const z = -1290 + i * 8.5 + PG_D[1]; return [dirtX(z), z]; }), false);
@@ -477,7 +476,8 @@ TRAILS.forEach(t => R.paint(t.path, { core: 3.3, shoulder: 9,
   classify: ad => (t.kind === 'rock' ? (ad <= 1.8 ? SID.rock : SID.looseDirt) : SID.looseDirt) }));
 
 const clampK = (v, a) => Math.max(-a, Math.min(a, v));
-R.paint(circuit, { core: 10, shoulder: 7, centerH: () => PG_H, tilt: p => clampK(-p.k * 14, 0.12),
+bankCircuit(circuit);   // its banking, flattened where the rallycross crosses it
+R.paint(circuit, { core: 10, shoulder: 7, centerH: () => PG_H, tilt: p => p.bank,
   classify: ad => (ad <= 6.5 ? SID.asphalt : ad <= 7.5 ? SID.curb : ad <= 9.4 ? SID.concrete : SID.grass) });
 R.paint(pitLane, { core: 4.6, shoulder: 3, centerH: () => PG_H, classify: () => SID.concrete });
 const wash = s => smooth(90, 98, s) * (1 - smooth(165, 173, s));

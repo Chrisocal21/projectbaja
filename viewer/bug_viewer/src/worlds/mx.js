@@ -15,6 +15,14 @@ export const MX_CTRL = [
 /** the mid line: off the top turn, across the middle of the slope, back onto the main line at the top of the downhill */
 export const MX_MID_CTRL = [[1212, -1905], [1230, -1915], [1270, -1920], [1320, -1925], [1360, -1945], [1395, -1972], [1430, -1985]];
 export const MX = { core: 5, shoulder: 7, maxGrade: 0.3 };
+/** where the features start (world metres; each is taken at the nearest point of its line, so it must lie ON the line, within 3 m).
+ *  midOut / midIn: where the mid line leaves and rejoins the main loop (the mid line's own first and last points) */
+export const MX_SPOTS = {
+  step1: [1452, -1823], step2: [1372, -1832], table1: [1352, -1996], roll: [1438, -1984], mud: [1512, -1971], whoop: [1549, -1914], finish: [1550, -1856],
+  stepDown: [1268, -1920], dbl: [1340, -1933], midOut: [1212, -1905], midIn: [1430, -1985],
+};
+/** the spots on the mid line (the rest are on the main loop) */
+export const MX_MID_SPOTS = ['stepDown', 'dbl', 'midOut', 'midIn'];
 
 const clampK = (v, a) => Math.max(-a, Math.min(a, v));
 const nearestS = (path, x, z) => { let b = Infinity, s = 0; for (const p of path.pts) { const d = Math.hypot(p.x - x, p.z - z); if (d < b) { b = d; s = p.s; } } return s; };
@@ -48,14 +56,13 @@ export function layoutMX({ ground }) {
   const L = mid.total;
   // both ends lie on the main line: there the mid line takes the main line's own surface, point by point
   const midH = gradeProfile(mid, ground, { pin: p => (p.s < 40 ? { h: hMainAt(p.x, p.z), w: 1 - smooth(12, 40, p.s) } : p.s > L - 40 ? { h: hMainAt(p.x, p.z), w: smooth(L - 40, L - 12, p.s) } : null) });
-  const S = (path, x, z) => nearestS(path, x, z);
-  // the features, at points along the lines (start of each feature)
+  const S = (path, k) => nearestS(path, ...MX_SPOTS[k]);
+  // the features, at points along the lines (start of each feature): two step-ups on the climb, the big tabletop on the top bench, rollers
+  // down the big downhill and the mud pit at its foot, the whoop section and the finish table on the flat home straight; on the mid line a
+  // step-down and a double
   const f = {
-    step1: S(main, 1452, -1823), step2: S(main, 1372, -1832),          // two step-ups on the climb
-    table1: S(main, 1352, -1996),                                       // the big tabletop off the end of the esses on the top bench
-    roll: S(main, 1438, -1984), mud: S(main, 1512, -1971),              // rollers down the big downhill, the mud pit at its foot
-    whoop: S(main, 1549, -1914), finish: S(main, 1550, -1856),          // the whoop section and the finish table on the flat home straight
-    stepDown: S(mid, 1268, -1920), dbl: S(mid, 1340, -1933),            // mid line: a step-down and a double
+    step1: S(main, 'step1'), step2: S(main, 'step2'), table1: S(main, 'table1'), roll: S(main, 'roll'), mud: S(main, 'mud'),
+    whoop: S(main, 'whoop'), finish: S(main, 'finish'), stepDown: S(mid, 'stepDown'), dbl: S(mid, 'dbl'),
   };
   const feat = (path, s) => path === main
     ? tableHeight(1.8, s - f.step1) + tableHeight(1.8, s - f.step2) + tableHeight(2.0, s - f.table1) + whoops(s - f.roll, 4, 14, 0.9)

@@ -5,6 +5,8 @@
 import { makePath, smooth } from './kit.js';
 import { tableHeight, tableLengths } from './offroadFeatures.js';
 
+/** the old test center's circuit (world metres; county.js draws it): the start line is at the first point, heading +x */
+export const CIRCUIT_CTRL = [[1800, -1665], [1900, -1665], [1970, -1650], [2010, -1595], [1990, -1530], [1930, -1492], [1870, -1507], [1810, -1477], [1750, -1492], [1685, -1512], [1663, -1572], [1685, -1632], [1730, -1663]];
 /** the dirt line: leaves the circuit 100 m after the start line and rejoins it 15 m before it (world metres) */
 export const RX_LINE_CTRL = [
   [1898, -1665], [1925, -1666], [1960, -1672], [2000, -1678], [2045, -1674], [2082, -1655], [2104, -1620], [2110, -1582], [2100, -1550],
@@ -16,6 +18,10 @@ export const RX_LINE_CTRL = [
 /** the joker: a tight inside cut across the back flats, taken once a race (leaves the line after the second crossing, rejoins before the third) */
 export const RX_JOKER_CTRL = [[1771, -1478], [1769, -1462], [1752, -1452], [1725, -1451], [1700, -1456], [1684, -1466], [1681, -1481], [1690, -1494]];
 
+/** where the features sit (world metres; each is taken at the nearest point of its line, so it must lie ON the line, within 3 m):
+ *  lip: the gap jump's kicker lip, rollers: the first roller, table: the middle of the tabletop, jokerOut / jokerIn: where the joker leaves and
+ *  rejoins the main line (the joker's own first and last points), jokerSign: the joker board, beside the line where the joker leaves it */
+export const RX_SPOTS = { lip: [1930, -1568], rollers: [1985, -1676], table: [1718, -1410], jokerOut: [1771, -1478], jokerIn: [1690, -1494], jokerSign: [1784, -1458] };
 export const RX = { core: 6, shoulder: 6 };
 const GAP_H = 1.8, GAP_UP = 12;
 /** the gap jump along the line, u metres from the lip: a kicker, a 5 m gap, a landing deck and a long down ramp (faces no steeper than 0.68) */
@@ -34,6 +40,26 @@ export const gapLane = d => 1 - smooth(2, 4, d);
 export const rollers = u => (u > 0 && u < 30 ? 0.5 * (0.5 - 0.5 * Math.cos((2 * Math.PI * u) / 10)) : 0);
 const TAB_H = 1.4, TAB = tableLengths(TAB_H);
 
+/**
+ * The circuit's banking at each of its points (`bank`, a cross slope: + tilts up to the left), flattened out where the dirt line crosses it:
+ * level within 15 m of a crossing (full banking from 45 m) and where the dirt line runs within 8 m of its centre (full from 20 m). The crossings were on banked bends, so the dirt line climbed 1.1 m in 4 m onto the
+ * asphalt and fell 2.4 m across it: a kicker at 90 km/h (Dec 6, Chris: "a lot of unflowy bumps"). Sets q.bank on the circuit's points.
+ */
+export function bankCircuit(circuit, lineCtrl = RX_LINE_CTRL) {
+  const line = makePath(lineCtrl, false), mid = line.pts.filter(p => p.s > 30 && p.s < line.total - 30), T = circuit.total, cross = [];
+  for (const q of circuit.pts) {
+    let b = Infinity; for (const p of mid) { if (Math.abs(p.x - q.x) > 3 || Math.abs(p.z - q.z) > 3) continue; b = Math.min(b, Math.hypot(p.x - q.x, p.z - q.z)); }
+    if (b < 1.5 && !cross.some(s => Math.abs(s - q.s) < 20)) cross.push(q.s);
+  }
+  // ...and where the dirt line runs onto the asphalt at its ends (it rejoined on the banked last bend: a crest that threw a car at 60 km/h)
+  for (const q of circuit.pts) {
+    let d = Infinity; for (const s of cross) { const u = Math.abs(q.s - s); d = Math.min(d, u, T - u); }
+    let e = Infinity; for (const p of line.pts) { if (Math.abs(p.x - q.x) > 20 || Math.abs(p.z - q.z) > 20) continue; e = Math.min(e, Math.hypot(p.x - q.x, p.z - q.z)); }
+    q.bank = clampK(-q.k * 14, 0.12) * smooth(15, 45, d) * smooth(8, 20, e);
+  }
+  return cross;
+}
+
 const nearestS = (path, x, z) => { let b = Infinity, s = 0; for (const p of path.pts) { const d = Math.hypot(p.x - x, p.z - z); if (d < b) { b = d; s = p.s; } } return s; };
 const clampK = (v, a) => Math.max(-a, Math.min(a, v));
 
@@ -45,12 +71,12 @@ const clampK = (v, a) => Math.max(-a, Math.min(a, v));
  */
 export function layoutRallycross({ circuit, PG_H, ground, clear }) {
   const line = makePath(RX_LINE_CTRL, false), joker = makePath(RX_JOKER_CTRL, false);
-  const sLip = nearestS(line, 1930, -1568), sRoll = nearestS(line, 1985, -1676), sTab = nearestS(line, 1718, -1410) - (TAB.up + TAB.top / 2);
+  const S = ([x, z]) => nearestS(line, x, z), sLip = S(RX_SPOTS.lip), sRoll = S(RX_SPOTS.rollers), sTab = S(RX_SPOTS.table) - (TAB.up + TAB.top / 2);
   for (const path of [line, joker]) for (const p of path.pts) {
     let best = Infinity, c = null;
     for (const q of circuit.pts) { const d = (q.x - p.x) ** 2 + (q.z - p.z) ** 2; if (d < best) { best = d; c = q; } }
     p.cd = Math.sqrt(best); p.dc = (p.x - c.x) * c.tz - (p.z - c.z) * c.tx; p.nd = p.tz * c.tz + p.tx * c.tx;
-    p.tl = clampK(-c.k * 14, 0.12); p.away = smooth(20, 34, p.cd);
+    p.tl = c.bank ?? clampK(-c.k * 14, 0.12); p.away = smooth(20, 34, p.cd);
     p.gap = path === line ? gapJump(p.s - sLip) : 0;
     p.lump = path === line ? rollers(p.s - sRoll) + tableHeight(TAB_H, p.s - sTab) : 0;
   }
@@ -91,5 +117,5 @@ export function layoutRallycross({ circuit, PG_H, ground, clear }) {
       if (!near(apex, x, z, 12) && free(x, z, 6.9)) apex.push({ x, z });
     }
   }
-  return { line, joker, paintOpts, onCircuit, tires, apex, sLip, sTab, jokerSign: { x: 1784, z: -1458, ry: Math.PI } };
+  return { line, joker, paintOpts, onCircuit, tires, apex, sLip, sTab, jokerSign: { x: RX_SPOTS.jokerSign[0], z: RX_SPOTS.jokerSign[1], ry: Math.PI } };
 }

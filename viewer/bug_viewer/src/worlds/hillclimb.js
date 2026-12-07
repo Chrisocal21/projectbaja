@@ -4,7 +4,7 @@
 // half takes the second hairpin and climbs east onto the ridge top, crosses the finish line, and runs on to a turnaround pad under the
 // rock knob. The road is graded into the real ground (cut on the uphill side, built up on the downhill side); guardrails stand where the
 // ground drops away; spectator spots sit on the rocks above the hairpins and on the knob. Names and positions are proposals.
-import { makePath } from './kit.js';
+import { makePath, smooth } from './kit.js';
 
 export const HC = { core: 3.8, shoulder: 6, bank: 4, bankMax: 20, grade: 0.14, hairpinGrade: 0.07 };
 /** the line: access road from the highway (x 852), the start on the apron, hairpin 1 (the gully), hairpin 2 (west), the ridge top */
@@ -20,18 +20,50 @@ export const HC_SPOTS = [[1535, -1012], [1272, -1064], [1420, -1094], [1652, -10
 const nearestS = (path, x, z) => { let b = Infinity, s = 0; for (const p of path.pts) { const d = Math.hypot(p.x - x, p.z - z); if (d < b) { b = d; s = p.s; } } return s; };
 
 /**
+ * A running mean over ±k samples. At the ends the missing samples are the line's own mirrored through its end (2 v[0] - v[j]): a plain
+ * one-sided mean lifted an end that leaves a dirt road up a slope by up to 2.3 m, and the dirt road's surface won the last few metres, a
+ * 2.3 m wall in 4 m (Dec 6, Chris: "a lot of unflowy bumps on race courses"). The mirror keeps an end on its ground and keeps a straight
+ * slope straight, so grade limits applied before it still hold after it.
+ */
+export function endMean(v, k) {
+  const n = v.length, at = j => (j < 0 ? 2 * v[0] - v[Math.min(n - 1, -j)] : j >= n ? 2 * v[n - 1] - v[Math.max(0, 2 * (n - 1) - j)] : v[j]);
+  return v.map((_, i) => { let s = 0; for (let j = i - k; j <= i + k; j++) s += at(j); return s / (2 * k + 1); });
+}
+
+/**
+ * The last word on a road's heights: each end put back on the ground it joins (g: the ground along it, so the dirt road at each end), and the
+ * road run up or down from there no steeper than its limits (a: the most it may rise or fall per sample), then rounded over ±8 m so the
+ * short ramp meets the road's grade without a step. Where a stage left its road up a slope, the grade limits held the end up to 2.3 m above
+ * the road and the road's surface won the last metres: a wall. `climb`: the road may never dip (a hill climb), so an end is only lowered at
+ * the bottom and raised at the top.
+ */
+export function pinEnds(h, g, a, climb = false, ds = 0.5, hold = 5) {
+  const n = h.length, o = Float64Array.from(h), m0 = Math.min(n - 1, Math.round(hold / ds));
+  // the first and last `hold` metres lie on the dirt road itself (its surface wins there anyway): the road rises only past them
+  for (let i = 0; i <= m0; i++) { o[i] = climb ? Math.min(h[i], g[i]) : g[i]; const j = n - 1 - i; o[j] = climb ? Math.max(h[j], g[j]) : g[j]; }
+  for (let i = m0 + 1; i < n; i++) o[i] = Math.max(climb ? o[i - 1] : o[i - 1] - a[i], Math.min(o[i - 1] + a[i], o[i]));
+  for (let i = n - 2 - m0; i >= 0; i--) o[i] = Math.max(o[i + 1] - a[i + 1], Math.min(climb ? o[i + 1] : o[i + 1] + a[i + 1], o[i]));
+  // round only where the pin changed the road (and 10 m round it, fading out over 10 m more): elsewhere a mean would carry the full grade
+  // into a hairpin's lower limit
+  const m = endMean(Array.from(o), Math.round(8 / ds)), near = new Float64Array(n).fill(1e9), w = Math.round(10 / ds);
+  for (let i = 0, last = -1e9; i < n; i++) { if (Math.abs(o[i] - h[i]) > 1e-6) last = i; near[i] = i - last; }
+  for (let i = n - 1, last = 1e9; i >= 0; i--) { if (Math.abs(o[i] - h[i]) > 1e-6) last = i; near[i] = Math.min(near[i], last - i); }
+  return Array.from(o, (v, i) => { const t = Math.min(1, Math.max(0, (near[i] - w) / w)), k = 1 - t * t * (3 - 2 * t); return v + (m[i] - v) * k; });
+}
+
+/**
  * The road's height along the line: the ground smoothed over ±10 m, then made to climb only (never dip) and no steeper than HC.grade
  * (HC.hairpinGrade in the hairpins). A forward pass and a backward pass are averaged so cuts and fills balance.
  */
 export function climbProfile(path, ground) {
   const pts = path.pts, n = pts.length, ds = n > 1 ? pts[1].s - pts[0].s : 0.5, k = Math.round(10 / ds);
   const g = pts.map(p => ground(p.x, p.z));
-  const sm = g.map((_, i) => { let s = 0, c = 0; for (let j = Math.max(0, i - k); j <= Math.min(n - 1, i + k); j++) { s += g[j]; c++; } return s / c; });
+  const sm = endMean(g, k);
   const a = pts.map(p => (Math.abs(p.k) > 1 / 25 ? HC.hairpinGrade : HC.grade) * ds);
   const f = new Float64Array(n), b = new Float64Array(n);
   f[0] = sm[0]; for (let i = 1; i < n; i++) f[i] = Math.min(f[i - 1] + a[i], Math.max(f[i - 1], sm[i]));
   b[n - 1] = sm[n - 1]; for (let i = n - 2; i >= 0; i--) b[i] = Math.max(b[i + 1] - a[i + 1], Math.min(b[i + 1], sm[i]));
-  return pts.map((_, i) => (f[i] + b[i]) / 2);
+  return pinEnds(pts.map((_, i) => (f[i] + b[i]) / 2), g, a, true, ds);
 }
 
 export function layoutHillClimb({ ground }) {
@@ -50,6 +82,9 @@ export function layoutHillClimb({ ground }) {
  */
 export function buildClimb(path, ground, { start, finish, paved = () => false, spots: spotsOf, profile = climbProfile, pad = true, railDrop = 1.8 }) {
   const pts = path.pts, H = profile(path, ground);
+  // with a turnaround pad the road levels out over its last 25 m: it ran into the flat pad still climbing at up to 14%, a crest 40 m past
+  // the finish line that threw a car still at speed (Dec 6)
+  if (pad) { const T = pts[pts.length - 1].s, L = 25, H0 = H.slice(); for (let i = 1; i < pts.length; i++) if (pts[i].s > T - L) H[i] = H[i - 1] + Math.max(0, H0[i] - H0[i - 1]) * (1 - smooth(T - L, T, pts[i].s)); }
   pts.forEach((p, i) => { p.hc = H[i]; p.paved = paved(p); });
   // banks: the shoulder widens to 4x the cut or fill beside the road (at most 20 m), so a car that slides off can drive back up
   const side = (p, d) => p.hc - ground(p.x + p.tz * d, p.z - p.tx * d);

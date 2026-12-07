@@ -91,3 +91,15 @@ test('hill climbs round the map: four of them, 0.9-1.3 km, legs 19 m apart, apar
   assert.deepEqual(ids, ['hc2', 'hc3', 'hc4', 'hc5']);
   for (const c of C2) assert.ok(c.kind === 'stage' && c.notes.length >= 5 && c.gates.length >= 8, c.id);
 });
+test('the end-mirrored mean keeps a line\'s ends on its ground, a straight slope straight, and does not lift an end on a rise', async () => {
+  const { endMean } = await import('./hillclimb.js');
+  const slope = Array.from({ length: 200 }, (_, i) => 5 + i * 0.06), m = endMean(slope, 20);
+  for (let i = 0; i < 200; i++) assert.ok(Math.abs(m[i] - slope[i]) < 1e-9);
+  const valley = Array.from({ length: 200 }, (_, i) => Math.max(0, (i - 20) * 0.1)), v = endMean(valley, 20);   // a flat road, then the climb leaves it
+  assert.ok(Math.abs(v[0]) < 0.05, `the end sits ${v[0].toFixed(2)} m off its ground`);
+});
+test('a climb with a turnaround pad levels out into it (no crest past the finish)', () => {
+  const H = pts.map(p => p.hc), n = H.length;
+  assert.ok(Math.abs(H[n - 1] - H[n - 2]) / 0.5 < 0.01, 'level at the pad');
+  assert.ok(Math.abs(L.pad.y - H[n - 1]) < 1e-9);
+});

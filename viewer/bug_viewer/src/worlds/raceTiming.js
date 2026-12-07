@@ -4,8 +4,8 @@
 // shows which one you are on. There are no other racers yet, so "position" is where a time lands among your own ten best on that course,
 // and the gaps are to your best (at each checkpoint, then at the line). The hill climb is a stage: it gets pace notes (a corner's direction
 // and its grade, 1 slowest to 6 fastest, or a hairpin) read off the road's curvature. Pure: DriveWorld.jsx steps it, game/raceHud.js shows it.
-import { RX } from './rallycross.js';
-import { MX } from './mx.js';
+import { RX, RX_SPOTS } from './rallycross.js';
+import { MX, MX_SPOTS } from './mx.js';
 import { SC } from './stadium.js';
 import { HC } from './hillclimb.js';
 
@@ -37,13 +37,13 @@ export function pgCourses({ circuit, startLine, RXC, MXC, SCC, HCC, climbs = [] 
     const s0 = nearestS(circuit, startLine.x, startLine.z), T = circuit.total, half = 10 + 7 + 2;
     out.push({ id: 'circuit', name: 'PG CIRCUIT', kind: 'lap', start: gateAt(circuit, s0, half), gates: gatesAlong(circuit, s0, s0 + T, 130, half), route: routeOf(circuit) });
     if (RXC) {
-      const L = RXC.line, jk = [nearestS(L, 1771, -1478) - 6, nearestS(L, 1690, -1494) + 6], h = RX.core + RX.shoulder + 3;
+      const L = RXC.line, jk = [nearestS(L, ...RX_SPOTS.jokerOut) - 6, nearestS(L, ...RX_SPOTS.jokerIn) + 6], h = RX.core + RX.shoulder + 3;
       out.push({ id: 'rallycross', name: 'RALLYCROSS', kind: 'lap', start: gateAt(circuit, s0, half), gates: gatesAlong(L, 0, L.total, 95, h, [jk, [0, 25], [L.total - 25, L.total]]), route: [...routeOf(L, RXC.joker), ...routeOf({ pts: circuit.pts.filter(p => { const u = (((p.s - s0) % T) + T) % T; return u < 130 || u > T - 40; }) })], joker: gateAt(RXC.joker, RXC.joker.total / 2, h) });
     }
   }
   if (MXC) {
     const M = MXC.main, s0 = nearestS(M, MXC.start.x, MXC.start.z), h = MX.core + MX.shoulder + 2;
-    const mid = [nearestS(M, 1212, -1905) - 6, nearestS(M, 1430, -1985) + 6];
+    const mid = [nearestS(M, ...MX_SPOTS.midOut) - 6, nearestS(M, ...MX_SPOTS.midIn) + 6];
     out.push({ id: 'mx', name: 'MX', kind: 'lap', start: gateAt(M, s0, h), gates: gatesAlong(M, s0, s0 + M.total, 90, h, [mid]), route: routeOf(M, MXC.mid) });
   }
   if (SCC) {

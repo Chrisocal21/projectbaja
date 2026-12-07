@@ -29,9 +29,10 @@ test('race timing: a stadium lap counts on the second crossing of the line; the 
   drive(T, along(P, s0 + 2, s0 + P.total + 2), 25);
   v = T.view(); assert.equal(v.lap, 3); assert.match(v.flash.text, /NEW BEST · P1/);
   assert.equal(st.m.stadium.top.length, 2); assert.ok(st.m.stadium.best < P.total / 20 - 1);
-  drive(T, along(P, s0 + 2, s0 + P.total / 2), 15);
+  const mid = c.gates[Math.floor(c.gates.length / 2)].s + 10;   // just past a checkpoint: the gap shows for 4 s after one
+  drive(T, along(P, s0 + 2, mid), 15);
   assert.ok(T.view().delta > 0, 'slower than the best at the checkpoint: a plus gap');
-  drive(T, along(P, s0 + P.total / 2, s0 + P.total + 2), 15);
+  drive(T, along(P, mid, s0 + P.total + 2), 15);
   assert.match(T.view().flash.text, /^LAP .* · \+\d+\.\d\d · P3$/);
 });
 

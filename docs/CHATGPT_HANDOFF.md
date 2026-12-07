@@ -1,7 +1,7 @@
 # CHATGPT HANDOFF (the live page: short on purpose)
 
 Chris pastes this page into ChatGPT. Claude keeps it current (standing rule, Nov 22). Older pages: [CHATGPT_HANDOFF_ARCHIVE.md](./CHATGPT_HANDOFF_ARCHIVE.md)
-(don't open it unless Chris points you there). Last updated: Dec 6, 2026 (Steps 13-14 added).
+(don't open it unless Chris points you there). Last updated: Dec 6, 2026 (Steps 15-18 added: the race courses; Step 16 done by Claude).
 
 ## READ THIS FIRST: you are on a smaller plan now
 Chris moved you to a cheaper model to save usage: the last sessions burned through it. Work like this:
@@ -263,6 +263,103 @@ Make the three buildings and furniture; Claude places them where the boxes are n
 - Script `assets/pipeline/build_g_rest_stop.py`. Render `docs/keyart/g_rest_stop.png` (all three and the 1.8 m box).
 - Delivered lines, commit, push, report. **STOP.**
 
+## RACE COURSES: smoother and bigger (Chris, Dec 6): Steps 15, 17 and 18 (16 is done)
+
+**What Chris said:** "some of the race courses need updates... it's not smooth and flowy how a course should be, and still hard to see
+where the exit and entrance is on the rallycross. The courses need to be a lot bigger in order to cut down on speed in transitions,
+turns need adjustment, and there are a lot of unflowy bumps on race courses and in the Proving Grounds."
+
+**Claude already did (Dec 6), don't redo:**
+- The stadium is done (Step 16 below).
+- The bumps nobody designed are gone: the kickers where the rallycross crosses the circuit, the walls where the hill climbs and rally
+  stages leave their dirt roads, the crest at the top of each hill climb. Jumps, whoops and rollers that are meant to be there stay.
+- A **course checker**. In `viewer/bug_viewer` run `node src/worlds/courseFlowReport.mjs` and it prints every Proving Grounds course:
+  PASS or FAIL, its length, its tightest turn, its kinks and its biggest braking drop, and the **control point** nearest each problem.
+  Add a course id to print just one: `node src/worlds/courseFlowReport.mjs mx` (ids: `mx`, `mx-mid`, `rx`, `rx-joker`; `stadium` and `circuit` pass already).
+- `npm test` runs it too (`worlds/courseFlow.test.js`). The courses you rework show as `✖ ... # ChatGPT Step 17` and so on: those are
+  "todo" and do **not** fail the run. Every other test must pass.
+
+**What the report's words mean:**
+- **Control points:** the lists of `[x, z]` numbers in the file (world metres; x grows to the east, z grows to the south). The track
+  is a smooth curve through them **in order**. "cp 12" means the 13th pair in that list (counting from 0).
+- **Tightest turn R:** the radius of the tightest bend, in metres. Bigger is wider and smoother.
+- **Kink:** a bend that tightens or opens too suddenly (you feel it as a jerk in the wheel). Usually one control point sits out of
+  line with its neighbours, or a straight runs straight into a tight bend. Fix: move that point so the curve flows, or add one point
+  part way round to ease in.
+- **Braking drop:** the biggest speed you must scrub before one corner (km/h). A long straight into a tight bend makes a big one. Fix:
+  open that bend up (more radius), or put a gentle bend before it so the straight is shorter.
+- **Plot:** the box each course must stay inside (`PLOTS` in `worlds/courseFlow.js`). It keeps the track off the roads, the paddock
+  pads, the stomping grounds and the other courses. Don't change `PLOTS`.
+
+**How to work in Steps 17 and 18 (the same loop every time):**
+1. Change **only** the lists the step names. No other code, no helper functions, no refactoring.
+2. Run the report for your course. Fix the **first** problem it lists (move or add the control point it names). Run it again.
+   Keep control points about **20 to 45 m apart**: closer than 10 m makes wiggles (kinks).
+3. When the report says PASS, run:
+   `node --test src/worlds/courseFlow.test.js src/worlds/stadium.test.js src/worlds/paddock.test.js src/worlds/hillclimb.test.js src/worlds/mx.test.js src/worlds/rallycross.test.js src/worlds/raceTiming.test.js`
+   Everything must be ✔ except the other steps' todos. "leaves its plot", "runs into", "runs onto" or "spot ... off the line" means
+   move the line (or the spot) back where it belongs, then go to 2.
+4. **If it still fails after 12 rounds, stop.** Paste Chris the report's last output and ask one short question. Never change a
+   target, a test or `PLOTS` to make it pass.
+5. When it passes: in `worlds/courseFlow.js`, in `PG_FLOW`, change your course's `step: 17` (or 18) to `step: null`. From now on
+   the test guards it.
+6. `npm test` (all pass), `npm run build`. Frame rate in the garage before and after (two numbers).
+7. Run the game (`npm run dev`, `/?dev`, "Show developer tools", "Baja County (free drive)"). Phone > Admin > Races > your course,
+   close the phone. One screenshot at the start, then press M and take one of the map zoomed in on the course.
+8. Mark the step DONE here, commit your files **by name**, push. Report in 5 lines. **STOP.**
+
+### Step 15: course marking boards and an entry arch (models only, do this first)
+Chris can't see where the rallycross leaves and rejoins the circuit. Claude will put these up at the split and along the courses.
+Same model rules as Steps 9-12 (metres, +Y up, front +Z, origin bottom centre, no text, plain colours).
+- **`PG_ArrowBoard.glb`**: a direction board on two legs. Board **2.4 m wide × 1.2 m tall**, its bottom edge **0.5 m** up. A big
+  chevron arrow pointing to **+X** (the board's right as you face its front), made as raised geometry 2 cm proud of the board.
+  Materials, exactly: `Board`, `Arrow`, `Legs`. **120 triangles or fewer.** (Claude mirrors it for left.)
+- **`PG_ChevronSign.glb`**: one chevron sign on one post, **0.9 m wide × 1.2 m tall**, bottom edge **0.6 m** up, chevron pointing
+  **+X**. Materials: `Board`, `Arrow`, `Post`. **80 triangles or fewer.**
+- **`PG_CourseFlag.glb`**: a **4 m** pole with a **1.2 × 0.8 m** flag near the top (a plane with 2-3 bends so it looks like cloth).
+  Materials: `Pole`, `Flag`. **80 triangles or fewer.** (Claude colours the flag per course.)
+- **`PG_EntryArch.glb`**: a gate over a track: two square pillars and a beam across with a blank `SignBoard` on its front. **16 m clear
+  between the pillars, 5.5 m clear under the beam.** Materials: `Pillar`, `Beam`, `SignBoard`, `Base`. **300 triangles or fewer.**
+  (Claude writes the course name and an arrow on the board.)
+- Script `assets/pipeline/build_pg_course_marks.py`. Render `docs/keyart/pg_course_marks.png` (all four and the 1.8 m box).
+- Delivered lines, commit, push, report. **STOP.**
+
+### Step 16: the stadium (DONE by Claude, Dec 6: nothing to do)
+Claude tried this step to check it could be done, and it came out finished: the arena is bigger (244 × 152 m floor, was 220 × 132),
+the lanes 44 m apart, the hairpins R 19 and smooth (were R 16 with kinks), the lap 931 m (was 860). Use it as the example of a passing
+course: `node src/worlds/courseFlowReport.mjs stadium`, and see how `course()` in `worlds/stadium.js` is written (plain control points,
+three round each hairpin). Go on to Step 17.
+
+### Step 17: the MX, smooth esses and a wide last corner
+File: `viewer/bug_viewer/src/worlds/mx.js`, only `MX_CTRL`, `MX_MID_CTRL` and `MX_SPOTS`.
+Today: tightest R 11 (the last corner onto the start, cp 32), the top-bench esses zig-zag at R 12-13 (cp 15-17), 2 kinks, a 65 km/h
+braking drop at the end of the climb (cp 10). Target: **R 20 or more, 0 kinks, braking drop 60 or less; the mid line R 25 or more.**
+1. Keep `MX_CTRL[0]` and `[1]` (the start straight up x 1505) where they are.
+2. Replace the zig-zag esses on the top bench (cp 15 to 17) with **two** wide swings, points ~40 m apart.
+3. Make the last corner onto the start straight a wide sweep (move cp 31-32 out, R 20 or more). Stay 12 m or more off the MX pits
+   pad (x 1455 to 1488): the test checks.
+4. Open up the corner at the top of the climb (cp 10), or add a gentle bend before it.
+5. You may use the whole MX plot (x 1185 to 1565, z -2035 to -1605) to make it bigger.
+6. Move every `MX_SPOTS` point onto the new line (within 3 m). `midOut` and `midIn` must be **exactly** the mid line's first and last
+   points, and both must lie on the main loop.
+7. Then the loop above, with `mx` and `mx-mid`.
+
+### Step 18: the rallycross, bigger, with a wider line
+File: `viewer/bug_viewer/src/worlds/rallycross.js`, only `RX_LINE_CTRL`, `RX_JOKER_CTRL` and `RX_SPOTS`. Don't touch `CIRCUIT_CTRL`.
+Today: 1,153 m, tightest R 21 (cp 32), 1 kink, a 71 km/h braking drop (cp 19). Target: **1,500 m or longer, R 30 or more, 0 kinks,
+braking drop 55 or less; the joker R 18 or more, 0 kinks.**
+1. Keep the first point `[1898, -1665]` and the last `[1785, -1665]`: there it leaves and rejoins the circuit's start straight.
+2. Keep the lap's order: the east loop, across the circuit into the infield (the gap jump), across again out to the back flats (the
+   tabletop and the joker), back across into the infield, onto the start straight. It must cross the circuit **at least twice, each
+   time at 45 degrees or more** (the report prints the angles). Claude's code levels the circuit wherever you cross it.
+3. Make it bigger: the east loop may go further east and the back flats further south (plot: x 1650 to 2185, z -1680 to -1280, and
+   15 m off the stomping grounds). Wider bends, not more of them.
+4. The joker: a shortcut off the main line and back (its first point within 10 m of a main-line point, its last point **on** one).
+   Update `RX_SPOTS.jokerOut` / `jokerIn` to the joker's first and last points, and put `jokerSign` 10-15 m beside the line where the
+   joker leaves.
+5. Move `lip`, `rollers` and `table` onto the new line (within 3 m), each on a straight-ish stretch.
+6. Then the loop above, with `rx` and `rx-joker`.
+
 ## What changed while you were away (know it, don't redo it)
 - **Walt's three front shade trees (Claude, Dec 6)** now use your `ENV_Trees.glb` model. Only the windbreak (Step 9) is left there.
 - **No build mode (Chris, Dec 5):** "I DONT WANT BUILD MODE IN THE GAME. JUST BUILDING OF THE VEHICLE NOT BUILDING HOMES. JUST EXPANSION
@@ -286,6 +383,7 @@ Make the three buildings and furniture; Claude places them where the boxes are n
 - **Frame rate:** `worlds/sizeCull.js`, `worlds/skipHidden.js`, `game/carBake.js`, `game/shaderWarmup.js`, `game/obstacleGrid.js`,
   `worlds/ChunkedInstances.jsx`, the terrain streaming in `worlds/County.jsx`, `worlds/farStandIn.js` / `FarStandIn.jsx`, `worlds/groundBlocks.js` (far terrain tiles drawn in blocks), `worlds/kitMerge.js` (GLB parts that differ only in colour drawn as one).
 - **The world:** the Proving Grounds and map pieces (`worlds/rallycross.js`, `mx.js`, `stomp.js`, `stadium.js`, `hillclimb.js`,
+  except the lists Steps 17-18 name, which are yours in those steps; also `worlds/courseFlow.js` apart from `step: null` in Step 5 of the loop,
   `paddock.js`, `raceTiming.js`, `rallyStage.js`, `playSpots.js`, `game/raceHud.js`), the sky (`skyLook.js`, `DayNightSky.jsx`), model
   placement (`worlds/kit.js`, `GlbKit.jsx`), Walt's yard, birds, rail and train, roads and land (`highways.js`, `roadNetwork.js`,
   `landLayout.js`, `farm*`, `elCentro.js`, `roadLines.js`, `landClaims*`), and their parts of `County.jsx`, `county.js`, `siteData.js`.
