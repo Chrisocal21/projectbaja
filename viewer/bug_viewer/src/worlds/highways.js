@@ -14,6 +14,10 @@ export const HW_STYLE = {
   dirt:      { half: 3.6, lanes: 2.8, shoulder: 10, grade: 90 },
 };
 const STEP = 4, CELL = 100, CUT = 7, REACH = 130, DEEP = 30, MAXG = 0.10;
+/** a dirt road's bed is dug into the ground (Chris, Dec 6: "a dirt road dug out a little so it feels like your lower than when your on the
+ *  asphalt road"; PROPOSAL): DIG m deep across the lanes, its bank rising to the ground DIG_BANK m past the road's edge; it reaches full depth
+ *  DIG_IN m off a paved road's edge and fades out over DIG_END m at an open end; never in mapped water or on a feature (whoops, jumps) */
+export const DIG = 0.35, DIG_BANK = 2.4, DIG_IN = 7, DIG_END = 12, DIRT_HANDOVER = 3;
 const PAVE_END = 24, END_TAPER = 25;   // where a paved road just ends (worlds/roadNetwork.js openEnds): dirt for the last 24 m (under the fading ribbon, County.jsx FADE); the ground leaves its grade over 25 m past the tip
 /** how far past an open end of road r the point at raw parameter t on segment i lies (0: not past one) */
 const pastEnd = (r, i, t, len) => (r.openEnds ? (i === 0 && t < 0 && r.openEnds[0] ? -t * len : i === r.pts.length - 2 && t > 1 && r.openEnds[1] ? (t - 1) * len : 0) : 0);
@@ -401,9 +405,12 @@ export function makeHighways(roads, ground, { avoid = [], water = () => null, le
       const grade = Math.abs(b.hs - a.hs) / (Math.hypot(b.x - a.x, b.z - a.z) || 1);
       return turn > 0.12 || wet ? 0 : 20 * (1 - smooth(0.04, 0.08, grade));
     });
-    for (let i = 1; i < pts.length; i++) distance[i] = Math.min(distance[i], distance[i - 1] + Math.hypot(pts[i].x - pts[i - 1].x, pts[i].z - pts[i - 1].z));
-    for (let i = pts.length - 2; i >= 0; i--) distance[i] = Math.min(distance[i], distance[i + 1] + Math.hypot(pts[i].x - pts[i + 1].x, pts[i].z - pts[i + 1].z));
-    pts.forEach((q, i) => { q.cutWeight = smooth(0, 20, distance[i]); });
+    const dry = pts.map(q => ([0, -road.style.half, road.style.half].some(d => water(q.x + q.tz * d, q.z - q.tx * d) != null) ? 0 : 20));   // the dug bed only stops for water
+    for (const D of [distance, dry]) {
+      for (let i = 1; i < pts.length; i++) D[i] = Math.min(D[i], D[i - 1] + Math.hypot(pts[i].x - pts[i - 1].x, pts[i].z - pts[i - 1].z));
+      for (let i = pts.length - 2; i >= 0; i--) D[i] = Math.min(D[i], D[i + 1] + Math.hypot(pts[i].x - pts[i + 1].x, pts[i].z - pts[i + 1].z));
+    }
+    pts.forEach((q, i) => { q.cutWeight = smooth(0, 20, distance[i]); q.dryWeight = smooth(0, 20, dry[i]); });
   }
 
   // grid of segments (CSR): every segment is listed in each cell its reach touches
@@ -654,7 +661,7 @@ export function makeHighways(roads, ground, { avoid = [], water = () => null, le
       const road = list[nR[j]];
       if (road.kind !== 'dirt') edge = Math.min(edge, nD[j] - road.style.half);
     }
-    const dirtWeight = smooth(0, 12, edge);
+    const dirtWeight = smooth(0, DIRT_HANDOVER, edge);   // a dirt road leaves the asphalt to its own road and takes hold just past its edge (was 12 m: the natural ground showed through between, a dip or hump at every junction)
     let wmax = 0, sw = 0, sh = 0;
     // Paved roads near each other at different heights (two highways side by side, one in a cut) used to meet in a wall: the
     // one level with the ground has a narrow bank, the other a wide one, and where the narrow one gave out the other took over
@@ -684,10 +691,6 @@ export function makeHighways(roads, ground, { avoid = [], water = () => null, le
         const fromStart = (i + t) * STEP, fromEnd = (pts.length - 1 - i - t) * STEP;
         const endFade = smooth(0, 22, Math.min(fromStart, fromEnd));
         const a = pts[i], b = pts[i + 1];
-        const straight = a.cutWeight + (b.cutWeight - a.cutWeight) * t;
-        const feature = Math.min(featureCutWeight(x, z), 1 - smooth(0.015, 0.18, Math.abs(featureHeight(x, z))));
-        const lane = 1 - smooth(st.lanes, st.half + st.shoulder, nD[j]);
-        grade -= 0.2 * lane * endFade * straight * feature * dirtWeight;
         if (road.course) {
           // Race turns have a raised outside lip. The bank is part of the same
           // height field as the tires and ribbon, with a level centre line and
@@ -702,7 +705,20 @@ export function makeHighways(roads, ground, { avoid = [], water = () => null, le
       }
       sh += w4 * grade;
     }
-    return sw ? h + (sh / sw - h) * wmax : h;
+    const out = sw ? h + (sh / sw - h) * wmax : h;
+    // the dug bed (DIG): the deepest of the dirt roads here, under whatever the blend made, so the bank is exactly this shape
+    let dig = 0;
+    if (edge > 1) for (let j = 0; j < n; j++) {
+      const road = list[nR[j]], st = road.style; if (road.kind !== 'dirt' || nD[j] >= st.half + DIG_BANK || nP[j] > 0) continue;
+      const pts = road.pts, i = nI[j], t = nT[j], a = pts[i], b = pts[i + 1];
+      const across = 1 - smooth(st.lanes, st.half + DIG_BANK, nD[j]); if (across <= 0) continue;
+      const end = road.course ? 1 : Math.max(smooth(0, DIG_END, Math.min(i + t, pts.length - 1 - i - t) * STEP), 1 - smooth(DIG_IN, DIG_IN + 6, edge));   // an open end ramps out; an end on a paved road drops in (DIG_IN below); a race trail's ends are its own business
+      const keep = road.course ? a.cutWeight + (b.cutWeight - a.cutWeight) * t : a.dryWeight + (b.dryWeight - a.dryWeight) * t;
+      if (end * keep <= 0) continue;
+      const feature = Math.min(featureCutWeight(x, z), 1 - smooth(0.015, 0.18, Math.abs(featureHeight(x, z))));
+      dig = Math.max(dig, DIG * across * end * keep * feature);
+    }
+    return dig > 0 ? out - dig * smooth(1, DIG_IN, edge) : out;
   }
   /** 'asphalt' on the lanes, compacted dirt on the paved edge, else null */
   function surfaceKey(x, z) {

@@ -1,38 +1,51 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { makeHighways, HW_STYLE } from './highways.js';
+import { makeHighways, HW_STYLE, DIG, DIG_BANK, DIG_IN } from './highways.js';
 import { buildField } from './offroadFeatures.js';
 
-test('dirt cut skips whole whoop sections including zero-height troughs with a 20 m feather', () => {
+test('the dug bed skips whole whoop sections including zero-height troughs with a 20 m feather', () => {
   const H = makeHighways([{ name: 'trail', kind: 'dirt', pts: [[0, -150], [0, 300]] }], () => 5);
   const F = buildField([{ kind: 'whoops', x: 0, z: 0, h: 0, L: 100, W: 12, lam: 10, A: 0.5 }]);
   H.setFeatureHeight(F.heightAt); H.setFeatureCutWeight(F.roadCutWeight);
   assert.equal(F.heightAt(0, 0), 0);
   for (let z = 0; z <= 100; z++) assert.ok(Math.abs(H.blend(0, z, 5) - 5) < 1e-9);
-  assert.equal(H.blend(0, -20, 5), 4.8);
-  assert.equal(H.blend(0, -10, 5), 4.9);
-  for (let z = -25; z < 0; z += 0.1) assert.ok(Math.abs(H.blend(0, z + 0.1, 5) - H.blend(0, z, 5)) < 0.002);
+  assert.ok(Math.abs(H.blend(0, -20, 5) - (5 - DIG)) < 1e-9);
+  assert.ok(Math.abs(H.blend(0, -10, 5) - (5 - DIG * F.roadCutWeight(0, -10))) < 1e-9);
+  for (let z = -25; z < 0; z += 0.1) assert.ok(Math.abs(H.blend(0, z + 0.1, 5) - H.blend(0, z, 5)) < 0.004);
 });
 
-test('sharp bends, steep grades and mapped water suppress the shallow dirt cut', () => {
+test('the dug bed runs through bends and up grades, and stops for mapped water (Dec 6: every dirt road is dug in)', () => {
   const bend = makeHighways([{ name: 'turn', kind: 'dirt', pts: [[0,-300],[0,0],[300,0]] }], () => 5);
   const turn = bend.roads[0].pts.reduce((a,b) => Math.hypot(a.x,a.z)<Math.hypot(b.x,b.z)?a:b);
-  assert.equal(turn.cutWeight, 0);
-  assert.ok(Math.abs(bend.blend(turn.x,turn.z,5)-5)<1e-9);
+  assert.ok(Math.abs(bend.blend(turn.x, turn.z, 5) - (5 - DIG)) < 0.03);
   const slope = makeHighways([{ name: 'hill', kind: 'dirt', pts: [[0,0],[0,1000]] }], (x,z)=>z*.12);
-  assert.ok(Math.abs(slope.blend(0,500,60)-slope.near(0,500).h)<1e-8);
+  assert.ok(Math.abs(slope.blend(0,500,60) - (slope.near(0,500).h - DIG)) < 0.02);
   const wet = makeHighways([{ name: 'ford', kind: 'dirt', pts: [[0,-200],[0,200]] }], ()=>5, {water:(x,z)=>Math.abs(z)<10?5:null});
-  assert.equal(wet.blend(0,0,5),5);
-  assert.equal(wet.blend(0,60,5),4.8);
+  assert.equal(wet.blend(0,0,5),5);   // the ford is as it was
+  assert.ok(Math.abs(wet.blend(0,60,5) - (5 - DIG)) < 1e-9);
 });
 
-test('straight dirt wears below its grade and eases out near features and road ends', () => {
-  const H = makeHighways([{ name: 'trail', kind: 'dirt', pts: [[0, 0], [400, 0]] }], () => 5);
+test('a dirt road sits DIG below the ground beside it, with a bank, and eases out at an open end', () => {
+  const H = makeHighways([{ name: 'trail', kind: 'dirt', pts: [[0, 0], [400, 0]] }], () => 5), st = HW_STYLE.dirt;
   const grade = H.near(200, 0).h;
-  assert.ok(Math.abs(H.blend(200, 0, 5) - (grade - 0.2)) < 0.02);
-  assert.ok(Math.abs(H.blend(3, 0, 5) - grade) < 0.03);
+  assert.ok(Math.abs(H.blend(200, 0, 5) - (grade - DIG)) < 0.02);
+  assert.ok(Math.abs(H.blend(200, st.lanes, 5) - (grade - DIG)) < 0.02);   // the whole lane is down
+  let prev = -Infinity; for (let d = st.lanes; d <= st.half + DIG_BANK; d += 0.2) { const y = H.blend(200, d, 5); assert.ok(y >= prev - 1e-9); prev = y; }
+  assert.ok(H.blend(200, st.half + DIG_BANK + 0.5, 5) - H.blend(200, 0, 5) > DIG - 0.05, 'the bank climbs back out');
+  assert.ok(Math.abs(H.blend(0.2, 0, 5) - grade) < 0.03 && grade - H.blend(3, 0, 5) < DIG / 4);   // an open end ramps out
   H.setFeatureHeight(() => 0.3);
   assert.ok(Math.abs(H.blend(200, 0, 5) - grade) < 0.02);
+});
+
+test('turning off the asphalt onto a dirt road you drop into its bed within DIG_IN m of the paved edge', () => {
+  const H = makeHighways([{ name: 'CA-1', kind: 'secondary', pts: [[-500, 0], [500, 0]] }, { name: 'trail', kind: 'dirt', pts: [[0, 0], [0, 400]] }], () => 5);
+  const T = H.roads.find(r => r.kind === 'dirt').pts, at = z => { const i = T.findIndex(p => p.z >= z), a = T[i - 1] || T[0], b = T[i] || a, f = b.z > a.z ? (z - a.z) / (b.z - a.z) : 0; return H.blend(a.x + (b.x - a.x) * f, z, 5); };   // on the trail's centre line
+  const edge = HW_STYLE.secondary.half, top = at(edge);
+  assert.ok(Math.abs(top - H.near(0, edge - 1).h) < 0.05, 'level with the asphalt at its edge');
+  const deep = at(60);
+  assert.ok(at(edge + DIG_IN + 1) - deep < 0.03, 'full depth soon after');
+  assert.ok(top - at(edge + DIG_IN + 1) > DIG - 0.05);
+  for (let z = edge; z < edge + DIG_IN + 2; z += 0.25) assert.ok(at(z) - at(z + 0.25) < 0.04, 'a ramp, not a step');
 });
 
 const hill = (x, z) => 20 * Math.exp(-((x - 500) ** 2) / 20000);   // a 20 m bump at x = 500
