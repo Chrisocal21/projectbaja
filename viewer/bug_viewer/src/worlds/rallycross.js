@@ -64,12 +64,54 @@ const nearestS = (path, x, z) => { let b = Infinity, s = 0; for (const p of path
 const clampK = (v, a) => Math.max(-a, Math.min(a, v));
 
 /**
+ * Where the rallycross leaves and rejoins the circuit, marked (Dec 6, Chris: "still hard to see where the exit and entrance is on the
+ * rallycross"; ChatGPT's PG_EntryArch, PG_ArrowBoard, PG_ChevronSign, PG_CourseFlag). Boards face the traffic they are for; an arrow
+ * board's arrow points to the driver's right unless `left`.
+ *   arch: over the dirt line where it has left the asphalt (both pillars 12 m or more off the circuit's centre line)
+ *   arrows: one in the gap where the two lines part (pointing to the dirt line), one where the dirt line meets the asphalt again
+ *   chevrons: round the outside of the dirt line's last bend onto the start straight
+ *   flags: both edges of the dirt line's first and last 110 m
+ * keepOff: other paths ({ pts }) props stay 8 m off (the pit lane).
+ */
+export function rxMarks(line, circuit, keepOff = []) {
+  const pts = line.pts, T = line.total, near = (a, x, z, r) => a.some(q => Math.abs(q.x - x) < r && Math.abs(q.z - z) < r && Math.hypot(q.x - x, q.z - z) < r);
+  const nearestOn = (path, x, z) => { let b = null, bd = Infinity; for (const q of path.pts) { if (Math.abs(q.x - x) > 60 || Math.abs(q.z - z) > 60) continue; const d = Math.hypot(q.x - x, q.z - z); if (d < bd) { bd = d; b = q; } } return { q: b, d: bd }; };
+  const offC = (x, z) => nearestOn(circuit, x, z).d, offLine = (x, z) => nearestOn(line, x, z).d;
+  const ok = (x, z, toC = 11, toL = 7.5) => offC(x, z) >= toC && offLine(x, z) >= toL && !keepOff.some(k => near(k.pts, x, z, 8));
+  const face = p => Math.atan2(-p.tx, -p.tz), side = (p, d) => [p.x + p.tz * d, p.z - p.tx * d];   // d > 0: the driver's left
+  const at = s => pts[Math.max(0, Math.min(pts.length - 1, Math.round(s / (pts[1].s - pts[0].s))))];
+  const out = { arch: [], arrows: [], chevrons: [], flags: [] };
+  // the split arrow: half way between the two centre lines where they are 20 m apart (in the gap as it opens)
+  let sArrow = 20;
+  for (const p of pts) {
+    if (p.s < 10) continue; const { q, d } = nearestOn(circuit, p.x, p.z); if (d < 20) continue;
+    const right = (q.x - p.x) * p.tz - (q.z - p.z) * p.tx < 0;   // the circuit lies to the dirt line's right: the dirt line goes off to the left
+    out.arrows.push({ x: (p.x + q.x) / 2, z: (p.z + q.z) / 2, ry: face(p), left: right }); sArrow = p.s; break;
+  }
+  // the arch: 30 m or more past the arrow, where both pillars stand 12 m or more off the circuit
+  for (const p of pts) if (p.s > sArrow + 30 && p.s < 200 && [8.6, -8.6].every(d => offC(...side(p, d)) >= 12)) { out.arch.push({ x: p.x, z: p.z, ry: face(p), s: p.s }); break; }
+  // the rejoin: chevrons round the outside of the last bend (every 9 m), an arrow board where the line is about to meet the asphalt
+  for (let s = T - 130; s < T - 10; s += 9) {
+    const p = at(s); if (Math.abs(p.k) < 1 / 90) continue;
+    const [x, z] = side(p, Math.sign(p.k) * -9.5);   // the outside of the bend
+    if (ok(x, z) && !near(out.chevrons, x, z, 6)) out.chevrons.push({ x, z, ry: face(p), left: p.k > 0 });
+  }
+  for (let s = T - 30; s > T - 120; s -= 3) { const p = at(s); const [x, z] = side(p, Math.sign(p.k || 1) * -9.5); if (ok(x, z) && !near(out.chevrons, x, z, 4)) { out.arrows.push({ x, z, ry: face(p), left: p.k > 0 }); break; } }
+  // flags along both edges of the first and last stretch
+  for (const [a, b] of [[20, 110], [T - 110, T - 10]]) for (let s = a; s <= b; s += 14) for (const d of [8.2, -8.2]) {
+    const p = at(s), [x, z] = side(p, d);
+    if (ok(x, z, 11, 7.5) && ![...out.arch, ...out.arrows, ...out.chevrons].some(t => Math.hypot(t.x - x, t.z - z) < 4)) out.flags.push({ x, z, ry: face(p) });
+  }
+  return out;
+}
+
+/**
  * Lays the course out against the circuit. `circuit` is the circuit path, `PG_H` its level, `ground(x, z)` the ground before the course,
  * `clear(x, z)` false where props must not stand (roads, pads, buildings). Every point of both paths gets:
  *   c: nearest circuit point, dc: signed offset from the circuit's centre line, nd: how the course's sideways runs along the circuit's,
  *   tl: the circuit's banking there, feat: the jump / roller height at that point.
  */
-export function layoutRallycross({ circuit, PG_H, ground, clear }) {
+export function layoutRallycross({ circuit, PG_H, ground, clear, keepOff = [] }) {
   const line = makePath(RX_LINE_CTRL, false), joker = makePath(RX_JOKER_CTRL, false);
   const S = ([x, z]) => nearestS(line, x, z), sLip = S(RX_SPOTS.lip), sRoll = S(RX_SPOTS.rollers), sTab = S(RX_SPOTS.table) - (TAB.up + TAB.top / 2);
   for (const path of [line, joker]) for (const p of path.pts) {
@@ -117,5 +159,5 @@ export function layoutRallycross({ circuit, PG_H, ground, clear }) {
       if (!near(apex, x, z, 12) && free(x, z, 6.9)) apex.push({ x, z });
     }
   }
-  return { line, joker, paintOpts, onCircuit, tires, apex, sLip, sTab, jokerSign: { x: RX_SPOTS.jokerSign[0], z: RX_SPOTS.jokerSign[1], ry: Math.PI } };
+  return { line, joker, paintOpts, onCircuit, tires, apex, sLip, sTab, marks: rxMarks(line, circuit, keepOff), jokerSign: { x: RX_SPOTS.jokerSign[0], z: RX_SPOTS.jokerSign[1], ry: Math.PI } };
 }

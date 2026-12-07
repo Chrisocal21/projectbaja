@@ -494,7 +494,7 @@ R.paint(offroad, { core: 5, shoulder: 8,
 // PG1 (PROPOSAL, Nov 30): the rallycross crossover, worlds/rallycross.js. Props are placed before it is painted (its own shoulders count as road).
 const rxGround = REAL ? (x, z) => realBase(x, z, false) : base;
 /** the rallycross course: { line, joker, tires, apex, jokerSign, onCircuit } */
-export const RXC = layoutRallycross({ circuit, PG_H, ground: rxGround, clear: (x, z) => !R.isRoad(x, z) && !(REAL && HW.isNear(x, z, 6)) });
+export const RXC = layoutRallycross({ circuit, PG_H, ground: rxGround, clear: (x, z) => !R.isRoad(x, z) && !(REAL && HW.isNear(x, z, 6)), keepOff: [pitLane] });
 for (const path of [RXC.line, RXC.joker]) R.paint(path, { ...RXC.paintOpts, classify: (ad, p, d) => SID[RXC.paintOpts.classify(ad, p, d)] });
 // PG2 (PROPOSAL, Nov 30): the MX / trophy-cross compound on the hillside west of the HQ, worlds/mx.js (graded into the slope)
 /** the MX compound: { main, mid, stakes, start, features } */

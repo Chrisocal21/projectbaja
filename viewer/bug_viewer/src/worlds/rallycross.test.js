@@ -30,3 +30,13 @@ test('the circuit is level where the rallycross crosses it, and keeps its bankin
     if (Math.hypot(q.x - p.x, q.z - p.z) < 3) assert.ok(Math.abs(q.bank) < 0.02, `banked ${q.bank.toFixed(3)} where the dirt line is on the asphalt at ${p.x.toFixed(0)},${p.z.toFixed(0)}`);
   }
 });
+test('the split and the rejoin are marked: an arch over the dirt line, arrow boards, chevrons and flags clear of both tracks', async () => {
+  const { rxMarks, CIRCUIT_CTRL, RX_LINE_CTRL } = await import('./rallycross.js'), { makePath } = await import('./kit.js');
+  const circuit = makePath(CIRCUIT_CTRL, true), line = makePath(RX_LINE_CTRL, false), M = rxMarks(line, circuit);
+  const off = (path, x, z) => Math.min(...path.pts.map(q => Math.hypot(q.x - x, q.z - z)));
+  assert.equal(M.arch.length, 1); assert.ok(M.arrows.length >= 2 && M.flags.length >= 10, `${M.arrows.length} arrows, ${M.flags.length} flags`);
+  const a = M.arch[0]; assert.ok(off(line, a.x, a.z) < 0.5, 'the arch stands over the dirt line');
+  for (const d of [8.6, -8.6]) assert.ok(off(circuit, a.x + Math.cos(a.ry) * d, a.z - Math.sin(a.ry) * d) >= 11.9, 'its pillars stand off the circuit');
+  for (const t of [...M.arrows, ...M.chevrons, ...M.flags]) { assert.ok(off(circuit, t.x, t.z) >= 9.5, `a marker on the circuit at ${t.x.toFixed(0)},${t.z.toFixed(0)}`); assert.ok(off(line, t.x, t.z) >= 7.4, `a marker on the dirt line at ${t.x.toFixed(0)},${t.z.toFixed(0)}`); }
+  assert.ok(M.arrows[0].left, 'at the split the dirt line goes off to the left');
+});

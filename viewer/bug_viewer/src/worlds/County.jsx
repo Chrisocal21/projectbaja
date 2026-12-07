@@ -946,14 +946,28 @@ function TireSet({ list, n, y0 = 0, color }) {
   return <instancedMesh ref={ref} args={[geo, null, Math.max(1, list.length)]} castShadow receiveShadow><meshStandardMaterial roughness={0.92} /></instancedMesh>;
 }
 const topPaint = () => '#e9e6de', apexPaint = () => '#c49a5c';
+/** the entry arch's sign (its board is 12.9 x 0.81 m): the words light on dark */
+const bannerTex = text => tex(1024, 64, (g, w, h) => { g.fillStyle = '#1d2a2f'; g.fillRect(0, 0, w, h); g.fillStyle = '#f2efe6'; g.font = "800 56px Impact, 'Arial Black', sans-serif"; g.letterSpacing = '38px'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(text, w / 2 + 19, h / 2 + 3); });   // spaced out to fill the long board
+/** a marker board mirrored, its arrow pointing to the driver's left */
+const mirrorX = root => { root.scale.x = -1; };
+const RX_FLAG = '#c2307e';   // the rallycross's flag colour (PROPOSAL)
 function Rallycross() {
   const joker = useMemo(() => labelTex('JOKER', 'once a race'), []), S = RXC.jokerSign, sy = height(S.x, S.z);
   const walls = useMemo(() => ({ stacks: RXC.tires.map((t, i) => ({ x: t.x, z: t.z, ry: i * 2.4 })), painted: RXC.tires.filter(t => t.paint) }), []);
+  const banner = useMemo(() => bannerTex('RALLYCROSS'), []), M = useMemo(() => ({ ...RXC.marks, flags: RXC.marks.flags.map(t => ({ ...t, color: RX_FLAG })) }), []);
   return <FarGate path={RXC.line}>
     {[RXC.line, RXC.joker].map((path, i) => <Ribbon key={i} path={path} half={6} tile={25} makeTexture={dirtTex} feather detail={{ grain: 0.45, bump: 0.8, macro: 0.15 }} lift={0.014} segs={8} heightFn={height} hide={RXC.onCircuit} {...(REAL ? { material: dirtMat("dirt"), colorAt: roadSoil } : {})} />)}
     <GlbKit file={PGM('TireStack')} list={walls.stacks} height={height} />
     <TireSet list={walls.painted} n={1} y0={0.75} color={topPaint} />
     <TireSet list={RXC.apex} n={5} color={apexPaint} />
+    {/* where it leaves and rejoins the circuit (rallycross.js rxMarks; ChatGPT's models) */}
+    <GlbKit file={PGM('EntryArch')} list={M.arch} height={height} />
+    {M.arch.map((t, i) => <group key={i} position={[t.x, height(t.x, t.z), t.z]} rotation={[0, t.ry, 0]}><mesh position={[0, 6.155, 0.62]}><planeGeometry args={[12.9, 0.81]} /><meshStandardMaterial map={banner} /></mesh></group>)}
+    <GlbKit file={PGM('ArrowBoard')} list={M.arrows.filter(t => !t.left)} height={height} />
+    <GlbKit file={PGM('ArrowBoard')} list={M.arrows.filter(t => t.left)} prep={mirrorX} height={height} />
+    <GlbKit file={PGM('ChevronSign')} list={M.chevrons.filter(t => !t.left)} height={height} />
+    <GlbKit file={PGM('ChevronSign')} list={M.chevrons.filter(t => t.left)} prep={mirrorX} height={height} />
+    <GlbKit file={PGM('CourseFlag')} list={M.flags} tint={['Flag']} height={height} />
     <group position={[S.x, sy, S.z]} rotation={[0, S.ry, 0]}>
       {[-1.4, 1.4].map(x => <mesh key={x} position={[x, 1.2, 0]} castShadow><boxGeometry args={[0.12, 2.4, 0.12]} /><meshStandardMaterial color="#8a8d8f" metalness={0.4} roughness={0.6} /></mesh>)}
       <mesh position={[0, 2.2, 0.08]}><planeGeometry args={[3.2, 1.6]} /><meshStandardMaterial map={joker} /></mesh><mesh position={[0, 2.2, 0.08]} rotation={[0, Math.PI, 0]}><planeGeometry args={[3.2, 1.6]} /><meshStandardMaterial map={joker} /></mesh>

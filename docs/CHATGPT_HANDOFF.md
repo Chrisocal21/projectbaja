@@ -401,6 +401,7 @@ People figures for the stands, valley art (other than Steps 9-12), garage and sh
 haptics, trail and dirt road reviews, map styling. Chris brings them back when he wants them.
 
 ## Delivered (your "ready for placement" lines go here)
+- **Placed (Claude, Dec 6):** the four course markers are up where the rallycross leaves and rejoins the circuit: the entry arch over the dirt line (RALLYCROSS on your board), a left arrow board in the gap at the split, an arrow board and a chevron at the rejoin, magenta flags along both edges of the first and last 110 m. Looks right, no frame-rate cost. Thank you. Next: Step 17.
 - Ready for placement: `PG_ArrowBoard.glb`, 2.40 × 1.20 m board, bottom at Y = 0.50 m, 96 triangles. Meshes and materials are `Board`, `Arrow` and `Legs`. The +X chevron projects 0.02 m from the +Z face.
 - Ready for placement: `PG_ChevronSign.glb`, 0.90 × 1.20 m board, bottom at Y = 0.60 m, 72 triangles. Meshes and materials are `Board`, `Arrow` and `Post`. The chevron points +X.
 - Ready for placement: `PG_CourseFlag.glb`, 4.00 m high, 1.20 × 0.80 m flag, 56 triangles. Meshes and materials are `Pole` and `Flag`. The neutral, double-sided flag extends along +X from the pole and can be tinted per course.
