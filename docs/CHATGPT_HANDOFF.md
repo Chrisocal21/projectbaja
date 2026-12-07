@@ -330,7 +330,7 @@ the lanes 44 m apart, the hairpins R 19 and smooth (were R 16 with kinks), the l
 course: `node src/worlds/courseFlowReport.mjs stadium`, and see how `course()` in `worlds/stadium.js` is written (plain control points,
 three round each hairpin). Go on to Step 17.
 
-### Step 17: the MX, smooth esses and a wide last corner
+### Step 17: the MX, smooth esses and a wide last corner (DONE)
 File: `viewer/bug_viewer/src/worlds/mx.js`, only `MX_CTRL`, `MX_MID_CTRL` and `MX_SPOTS`.
 Today: tightest R 11 (the last corner onto the start, cp 32), the top-bench esses zig-zag at R 12-13 (cp 15-17), 2 kinks, a 65 km/h
 braking drop at the end of the climb (cp 10). Target: **R 20 or more, 0 kinks, braking drop 60 or less; the mid line R 25 or more.**
