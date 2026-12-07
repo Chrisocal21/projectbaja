@@ -9,6 +9,8 @@ import React, { Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import MergedStatic from './MergedStatic.jsx';
 import * as THREE from 'three';
 import { useFrame, useThree } from '@react-three/fiber';
+import { clockHour } from '../game/clock.js';
+import { dayPhase } from './clock.js';
 import { SITES, groundHeight, height, toWorld } from './county.js';
 import { DRESSING } from '../game/yardDressing.js';
 import { StructureModel } from './StructureModels.jsx';
@@ -184,17 +186,24 @@ function Tank({ T }) {
 }
 
 const glowTex = (() => { let t; return () => t || (t = (() => { const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d'), r = g.createRadialGradient(64, 64, 0, 64, 64, 64); r.addColorStop(0, 'rgba(255,224,170,0.55)'); r.addColorStop(1, 'rgba(255,224,170,0)'); g.fillStyle = r; g.fillRect(0, 0, 128, 128); return new THREE.CanvasTexture(c); })()); })();
-/** floodlight poles around the customer lot: lit whenever the garage has power; purely lighting, not the OPEN signal */
+/** floodlight poles around the customer lot: lit whenever the garage has power, from dusk to dawn like the street lights (Dec 7: they burned
+ *  at noon, glow pools and all); purely lighting, not the OPEN signal */
 const LOT_LIGHTS = [[-14.5, 12], [14.5, 12], [-14.5, 28], [14.5, 28], [-3.2, 31], [3.2, 31]];
 function LotLights() {
-  useGame();
-  const on = !!game.home?.power, glow = glowTex();
+  const glow = glowTex(), lens = useMemo(() => new THREE.MeshStandardMaterial({ color: '#ddd', emissive: '#fff0c8', emissiveIntensity: 0 }), []);
+  const pool = useMemo(() => new THREE.MeshBasicMaterial({ map: glow, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending }), [glow]), tick = useRef(1);
+  useFrame((_, dt) => {   // checked about once a second: the power switch, and how dark it is
+    tick.current += dt; if (tick.current < 1) return; tick.current = 0;
+    const k = game.home?.power ? Math.max(0, Math.min(1, 1 - dayPhase(clockHour()) * 1.6)) : 0;
+    lens.emissiveIntensity = 2.4 * k; pool.opacity = k; pool.visible = k > 0.01;
+  });
+  useEffect(() => () => { lens.dispose(); pool.dispose(); }, [lens, pool]);
   return <group>
     {LOT_LIGHTS.map(([x, z], i) => <group key={i}>
       <Cyl p={[x, 3.1, z]} a={[0.07, 0.1, 6.2, 6]} c="#3c4346" m={0.4} />
       <B p={[x, 6.2, z]} s={[0.9, 0.14, 0.4]} c="#2a2d2f" />
-      <mesh position={[x, 6.1, z]}><boxGeometry args={[0.8, 0.05, 0.3]} /><meshStandardMaterial color="#ddd" emissive="#fff0c8" emissiveIntensity={on ? 2.4 : 0} /></mesh>
-      <mesh position={[x, 0.06, z]} rotation={[-Math.PI / 2, 0, 0]}><circleGeometry args={[8, 24]} /><meshBasicMaterial map={glow} transparent opacity={on ? 1 : 0} depthWrite={false} blending={THREE.AdditiveBlending} /></mesh>
+      <mesh position={[x, 6.1, z]} material={lens}><boxGeometry args={[0.8, 0.05, 0.3]} /></mesh>
+      <mesh position={[x, 0.06, z]} rotation={[-Math.PI / 2, 0, 0]} material={pool}><circleGeometry args={[8, 24]} /></mesh>
     </group>)}
   </group>;
 }

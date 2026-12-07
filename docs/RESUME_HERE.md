@@ -35,10 +35,10 @@ and pushed. Tests: **781 pass**; build clean; the classic map loads.
   lettered dot on the big map (with their line and your best time) and on the GPS, the HUD place line names the one you are on, and
   all 20 are in the Admin teleport list. **"Then the map" is done.** Stage and climb banks widen with the cut or fill (a car that slides off can drive back up).
 - **B. Sky and light, first version (Nov 30, PROPOSAL):** own sky dome (blue overhead, horizon haze, sun halo, soft clouds, stars),
-  fog in the sky's colour, warm low sun. Chris to look at a morning, noon, sunset and night.
+  fog in the sky's colour, warm low sun. **Looked over Dec 7 (Chris: "finish this"):** dawn, noon, sunset and night all read right (dawn mirrors sunset; 7 am is still hazy, the change to day); no changes.
 - **D. Walt's place, first version (Nov 30, PROPOSAL):** the yard is packed dirt with a weedy edge, a wire fence with a pipe gate at
-  the driveway, a windbreak behind the garage and down the west side, shade trees by the front. Chris to look.
-- **E1. Farmsteads lived in (Nov 30, PROPOSAL):** each of the 16 farmsteads has a mailbox at the road, a pickup and/or car parked by the house, and most houses light their windows after dark. Next in E: irrigation gates, birds, ambient sound.
+  the driveway, a windbreak behind the garage and down the west side, shade trees by the front. **Looked over Dec 7:** good by day and dusk; the lot's six floodlights now come on at dusk and go off at dawn (they burned at noon, glow pools and all, whenever the garage had power).
+- **E1. Farmsteads lived in (Nov 30, PROPOSAL):** each of the 16 farmsteads has a mailbox at the road, a pickup and/or car parked by the house, and most houses light their windows after dark. **Looked over Dec 7:** mailbox, parked trucks and lit windows all show. Next in E: irrigation gates, birds, ambient sound.
 - **E2. Canal gates and birds (Dec 4, PROPOSAL):** a turnout gate into every field along a canal, a check gate across each canal run, blackbird flocks over the fields and vultures circling high (daytime). Sound is on hold (Chris, Dec 4: no placeholders); `worlds/soundSpots.js` only marks where each ambient sound will come from, nothing plays.
 - **F1. Packing sheds and hay yards (Dec 4, PROPOSAL):** some farmstead yards are work sites: hay yards (bale stacks, pole barn, loaded flatbed) and, near El Centro, packing sheds (dock, cold room, refrigerated trailers). 
 - **F2. The rail line (Dec 4, PROPOSAL):** the real Imperial Valley line from a freight yard north of El Centro, past Walt's on the east (~105 m from the garage), two road crossings with crossbucks and signals, north-west to a buffer stop 2.2 km on. On the map and GPS.
