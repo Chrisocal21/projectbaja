@@ -67,13 +67,16 @@ export function createRaster(size, cell) {
   const N = Math.round(size / cell), HALF = size / 2, CH = 64, NC = Math.ceil(N / CH), chunks = new Array(NC * NC).fill(null);
   const chunk = (c, r, make) => {
     const k = ((r / CH) | 0) * NC + ((c / CH) | 0); let ch = chunks[k];
-    if (!ch && make) ch = chunks[k] = { w: new Float32Array(CH * CH), hw: new Float32Array(CH * CH), sid: new Uint8Array(CH * CH), d2: new Float32Array(CH * CH).fill(1e12) };
+    if (!ch && make) ch = chunks[k] = { w: new Float32Array(CH * CH), hw: new Float32Array(CH * CH), sid: new Uint8Array(CH * CH), d2: new Float32Array(CH * CH).fill(1e12), tg: new Uint16Array(CH * CH) };
     return ch;
   };
   const li = (c, r) => (r % CH) * CH + (c % CH);
+  const OTHER = 0xffff, digs = new Array(NC * NC).fill(null);   // the dug depths, per chunk, only where a road was dug
+  let dug = false;
   const cellOf = v => Math.floor((v + HALF) / cell);
-  /** shoulder: metres, or p => metres for banks that widen where the road cuts deep or sits high */
-  function paint(path, { core, shoulder, centerH = () => 0, tilt = () => 0, extra = () => 0, classify }) {
+  /** shoulder: metres, or p => metres for banks that widen where the road cuts deep or sits high. tag: who owns the cells this paint wins
+   *  (a dug road's own number, see `dig`; anything else is OTHER) */
+  function paint(path, { core, shoulder, centerH = () => 0, tilt = () => 0, extra = () => 0, classify, tag = OTHER }) {
     for (const p of path.pts) {
       const R = core + (typeof shoulder === 'function' ? shoulder(p) : shoulder);
       const nx = p.tz, nz = -p.tx, h0 = centerH(p), tl = tilt(p);
@@ -84,7 +87,7 @@ export function createRaster(size, cell) {
         const ch = chunk(c, r, true), i = li(c, r); if (dd >= ch.d2[i]) continue;
         ch.d2[i] = dd;
         const d = dx * nx + dz * nz, ad = Math.abs(d), w = ad <= core ? 1 : 1 - smooth(core, R, ad);
-        ch.w[i] = w; ch.hw[i] = (h0 + tl * d + extra(p, d)) * w; ch.sid[i] = ad <= core ? classify(ad, p, d) : 0;
+        ch.w[i] = w; ch.hw[i] = (h0 + tl * d + extra(p, d)) * w; ch.sid[i] = ad <= core ? classify(ad, p, d) : 0; ch.tg[i] = tag;
       }
     }
   }
@@ -95,7 +98,7 @@ export function createRaster(size, cell) {
       const d = Math.hypot((col + 0.5) * cell - HALF - cx, (row + 0.5) * cell - HALF - cz); if (d > R) continue;
       const ch = chunk(col, row, true), i = li(col, row), w = d <= r ? 1 : 1 - smooth(r, R, d);
       if (d > r && ch.w[i] >= w) continue;   // a pad's soft edge never erases a road painted before it
-      ch.w[i] = w; ch.hw[i] = h * w; ch.sid[i] = d <= r ? SID[id] : ch.sid[i]; ch.d2[i] = -1;
+      ch.w[i] = w; ch.hw[i] = h * w; ch.sid[i] = d <= r ? SID[id] : ch.sid[i]; ch.d2[i] = -1; ch.tg[i] = OTHER;
     }
   }
   /** a flat rectangular pad at height h (x0..x1, z0..z1), easing into the ground over `shoulder` metres */
@@ -105,10 +108,41 @@ export function createRaster(size, cell) {
       const x = (col + 0.5) * cell - HALF, z = (row + 0.5) * cell - HALF, d = Math.hypot(Math.max(0, x0 - x, x - x1), Math.max(0, z0 - z, z - z1)); if (d > shoulder) continue;
       const ch = chunk(col, row, true), i = li(col, row), w = d <= 0 ? 1 : 1 - smooth(0, shoulder, d);
       if (d > 0 && ch.w[i] >= w) continue;   // a pad's soft edge never erases a road painted before it
-      ch.w[i] = w; ch.hw[i] = h * w; ch.sid[i] = d <= 0 ? SID[id] : ch.sid[i]; ch.d2[i] = -1;
+      ch.w[i] = w; ch.hw[i] = h * w; ch.sid[i] = d <= 0 ? SID[id] : ch.sid[i]; ch.d2[i] = -1; ch.tg[i] = OTHER;
     }
   }
+  /** true when a cell within r metres of (x, z) was won by a paint that is not one of the `mine` tags (a pad, a paved road, a course) */
+  function otherNear(x, z, r, mine) {
+    for (let row = cellOf(z - r); row <= cellOf(z + r); row++) for (let col = cellOf(x - r); col <= cellOf(x + r); col++) {
+      if (row < 0 || col < 0 || row >= N || col >= N) continue;
+      const ch = chunk(col, row, false); if (!ch) continue;
+      const t = ch.tg[li(col, row)]; if (!t || mine.has(t)) continue;
+      if (Math.hypot((col + 0.5) * cell - HALF - x, (row + 0.5) * cell - HALF - z) <= r) return true;
+    }
+    return false;
+  }
+  /**
+   * Digs a painted road into the ground (call once every paint is down): `depth[i]` metres at path point i, flat across `core` and rising
+   * to nothing `bank` metres past it. Only the cells the road itself won (its `tag`) are dug, so pads, paved roads and courses keep theirs.
+   */
+  function dig(path, tag, depth, core, bank) {
+    path.pts.forEach((p, k) => {
+      const D = depth[k]; if (!(D > 0)) return;
+      const R = core + bank, nx = p.tz, nz = -p.tx;
+      for (let r = Math.max(0, cellOf(p.z - R)); r <= Math.min(N - 1, cellOf(p.z + R)); r++) for (let c = Math.max(0, cellOf(p.x - R)); c <= Math.min(N - 1, cellOf(p.x + R)); c++) {
+        const ch = chunk(c, r, false), i = li(c, r), k = ((r / CH) | 0) * NC + ((c / CH) | 0); if (!ch || ch.tg[i] !== tag) continue;
+        const dx = (c + 0.5) * cell - HALF - p.x, dz = (r + 0.5) * cell - HALF - p.z; if (dx * dx + dz * dz > R * R || Math.abs(dx * p.tx + dz * p.tz) > 0.75) continue;   // only the cells beside this point
+        const v = D * (1 - smooth(core, R, Math.abs(dx * nx + dz * nz)));
+        if (v > 0) { const dg = (digs[k] ||= new Float32Array(CH * CH)); dug = true; if (v > dg[i]) dg[i] = v; }
+      }
+    });
+  }
   const val = (key, c, r) => { if (c < 0 || r < 0 || c >= N || r >= N) return 0; const ch = chunk(c, r, false); return ch ? ch[key][li(c, r)] : 0; };
+  const digVal = (c, r) => { if (c < 0 || r < 0 || c >= N || r >= N) return 0; const dg = digs[((r / CH) | 0) * NC + ((c / CH) | 0)]; return dg ? dg[li(c, r)] : 0; };
+  function digAt(x, z) {
+    const fx = (x + HALF) / cell - 0.5, fz = (z + HALF) / cell - 0.5, c = Math.floor(fx), r = Math.floor(fz), tx = fx - c, tz = fz - r;
+    return (digVal(c, r) * (1 - tx) + digVal(c + 1, r) * tx) * (1 - tz) + (digVal(c, r + 1) * (1 - tx) + digVal(c + 1, r + 1) * tx) * tz;
+  }
   function bil(key, x, z) {
     const fx = (x + HALF) / cell - 0.5, fz = (z + HALF) / cell - 0.5;
     const c = Math.floor(fx), r = Math.floor(fz), tx = fx - c, tz = fz - r;
@@ -116,13 +150,23 @@ export function createRaster(size, cell) {
   }
   const inside = (x, z) => x >= -HALF && x <= HALF && z >= -HALF && z <= HALF;
   /** the painted height eased over a ground height b (b where nothing is painted) */
-  const blendAt = (x, z, b) => { if (!inside(x, z)) return b; const w = bil('w', x, z); return w <= 0 ? b : b * (1 - w) + bil('hw', x, z); };
+  const blendAt = (x, z, b) => { if (!inside(x, z)) return b; const w = bil('w', x, z); return w <= 0 ? b : b * (1 - w) + bil('hw', x, z) - (dug ? digAt(x, z) : 0); };
   const heightAt = base => (x, z) => blendAt(x, z, base(x, z));
   const surfaceAt = baseSurface => (x, z) => { const id = val('sid', cellOf(x), cellOf(z)); return id ? SURFACES[SURFACE_IDS[id]] : baseSurface(x, z); };
   const isRoad = (x, z) => { const c = cellOf(x), r = cellOf(z); return c < 0 || r < 0 || c >= N || r >= N || val('w', c, r) > 0.01; };
   /** on a road / track / pad surface itself (not its soft shoulder) */
   const isCore = (x, z) => val('sid', cellOf(x), cellOf(z)) !== 0;
-  return { N, HALF, cell, paint, paintDisc, paintRect, heightAt, blendAt, surfaceAt, isRoad, isCore };
+  return { N, HALF, cell, paint, paintDisc, paintRect, heightAt, blendAt, surfaceAt, isRoad, isCore, otherNear, dig };
+}
+
+/** metres along `pts` (path points with x, z) to the nearest point marked in `stop` (Infinity when none is), round a closed path too */
+export function rampFromStops(pts, stop, closed = false) {
+  const n = pts.length, D = stop.map(s => (s ? 0 : Infinity)), gap = (i, j) => Math.hypot(pts[i].x - pts[j].x, pts[i].z - pts[j].z);
+  for (let lap = 0; lap < (closed ? 2 : 1); lap++) {
+    for (let k = 1; k < (closed ? n + 1 : n); k++) { const i = k % n, j = k - 1; D[i] = Math.min(D[i], D[j] + gap(i, j)); }
+    for (let k = n - 2; k >= (closed ? -1 : 0); k--) { const i = (k + n) % n, j = (k + 1) % n; D[i] = Math.min(D[i], D[j] + gap(i, j)); }
+  }
+  return D;
 }
 
 /** Separable box blur of an n x n Float32Array (radius r cells, `passes` times ~ a gaussian). */

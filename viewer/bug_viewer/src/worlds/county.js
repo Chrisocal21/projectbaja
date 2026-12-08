@@ -11,7 +11,7 @@ import { WATER_NAME } from './wildFeatures.js';
 import { createBiomes } from './biomes/index.js';
 import { WORLD_SIZE, HM_SIZE, DRIVE_LIMIT, SURFACE_CELL, DRIVE, ringMetric as ringMetric0, REAL } from './world.js';
 import { loadBorder } from './border.js';
-import { makeHighways } from './highways.js';
+import { makeHighways, DIG, DIG_BANK, DIG_END } from './highways.js';
 import { steepest } from './roadNetwork.js';
 import { makeBadlands } from './badlands.js';
 import { makePavedCover } from './roadCover.js';
@@ -36,7 +36,7 @@ const ringMetric = REAL ? () => 0 : ringMetric0;   // the real map has real moun
 export { DRIVE as DRIVE_BOUNDS };
 import { softKind } from './softGround.js';
 import { makeValley } from './groundCover.js';
-import { SURFACES, SID, smooth, clamp, makePath, createRaster, toWorld, offsetPts, boxBlur } from './kit.js';
+import { SURFACES, SID, smooth, clamp, makePath, createRaster, toWorld, offsetPts, boxBlur, rampFromStops } from './kit.js';
 export { SURFACES, toWorld };
 
 export const SIZE = WORLD_SIZE, CELL = SURFACE_CELL, HALF = SIZE / 2, HALF_DRIVE = DRIVE_LIMIT;   // sizes live in worlds/world.js
@@ -444,7 +444,12 @@ export const ROAD_HALF = { highway: 4.4, street: 4.6, gravel: 3.6, dirt: 3.6 };
 export const propertyDrives = [];
 // Grade local approaches from the front of the existing level pad to the nearest road.
 for (const r of ROADS) grade(r);
-for (const r of ROADS.filter(r => r.kind === 'dirt' || r.kind === 'gravel')) R.paint(r.path, { ...ROAD_STYLE[r.kind], centerH: p => p.hs });
+// Dirt and gravel lanes painted here are dug into the ground like the map's dirt roads (highways.js DIG; Chris, Dec 6: "a dirt road dug
+// out a little so it feels like your lower than when your on the asphalt road"). Each gets a tag so the dig touches only its own cells;
+// see digPaintedRoads below.
+const DUG = [];
+const dugTag = (path, core) => { DUG.push({ path, core, tag: DUG.length + 1 }); return DUG.length; };
+for (const r of ROADS.filter(r => r.kind === 'dirt' || r.kind === 'gravel')) R.paint(r.path, { ...ROAD_STYLE[r.kind], centerH: p => p.hs, tag: dugTag(r.path, ROAD_STYLE[r.kind].core) });
 for (const site of Object.values(SITES)) {
   if (site.id === 'garage') continue; // its customer lane already joins the road
   const start = { x: site.x + Math.sin(site.rot) * site.r * 0.78, z: site.z + Math.cos(site.rot) * site.r * 0.78 };
@@ -465,7 +470,8 @@ for (const site of Object.values(SITES)) {
   // the drive follows the ground and only eases onto the pad and the road at its ends (a straight ramp from pad to road made the Canyon
   // shack's 440 m drive an 18 m embankment where the real ground dips; Nov 29)
   const g0 = base(start.x, start.z), g1 = base(target.x, target.z), ease = Math.min(20, path.total / 2);
-  R.paint(path, { core, shoulder: 5, centerH: p => base(p.x, p.z) + (site.y - g0) * (1 - smooth(0, ease, p.s)) + ((target.hs ?? target.y ?? g1) - g1) * smooth(path.total - ease, path.total, p.s), classify: () => SID[site.pad] });
+  R.paint(path, { core, shoulder: 5, centerH: p => base(p.x, p.z) + (site.y - g0) * (1 - smooth(0, ease, p.s)) + ((target.hs ?? target.y ?? g1) - g1) * smooth(path.total - ease, path.total, p.s), classify: () => SID[site.pad],
+    ...(site.pad === 'dirt' || site.pad === 'gravel' ? { tag: dugTag(path, core) } : {}) });
   propertyDrives.push({ pts: path.pts, path, core, material: site.pad });
 }
 const localPavedAt = makePavedCover(ROADS);
@@ -529,10 +535,29 @@ function climbOver(x, z, b) {
 // painted first and the pads after them (a pad's flat floor wins where a lane runs onto it).
 /** the place round the courses: { pads, roads, garages, haulers, tents, cars, rvs, ... } */
 export const PDC = layoutPaddock({ ground: rxGround });
-for (const rd of PDC.roads) { const o = PDC.paintOpts(rd.kind); R.paint(rd.path, { ...o, classify: (ad, p, d) => SID[o.classify(ad, p, d)] }); }
+for (const rd of PDC.roads) { const o = PDC.paintOpts(rd.kind); R.paint(rd.path, { ...o, classify: (ad, p, d) => SID[o.classify(ad, p, d)], tag: dugTag(rd.path, o.core) }); }
 for (const P of Object.values(PDC.pads)) R.paintRect(P.x0, P.x1, P.z0, P.z1, 6, P.y, P.surface);
 // Paint paved lanes last so tracks and test trails cannot replace their height or surface.
 for (const r of ROADS.filter(r => r.kind === 'street' || r.kind === 'highway')) R.paint(r.path, { ...ROAD_STYLE[r.kind], centerH: p => p.hs });
+digPaintedRoads();
+/**
+ * Digs the tagged dirt and gravel lanes in, once every paint is down: DIG deep across the lane with a DIG_BANK bank, the same as the map's
+ * dirt roads. The bed comes up to the ground over DIG_END metres wherever the lane meets something that is not a dug lane (a paved road,
+ * a pad or yard, a course, the Proving Grounds circuit), at an open end, at a rail crossing (the rails lie level across the road) and at
+ * mapped water (fords stay as they were).
+ */
+function digPaintedRoads() {
+  const mine = new Set(DUG.map(d => d.tag)), rail = REAL ? lineIndex([railPath()]) : null;
+  const joined = (d, p) => DUG.some(o => o !== d && o.path.pts.some(q => Math.abs(q.x - p.x) < o.core && Math.abs(q.z - p.z) < o.core && Math.hypot(q.x - p.x, q.z - p.z) < o.core))
+    || (REAL && (q => !!q && q.road.kind === 'dirt' && q.d < q.road.style.half)(HW.near(p.x, p.z)));
+  for (const d of DUG) {
+    const pts = d.path.pts, n = pts.length, band = d.core + DIG_BANK + 1;
+    const stop = pts.map(p => R.otherNear(p.x, p.z, band, mine) || (REAL && (HW.pavedAt(p.x, p.z, band) || !!rail.near(p.x, p.z, BALLAST.foot / 2 + band)
+      || [0, -d.core, d.core].some(o => BD.waterAt(p.x + p.tz * o, p.z - p.tx * o) != null))));
+    if (!d.path.closed) { if (!joined(d, pts[0])) stop[0] = true; if (!joined(d, pts[n - 1])) stop[n - 1] = true; }
+    R.dig(d.path, d.tag, rampFromStops(pts, stop, d.path.closed).map(D => DIG * smooth(0, DIG_END, D)), d.core, DIG_BANK);
+  }
+}
 export const startLine = { x: -200 + PG_OFF[0], z: -285 + PG_OFF[1], h: Math.PI / 2 };
 /** PG7 (PROPOSAL, Nov 30): the timed courses (start lines, checkpoints, pace notes), worlds/raceTiming.js */
 export const PG_COURSES = pgCourses({ circuit, startLine, RXC, MXC, SCC, HCC, climbs: [...MAP_HCC, ...MAP_STAGES] });
